@@ -125,11 +125,43 @@ export interface Meta {
   rarities: Rarity[];
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * No `npm run start:dev`, o front costuma subir alguns segundos antes da API terminar de
+ * conectar no banco — as primeiras chamadas cairiam com "falha de conexão" mesmo sem nenhum
+ * erro de verdade. Duas coisas acontecem quando a API está fora do ar: ou `fetch()` rejeita
+ * (recusa de conexão direta), ou — no `start:dev`, por causa do proxy do Vite — ele devolve uma
+ * resposta 500 em texto puro (nunca JSON) porque o proxy não conseguiu alcançar a API. Como toda
+ * resposta de verdade da nossa API é sempre JSON (sucesso ou erro), uma resposta não-JSON também
+ * conta como "sem conexão" e é tratada igual. Só GET é repetido sozinho: é seguro tentar de novo
+ * mesmo sem saber se a 1ª tentativa chegou a sair da máquina — ações que mudam dado (POST/PATCH/
+ * DELETE) nunca são repetidas sem o usuário mandar de novo, pra não duplicar um pedido.
+ */
+async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
+  const isGet = !init?.method || init.method === 'GET';
+  const retryOrFail = async (): Promise<T> => {
+    // ~12s de fôlego no total (500ms, 1s, 1.5s ... até 3s por tentativa) — cobre o tempo comum
+    // de a API conectar no MongoDB Atlas ao subir.
+    if (isGet && attempt < 6) {
+      await sleep(Math.min(3000, 500 * (attempt + 1)));
+      return request<T>(path, init, attempt + 1);
+    }
+    throw new ApiError('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.', 0);
+  };
+
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      headers: { 'Content-Type': 'application/json' },
+      ...init,
+    });
+  } catch {
+    return retryOrFail();
+  }
+
+  const isJson = res.headers.get('content-type')?.includes('application/json');
+  if (!res.ok && !isJson) return retryOrFail();
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(body.message ?? 'Erro ao comunicar com o servidor', res.status);
