@@ -1,0 +1,289 @@
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { config } from './config.js';
+import { mails } from './mail.js';
+import { User, type UserDoc } from './models.js';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      currentUser?: UserDoc;
+    }
+  }
+}
+
+const COOKIE = 'itacare_session';
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const RESET_TOKEN_MS = 30 * 60 * 1000;
+
+const scrypt = promisify(crypto.scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+
+export async function hashPassword(password: string) {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(password, salt, 64);
+  return `${salt.toString('hex')}:${key.toString('hex')}`;
+}
+
+async function verifyPassword(password: string, stored: string) {
+  const [saltHex, keyHex] = stored.split(':');
+  if (!saltHex || !keyHex) return false;
+  const expected = Buffer.from(keyHex, 'hex');
+  const actual = await scrypt(password, Buffer.from(saltHex, 'hex'), expected.length);
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+// Hash descartável: login de e-mail inexistente gasta o mesmo tempo que um real.
+const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
+
+const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
+
+const readCookie = (req: Request, name: string) => {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return undefined;
+};
+
+// `ver` amarra o cookie à geração atual da senha: trocar a senha (ou pedir redefinição)
+// incrementa tokenVersion no banco, e qualquer cookie antigo passa a falhar aqui.
+const startSession = (res: Response, user: UserDoc) => {
+  const token = jwt.sign({ sub: String(user._id), ver: user.tokenVersion }, config.jwtSecret, { expiresIn: '7d' });
+  res.cookie(COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProd,
+    maxAge: SESSION_MS,
+    path: '/',
+  });
+};
+
+/** Carrega o usuário da sessão (se houver) em req.currentUser. Sempre segue adiante. */
+export const loadUser: RequestHandler = async (req, _res, next) => {
+  try {
+    const token = readCookie(req, COOKIE);
+    if (token) {
+      const payload = jwt.verify(token, config.jwtSecret) as { sub: string; ver?: number };
+      const user = await User.findById(payload.sub);
+      if (user && (payload.ver ?? 0) === user.tokenVersion) req.currentUser = user;
+    }
+  } catch {
+    /* token inválido/expirado: segue como visitante */
+  }
+  next();
+};
+
+export const requireAuth: RequestHandler = (req, res, next) => {
+  if (!req.currentUser) return res.status(401).json({ message: 'Faça login para continuar' });
+  next();
+};
+
+export const requireAdmin: RequestHandler = (req, res, next) => {
+  if (!req.currentUser) return res.status(401).json({ message: 'Faça login para continuar' });
+  if (req.currentUser.role !== 'admin') return res.status(403).json({ message: 'Acesso restrito a administradores' });
+  next();
+};
+
+/** Limite simples em memória por IP (suficiente para uma instância só). */
+const limiter = (max: number, windowMs: number): RequestHandler => {
+  const hits = new Map<string, { n: number; reset: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = req.ip ?? 'unknown';
+    const entry = hits.get(key);
+    if (!entry || entry.reset < now) {
+      hits.set(key, { n: 1, reset: now + windowMs });
+      return next();
+    }
+    if (++entry.n > max) {
+      return res.status(429).json({ message: 'Muitas tentativas. Aguarde alguns minutos.' });
+    }
+    next();
+  };
+};
+
+const wrap =
+  (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
+  (req, res, next) => {
+    fn(req, res).catch(next);
+  };
+
+const registerSchema = z.object({
+  name: z.string().trim().min(2, 'Informe seu nome'),
+  email: z.string().trim().email('E-mail inválido'),
+  password: z.string().min(8, 'A senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
+});
+const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1).max(72) });
+const profileSchema = z.object({
+  name: z.string().trim().min(2, 'Informe seu nome'),
+  city: z.string().trim().max(80).default(''),
+});
+const passwordSchema = z.object({
+  current: z.string().min(1, 'Informe a senha atual'),
+  next: z.string().min(8, 'A nova senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
+});
+const forgotSchema = z.object({ email: z.string().trim().email() });
+const resetSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(8, 'A senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
+});
+
+const firstError = (err: z.ZodError) => err.issues[0]?.message ?? 'Dados inválidos';
+
+export const authRouter = Router();
+const authLimit = limiter(10, 15 * 60 * 1000);
+// Mais restrito: evita que alguém use "esqueci a senha" para spamar a caixa de outra pessoa.
+const resetLimit = limiter(6, 15 * 60 * 1000);
+
+authRouter.post(
+  '/register',
+  authLimit,
+  wrap(async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const email = parsed.data.email.toLowerCase();
+    if (await User.exists({ email })) return res.status(409).json({ message: 'E-mail já cadastrado' });
+    const user = await User.create({
+      name: parsed.data.name,
+      email,
+      passwordHash: await hashPassword(parsed.data.password),
+    });
+    startSession(res, user);
+    void mails.userWelcome(user.name, user.email);
+    res.status(201).json({ user });
+  }),
+);
+
+authRouter.post(
+  '/login',
+  authLimit,
+  wrap(async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Informe e-mail e senha' });
+    const user = await User.findOne({ email: parsed.data.email.toLowerCase() });
+    const ok = await verifyPassword(parsed.data.password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !ok) return res.status(401).json({ message: 'E-mail ou senha inválidos' });
+    startSession(res, user);
+    res.json({ user });
+  }),
+);
+
+authRouter.post('/logout', (_req, res) => {
+  res.clearCookie(COOKIE, { path: '/' });
+  res.json({ ok: true });
+});
+
+authRouter.get('/me', (req, res) => {
+  res.json({ user: req.currentUser ?? null });
+});
+
+authRouter.patch(
+  '/me',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = profileSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const user = req.currentUser!;
+    user.name = parsed.data.name;
+    user.city = parsed.data.city;
+    await user.save();
+    res.json({ user });
+  }),
+);
+
+authRouter.post(
+  '/me/password',
+  requireAuth,
+  authLimit,
+  wrap(async (req, res) => {
+    const parsed = passwordSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const user = req.currentUser!;
+    if (!(await verifyPassword(parsed.data.current, user.passwordHash))) {
+      return res.status(400).json({ message: 'Senha atual incorreta' });
+    }
+    user.passwordHash = await hashPassword(parsed.data.next);
+    // Derruba qualquer outra sessão aberta (outro navegador/dispositivo) — só esta continua válida,
+    // porque reemitimos o cookie logo abaixo já com a nova versão.
+    user.tokenVersion += 1;
+    await user.save();
+    startSession(res, user);
+    res.json({ ok: true });
+  }),
+);
+
+// "Esqueci minha senha": sempre responde de forma genérica, exista ou não o e-mail,
+// para não revelar quais e-mails têm conta cadastrada.
+authRouter.post(
+  '/forgot-password',
+  resetLimit,
+  wrap(async (req, res) => {
+    const parsed = forgotSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Informe um e-mail válido' });
+    const user = await User.findOne({ email: parsed.data.email.toLowerCase() });
+    if (user) {
+      const token = crypto.randomBytes(32).toString('hex');
+      user.set('resetTokenHash', sha256(token));
+      user.set('resetTokenExpires', new Date(Date.now() + RESET_TOKEN_MS));
+      await user.save();
+      void mails.passwordReset(user.name, user.email, `${config.siteUrl}/redefinir-senha/${token}`);
+    }
+    res.json({ ok: true });
+  }),
+);
+
+authRouter.post(
+  '/reset-password',
+  resetLimit,
+  wrap(async (req, res) => {
+    const parsed = resetSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const user = await User.findOne({ resetTokenHash: sha256(parsed.data.token) }).select('+resetTokenHash +resetTokenExpires');
+    const expiresAt: Date | null | undefined = user?.get('resetTokenExpires');
+    if (!user || !expiresAt || expiresAt < new Date()) {
+      return res.status(400).json({ message: 'Link inválido ou expirado. Peça uma nova redefinição.' });
+    }
+    user.passwordHash = await hashPassword(parsed.data.password);
+    user.set('resetTokenHash', undefined);
+    user.set('resetTokenExpires', undefined);
+    user.tokenVersion += 1; // token de uso único + derruba sessões antigas
+    await user.save();
+    startSession(res, user);
+    res.json({ user });
+  }),
+);
+
+/** Cria (ou promove) a conta de admin definida em ADMIN_EMAIL / ADMIN_PASSWORD. */
+export async function ensureAdmin() {
+  const email = config.adminEmail.trim().toLowerCase();
+  if (!email) {
+    console.log('[auth] ADMIN_EMAIL não definido: nenhuma conta de admin será criada.');
+    return;
+  }
+  const existing = await User.findOne({ email });
+  if (existing) {
+    if (existing.role !== 'admin') {
+      existing.role = 'admin';
+      await existing.save();
+      console.log(`[auth] ${email} promovido a admin.`);
+    }
+    return;
+  }
+  if (config.adminPassword.length < 8) {
+    console.log('[auth] Defina ADMIN_PASSWORD (mín. 8 caracteres) para criar a conta de admin.');
+    return;
+  }
+  await User.create({
+    name: 'Administrador',
+    email,
+    passwordHash: await hashPassword(config.adminPassword),
+    role: 'admin',
+  });
+  console.log(`[auth] Conta de admin criada: ${email}`);
+}

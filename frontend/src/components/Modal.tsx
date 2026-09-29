@@ -1,0 +1,69 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { CloseIcon } from './Icons';
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal genérico: trava o scroll, prende o foco (Tab não escapa), fecha com Escape ou clique
+ * no fundo, e devolve o foco a quem abriu o modal ao fechar. Renderiza via portal no <body>.
+ */
+export default function Modal({ onClose, labelledBy, children, wide = false }: { onClose: () => void; labelledBy: string; children: ReactNode; wide?: boolean }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<Element | null>(null);
+
+  useEffect(() => {
+    openerRef.current = document.activeElement;
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+
+    const focusFirst = () => {
+      const panel = panelRef.current;
+      const target = panel?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+      target?.focus();
+    };
+    const t = window.setTimeout(focusFirst, 50);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+
+    return () => {
+      window.clearTimeout(t);
+      document.documentElement.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKey, true);
+      if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal-panel${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={panelRef}>
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Fechar">
+          <CloseIcon />
+        </button>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}

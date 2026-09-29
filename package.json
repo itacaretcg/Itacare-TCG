@@ -1,0 +1,18 @@
+{
+  "name": "itacare-tcg",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Marketplace de TCG de Itacaré - Bahia",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "start:dev": "concurrently -k -n api,web -c blue,yellow \"npm run start:dev -w backend\" \"npm run start:dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

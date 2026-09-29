@@ -1,0 +1,28 @@
+# Dependências e builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Segredos: nunca versionar. Só o .env.example (sem valores reais) vai para o repositório.
+.env
+.env.*
+*.env
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
