@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
 import { safeNext, useAuth } from '../lib/auth';
 import Modal from './Modal';
 import PasswordField from './PasswordField';
-import { ArrowLeftIcon, MailIcon, UserIcon } from './Icons';
+import { ArrowLeftIcon, CheckIcon, MailIcon, UserIcon } from './Icons';
 
 export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -31,7 +31,9 @@ export default function AuthModal({ mode }: { mode: AuthMode }) {
   const close = () => navigate(bg ? `${bg.pathname}${bg.search}` : '/', { replace: true });
   const switchTo = (path: string) => navigate(`${path}${nextQS}`, { replace: true, state: state ?? undefined });
 
-  if (!loading && user && mode !== 'reset') return <Navigate to={next} replace />;
+  // 'register' fica de fora: o próprio RegisterView mostra a confirmação de sucesso e só então
+  // navega — se não excluíssemos aqui, este redirecionamento automático dispararia antes de ela aparecer.
+  if (!loading && user && mode !== 'reset' && mode !== 'register') return <Navigate to={next} replace />;
 
   return (
     <Modal onClose={close} labelledBy="auth-modal-title">
@@ -121,6 +123,14 @@ function RegisterView({
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  // Mostra a confirmação por um instante antes de seguir para a página de destino sozinho.
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(onDone, 2000);
+    return () => clearTimeout(t);
+  }, [done, onDone]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -130,13 +140,27 @@ function RegisterView({
     setError('');
     try {
       await register(form.name, form.email, form.password);
-      onDone();
+      setDone(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível criar a conta.');
     } finally {
       setBusy(false);
     }
   };
+
+  if (done) {
+    const firstName = form.name.trim().split(/\s+/)[0] || form.name;
+    return (
+      <div className="auth-form">
+        <span className="auth-icon-circle success"><CheckIcon /></span>
+        <h1 id="auth-modal-title">Conta criada com sucesso!</h1>
+        <p className="auth-sub">
+          Bem-vindo(a), {firstName}! Você já está logado(a) — te levando para o início...
+        </p>
+        <button type="button" className="btn btn-blue btn-block" onClick={onDone}>Continuar agora</button>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="auth-form" noValidate>
