@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Route, Routes, useLocation, useParams, type Location } from 'react-router-dom';
 import Scene from './components/Scene';
+import CompactHeader from './components/CompactHeader';
 import Footer from './components/Footer';
 import RequireAuth from './components/RequireAuth';
 import AuthModal from './components/AuthModal';
@@ -41,7 +42,7 @@ export default function App() {
 
   return (
     <>
-      <Scene />
+      {bgKey === '/' ? <Scene /> : <CompactHeader />}
       <main className="container page">
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
         <Routes location={bgLocation ?? location}>

@@ -1,15 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useCart } from '../lib/cart';
-import { CartIcon, HomeIcon, SearchIcon, ShopIcon, TagIcon, TruckIcon } from './Icons';
+import { MENU } from '../lib/nav';
+import { CartIcon, SearchIcon } from './Icons';
 import UserMenu from './UserMenu';
-
-const MENU: { to: string; label: string; icon: ReactNode; end?: boolean }[] = [
-  { to: '/', label: 'Início', icon: <HomeIcon />, end: true },
-  { to: '/produtos', label: 'Produtos', icon: <TagIcon /> },
-  { to: '/vender', label: 'Vender', icon: <ShopIcon /> },
-  { to: '/entrega', label: 'Entrega', icon: <TruckIcon /> },
-];
 
 // Posições fixas (sem Math.random) para o brilho na água não "pular" a cada renderização.
 const SPARKLES = Array.from({ length: 18 }, (_, i) => ({
