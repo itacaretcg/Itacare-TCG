@@ -1,18 +1,35 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeftIcon } from './Icons';
+import { useCart } from '../lib/cart';
+import { CartIcon, HomeIcon } from './Icons';
+import UserMenu from './UserMenu';
 
 /**
- * Header mínimo para todas as páginas exceto a Home: só um botão de voltar ao início.
- * Busca, menu e carrinho já existem na Home — repeti-los em toda página secundária (perfil,
- * pedidos, admin...) só ocupava espaço sem servir pra nada ali. Quem quiser navegar ou buscar
- * volta ao início, que é o hub do site.
+ * Header enxuto para todas as páginas exceto a Home: mesma foto de praia da Scene, mas numa
+ * faixa bem mais baixa — sem busca nem menu (a Home já concentra isso). Logo, botão de início,
+ * usuário e carrinho, só isso.
  */
 export default function CompactHeader() {
+  const { count } = useCart();
+
   return (
-    <header className="topnav-mini">
-      <Link to="/" className="back-home">
-        <ArrowLeftIcon /> Voltar para o início
-      </Link>
+    <header className="mini-scene">
+      <div className="mini-scene-photo" aria-hidden />
+      <div className="mini-scene-shade" aria-hidden />
+      <div className="mini-scene-inner container">
+        <Link to="/" className="mini-logo" aria-label="Itacaré TCG - início">
+          <img src="/logo.png" alt="Itacaré TCG" />
+        </Link>
+        <div className="actions">
+          <Link to="/" className="round-btn" aria-label="Voltar para o início">
+            <HomeIcon />
+          </Link>
+          <UserMenu />
+          <Link to="/carrinho" className="round-btn cart" aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
+            <CartIcon />
+            {count > 0 && <span className="cart-count">{count}</span>}
+          </Link>
+        </div>
+      </div>
     </header>
   );
 }
