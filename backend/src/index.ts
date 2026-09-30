@@ -255,7 +255,10 @@ app.post(
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
     const product = await Product.create({ ...parsed.data, seller: seller._id, status: 'pendente' });
-    void mails.productPending(product.name, seller.name);
+    void mails.productPending(
+      { name: product.name, price: product.price, category: product.category, condition: product.condition, rarity: product.rarity, setName: product.setName },
+      seller.name,
+    );
     res.status(201).json(presentProduct(await product.populate('seller', 'name')));
   }),
 );
@@ -414,7 +417,11 @@ app.post(
     void mails.orderConfirmation(req.currentUser!.email, req.currentUser!.name, {
       id: String(order._id),
       total,
+      subtotal,
+      deliveryFee,
       deliveryRegion: delivery.region,
+      deliveryTime: delivery.time,
+      notes: parsed.data.notes,
       items: resolvedItems,
     });
     const bySeller = new Map<string, { name: string; email: string; items: typeof resolvedItems }>();
@@ -423,7 +430,8 @@ app.post(
       entry.items.push(i);
       bySeller.set(i.seller, entry);
     }
-    for (const s of bySeller.values()) void mails.newSale(s.email, s.name, { id: String(order._id), items: s.items });
+    for (const s of bySeller.values())
+      void mails.newSale(s.email, s.name, { id: String(order._id), buyerName: req.currentUser!.name, deliveryRegion: delivery.region, items: s.items });
 
     res.status(201).json(order.toJSON());
   }),
@@ -529,7 +537,7 @@ app.patch(
     doc.status = status.data;
     await doc.save();
     const seller = doc.seller as unknown as { name: string; email: string };
-    if (changed) void mails.productStatus(seller.email, seller.name, doc.name, doc.status);
+    if (changed) void mails.productStatus(seller.email, seller.name, { name: doc.name, price: doc.price, category: doc.category }, doc.status);
     res.json(presentProduct(doc));
   }),
 );

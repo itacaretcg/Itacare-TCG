@@ -51,6 +51,8 @@ export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency',
 // Paleta e envelope compartilhados por todo e-mail transacional (mesmas cores do site).
 const COLORS = {
   sand: '#fff3dc',
+  cream: '#fffaf0',
+  line: '#f0ead9',
   ink: '#12283b',
   muted: '#5b7186',
   blue: '#0b6fd6',
@@ -58,6 +60,35 @@ const COLORS = {
   turq: '#00b7c9',
   gold: '#ffb020',
   orange: '#ff7a2f',
+  violet: '#7b5cff',
+  mint: '#22c58b',
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  booster: 'Booster',
+  single: 'Carta avulsa',
+  box: 'Box',
+  acessorio: 'Acessório',
+};
+const CONDITION_LABEL: Record<string, string> = {
+  NM: 'Near Mint',
+  LP: 'Levemente jogada',
+  MP: 'Moderadamente jogada',
+  HP: 'Muito jogada',
+  DMG: 'Danificada',
+};
+const RARITY_LABEL: Record<string, string> = {
+  common: 'Comum',
+  uncommon: 'Incomum',
+  rare: 'Rara',
+  holo: 'Holo Rara',
+  ultra: 'Ultra Rara',
+  secret: 'Secreta',
+};
+const STATUS_LABEL: Record<string, string> = {
+  ativo: 'aprovado e já está no ar',
+  pendente: 'pendente de aprovação',
+  inativo: 'despublicado',
 };
 
 // Prefere a logo hospedada no Cloudinary (LOGO_URL) quando configurada — mais leve e mais
@@ -67,15 +98,78 @@ const logoSrc = config.logoUrl || LOGO_DATA_URI;
 
 /** Botão de ação: pílula em degradê dourado/laranja, igual ao .btn-gold do site. */
 const button = (label: string, href: string) => `
-  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px auto 4px">
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto 6px">
     <tr>
       <td align="center" bgcolor="${COLORS.gold}" style="border-radius:999px; background:${COLORS.gold}; background-image:linear-gradient(135deg, ${COLORS.orange}, ${COLORS.gold});">
-        <a href="${href}" style="display:inline-block; padding:13px 30px; font-family:Arial,Helvetica,sans-serif; font-size:15px; font-weight:bold; color:#3b1d00; text-decoration:none; border-radius:999px;">
+        <a href="${href}" style="display:inline-block; padding:14px 32px; font-family:Arial,Helvetica,sans-serif; font-size:15px; font-weight:bold; color:#3b1d00; text-decoration:none; border-radius:999px;">
           ${escapeHtml(label)}
         </a>
       </td>
     </tr>
   </table>`;
+
+/** Link secundário, discreto, para uma ação alternativa (ex.: "abrir minha loja também"). */
+const secondaryLink = (label: string, href: string) => `
+  <p style="margin:2px 0 0; text-align:center;">
+    <a href="${href}" style="font-family:Arial,Helvetica,sans-serif; font-size:13.5px; font-weight:bold; color:${COLORS.blue}; text-decoration:none;">${escapeHtml(label)} →</a>
+  </p>`;
+
+/** Selo circular com ícone em degradê, centralizado no topo do conteúdo — a "vinheta" de cada e-mail. */
+const badge = (glyph: string, from: string, to: string) => `
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 16px">
+    <tr>
+      <td align="center" valign="middle" bgcolor="${from}" style="width:60px; height:60px; border-radius:50%; background:${from}; background-image:linear-gradient(135deg, ${from}, ${to}); font-size:28px; line-height:60px;">
+        ${glyph}
+      </td>
+    </tr>
+  </table>`;
+
+/** Card com passos numerados (onboarding, acompanhamento de pedido etc.), cada um com seu próprio ícone. */
+const steps = (items: { glyph: string; title: string; text: string }[]) => `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;">
+    ${items
+      .map(
+        (s, i) => `
+      <tr>
+        <td width="42" valign="top" style="padding:${i === 0 ? '0' : '14px'} 0 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" valign="middle" bgcolor="${COLORS.sand}" style="width:34px; height:34px; border-radius:50%; font-size:16px; line-height:34px;">${s.glyph}</td></tr></table>
+        </td>
+        <td valign="top" style="padding:${i === 0 ? '0' : '14px'} 0 0 12px; font-family:Arial,Helvetica,sans-serif;">
+          <div style="font-size:14.5px; font-weight:bold; color:${COLORS.ink};">${escapeHtml(s.title)}</div>
+          <div style="font-size:13.5px; color:${COLORS.muted}; line-height:1.5; margin-top:2px;">${s.text}</div>
+        </td>
+      </tr>`,
+      )
+      .join('')}
+  </table>`;
+
+/** Caixa de destaque colorida para avisos e informações importantes (link expira, dados da entrega etc.). */
+const infoBox = (html: string, tone: 'sand' | 'blue' = 'sand') => {
+  const bg = tone === 'blue' ? '#e4f1fc' : COLORS.sand;
+  const border = tone === 'blue' ? '#bfe0f8' : '#f0e2b8';
+  return `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg}; border:1px solid ${border}; border-radius:14px; margin:6px 0 18px;">
+    <tr><td style="padding:14px 16px; font-family:Arial,Helvetica,sans-serif; font-size:13.5px; line-height:1.6; color:${COLORS.ink};">${html}</td></tr>
+  </table>`;
+};
+
+/** Ficha compacta de um anúncio: nome, categoria, condição, raridade e preço lado a lado. */
+const productMeta = (p: { name: string; price?: number; category?: string; condition?: string; rarity?: string; setName?: string }) => {
+  const chips = [
+    p.category && CATEGORY_LABEL[p.category],
+    p.condition && CONDITION_LABEL[p.condition],
+    p.rarity && RARITY_LABEL[p.rarity],
+    p.setName,
+  ].filter(Boolean);
+  return `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.cream}; border:1px solid ${COLORS.line}; border-radius:14px; margin:4px 0 18px;">
+    <tr><td style="padding:16px 18px;">
+      <div style="font-family:'Trebuchet MS',Verdana,Arial,sans-serif; font-size:16px; font-weight:bold; color:${COLORS.ink};">${escapeHtml(p.name)}</div>
+      ${chips.length ? `<div style="margin-top:6px; font-family:Arial,Helvetica,sans-serif; font-size:12.5px; color:${COLORS.muted};">${chips.map((c) => escapeHtml(String(c))).join(' · ')}</div>` : ''}
+      ${typeof p.price === 'number' ? `<div style="margin-top:10px; font-family:Arial,Helvetica,sans-serif; font-size:19px; font-weight:bold; color:${COLORS.blueDark};">${brl(p.price)}</div>` : ''}
+    </td></tr>
+  </table>`;
+};
 
 /**
  * Envelope de todo e-mail: faixa com logo + nome em degradê azul→turquesa (mesmas cores do
@@ -83,14 +177,14 @@ const button = (label: string, href: string) => `
  * (inline styles, sem CSS externo) para renderizar igual no Gmail, Outlook etc.
  * `preheader` é o resumo que aparece ao lado do assunto na caixa de entrada.
  */
-const layout = (preheader: string, title: string, body: string) => `<!doctype html>
+const layout = (preheader: string, title: { badgeHtml: string; text: string }, body: string) => `<!doctype html>
 <html lang="pt-BR">
   <body style="margin:0; padding:0; background:${COLORS.sand}; font-family:Arial,Helvetica,sans-serif;">
     <span style="display:none; max-height:0; overflow:hidden; opacity:0;">${escapeHtml(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</span>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.sand};">
       <tr>
         <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
             <tr>
               <td align="center" bgcolor="${COLORS.blue}" style="background:${COLORS.blue}; background-image:linear-gradient(135deg, ${COLORS.blue}, ${COLORS.turq}); border-radius:24px 24px 0 0; padding:28px 24px 24px;">
                 <img src="${logoSrc}" width="64" height="64" alt="Itacaré TCG" style="display:block; margin:0 auto 10px; border-radius:50%; border:3px solid rgba(255,255,255,.85);" />
@@ -99,15 +193,20 @@ const layout = (preheader: string, title: string, body: string) => `<!doctype ht
               </td>
             </tr>
             <tr>
-              <td bgcolor="#ffffff" style="background:#ffffff; border-radius:0 0 24px 24px; padding:34px 30px 28px; box-shadow:0 12px 28px rgba(10,74,168,.18);">
+              <td bgcolor="#ffffff" style="background:#ffffff; border-radius:0 0 24px 24px; padding:36px 32px 30px; box-shadow:0 12px 28px rgba(10,74,168,.18);">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                   <tr>
-                    <td align="center" style="font-family:'Trebuchet MS',Verdana,Arial,sans-serif; font-size:21px; font-weight:bold; color:${COLORS.ink}; padding-bottom:14px;">
-                      ${escapeHtml(title)}
+                    <td align="center" style="padding-bottom:6px;">
+                      ${title.badgeHtml}
                     </td>
                   </tr>
                   <tr>
-                    <td style="font-family:Arial,Helvetica,sans-serif; font-size:15px; line-height:1.55; color:${COLORS.ink};">
+                    <td align="center" style="font-family:'Trebuchet MS',Verdana,Arial,sans-serif; font-size:22px; font-weight:bold; color:${COLORS.ink}; padding-bottom:16px;">
+                      ${escapeHtml(title.text)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:Arial,Helvetica,sans-serif; font-size:15px; line-height:1.6; color:${COLORS.ink};">
                       ${body}
                     </td>
                   </tr>
@@ -115,8 +214,9 @@ const layout = (preheader: string, title: string, body: string) => `<!doctype ht
               </td>
             </tr>
             <tr>
-              <td align="center" style="padding:20px 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:${COLORS.muted};">
+              <td align="center" style="padding:22px 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:1.7; color:${COLORS.muted};">
                 Itacaré TCG · Itacaré, Bahia<br />
+                Cartas, boosters e boxes direto de vendedores da costa baiana.<br />
                 Este é um e-mail automático — não é preciso responder.
               </td>
             </tr>
@@ -127,9 +227,34 @@ const layout = (preheader: string, title: string, body: string) => `<!doctype ht
   </body>
 </html>`;
 
+/** Título com selo de ícone acima — o que aparece em `layout()` no lugar do `title` simples. */
+const heading = (glyph: string, from: string, to: string, text: string) => ({ badgeHtml: badge(glyph, from, to), text });
+
 const p = (html: string) => `<p style="margin:0 0 14px;">${html}</p>`;
 const hint = (html: string) => `<p style="margin:14px 0 0; font-size:12.5px; color:${COLORS.muted};">${html}</p>`;
 const centered = (html: string) => `<div style="text-align:center;">${html}</div>`;
+const sectionTitle = (text: string) => `<div style="font-family:'Trebuchet MS',Verdana,Arial,sans-serif; font-size:13px; font-weight:bold; color:${COLORS.muted}; text-transform:uppercase; letter-spacing:.6px; margin:22px 0 10px;">${escapeHtml(text)}</div>`;
+const divider = () => `<div style="height:1px; background:${COLORS.line}; margin:20px 0;"></div>`;
+
+const itemsTable = (items: { name: string; qty: number; price: number }[], extra?: { label: string; value: string }[]) => `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.cream}; border:1px solid ${COLORS.line}; border-radius:14px; padding:2px 18px; margin:6px 0 18px;">
+    ${items
+      .map(
+        (i) => `<tr>
+          <td style="padding:10px 0; border-bottom:1px solid ${COLORS.line}; font-size:14px; color:${COLORS.ink};">${escapeHtml(i.name)} <span style="color:${COLORS.muted}">× ${i.qty}</span></td>
+          <td style="padding:10px 0; border-bottom:1px solid ${COLORS.line}; font-size:14px; text-align:right; white-space:nowrap; color:${COLORS.ink};">${brl(i.price * i.qty)}</td>
+        </tr>`,
+      )
+      .join('')}
+    ${(extra ?? [])
+      .map(
+        (e, i, arr) => `<tr>
+          <td style="padding:${i === 0 ? '12' : '4'}px 0 ${i === arr.length - 1 ? '12' : '4'}px; font-size:13.5px; color:${COLORS.muted};">${escapeHtml(e.label)}</td>
+          <td style="padding:${i === 0 ? '12' : '4'}px 0 ${i === arr.length - 1 ? '12' : '4'}px; font-size:13.5px; text-align:right; color:${COLORS.muted};">${escapeHtml(e.value)}</td>
+        </tr>`,
+      )
+      .join('')}
+  </table>`;
 
 export const mails = {
   userWelcome: (name: string, email: string) =>
@@ -137,10 +262,18 @@ export const mails = {
       to: { email, name },
       subject: 'Bem-vindo ao Itacaré TCG!',
       html: layout(
-        'Sua conta foi criada — explore cartas, boosters e boxes de Itacaré e região.',
-        `Olá, ${escapeHtml(name)}! 🌊`,
-        p(`Sua conta foi criada. Explore cartas, boosters e boxes de vendedores de Itacaré e de toda a costa da Bahia.`) +
-          centered(button('Ver produtos', `${config.siteUrl}/produtos`)),
+        'Sua conta foi criada — explore cartas, boosters e boxes de vendedores de Itacaré e de toda a costa da Bahia.',
+        heading('🎴', COLORS.blue, COLORS.turq, `Bem-vindo(a), ${name}!`),
+        p(`Sua conta em <strong>${escapeHtml(email)}</strong> foi criada com sucesso. Agora você faz parte de uma comunidade de colecionadores e vendedores de cartas espalhados por Itacaré e por toda a costa da Bahia — cartas avulsas, boosters lacrados, boxes de coleção e acessórios, tudo em um só lugar.`) +
+          sectionTitle('Para começar') +
+          steps([
+            { glyph: '🔍', title: 'Explore o catálogo', text: `Filtre por categoria, tipo, condição (${Object.values(CONDITION_LABEL).join(', ')}) e raridade até achar exatamente o que procura.` },
+            { glyph: '❤️', title: 'Monte sua lista de desejos', text: 'Clique no coração de qualquer anúncio para guardá-lo em Favoritos e acompanhar quando quiser.' },
+            { glyph: '🛵', title: 'Escolha como recebe', text: 'Entrega rápida em Itacaré ou envio para toda a região da costa baiana — você escolhe no checkout.' },
+          ]) +
+          centered(button('Ver produtos', `${config.siteUrl}/produtos`)) +
+          secondaryLink('Também quero vender minhas cartas', `${config.siteUrl}/vender`) +
+          hint('Guarde este e-mail: ele confirma que a conta foi criada com este endereço. Se você não fez esse cadastro, pode ignorá-lo com segurança.'),
       ),
     }),
 
@@ -150,8 +283,16 @@ export const mails = {
       subject: 'Sua loja está no ar — Itacaré TCG',
       html: layout(
         'Sua loja foi criada. Comece a anunciar seus cards agora mesmo.',
-        `Sua loja está no ar, ${escapeHtml(name)}!`,
-        p(`Seu cadastro como vendedor foi concluído. Agora você já pode anunciar seus cards para colecionadores de Itacaré e de toda a região.`) +
+        heading('🏪', COLORS.mint, COLORS.turq, `Sua loja está no ar, ${name}!`),
+        p(`Seu cadastro de vendedor em <strong>${escapeHtml(email)}</strong> foi concluído. A partir de agora você pode anunciar suas cartas, boosters e boxes para colecionadores de Itacaré e de toda a região.`) +
+          infoBox('<strong>Como funciona a aprovação:</strong> todo anúncio novo passa por uma checagem rápida da nossa equipe antes de ficar visível na loja — normalmente em poucas horas. Você recebe um e-mail assim que ele for aprovado.') +
+          sectionTitle('Dicas para vender mais rápido') +
+          steps([
+            { glyph: '📸', title: 'Fotos nítidas e com boa luz', text: 'Anúncios com fotos reais da carta, sem reflexo, geram muito mais confiança do que imagens genéricas.' },
+            { glyph: '🏷️', title: 'Preço justo', text: 'Dê uma olhada em anúncios parecidos na plataforma antes de definir o seu valor.' },
+            { glyph: '🔎', title: 'Condição honesta', text: `Use a escala oficial (${Object.values(CONDITION_LABEL).join(', ')}) — isso evita devoluções e reclamações.` },
+          ]) +
+          p(`O pagamento (Pix ou na entrega) e a combinação da entrega são feitos direto com o comprador. Você recebe um e-mail a cada nova venda, com os itens e os dados para contato.`) +
           centered(button('Abrir meu painel de vendedor', `${config.siteUrl}/vender/painel`)),
       ),
     }),
@@ -162,90 +303,121 @@ export const mails = {
       subject: 'Redefinir sua senha — Itacaré TCG',
       html: layout(
         'Recebemos um pedido para redefinir sua senha. O link expira em 30 minutos.',
-        'Redefinição de senha',
-        p(`Olá, ${escapeHtml(name)}! Recebemos um pedido para redefinir sua senha.`) +
+        heading('🔐', COLORS.violet, '#c04dff', 'Redefinição de senha'),
+        p(`Olá, ${escapeHtml(name)}! Recebemos um pedido para redefinir a senha da conta <strong>${escapeHtml(email)}</strong>. Clique no botão abaixo para escolher uma nova senha.`) +
           centered(button('Criar uma nova senha', link)) +
-          hint('O link expira em 30 minutos e só pode ser usado uma vez. Se você não pediu isso, pode ignorar este e-mail — sua senha continua a mesma.'),
+          infoBox(
+            `<strong>⏳ Expira em 30 minutos.</strong> Depois disso será preciso solicitar um novo link.<br/><strong>🔂 Uso único.</strong> Assim que a senha é trocada, este link deixa de funcionar.`,
+          ) +
+          p(`Se você não pediu essa redefinição, é seguro ignorar este e-mail — sua senha atual continua válida e nenhuma alteração será feita na sua conta.`) +
+          hint('Por segurança, nunca compartilhamos este link nem pedimos sua senha por e-mail ou telefone.'),
       ),
     }),
 
-  productPending: (productName: string, sellerName: string) =>
+  productPending: (
+    product: { name: string; price: number; category: string; condition: string; rarity: string; setName: string },
+    sellerName: string,
+  ) =>
     config.adminEmail
       ? sendEmail({
           to: { email: config.adminEmail, name: 'Admin' },
-          subject: `Novo anúncio pendente: ${productName}`,
+          subject: `Novo anúncio pendente: ${product.name}`,
           html: layout(
-            `${productName} está aguardando aprovação.`,
-            'Novo anúncio para aprovar',
-            p(`<strong>${escapeHtml(productName)}</strong> foi enviado por <strong>${escapeHtml(sellerName)}</strong> e está aguardando aprovação.`) +
+            `${product.name} está aguardando aprovação.`,
+            heading('📋', COLORS.gold, COLORS.orange, 'Novo anúncio para revisar'),
+            p(`<strong>${escapeHtml(sellerName)}</strong> acabou de publicar um novo anúncio, que está aguardando sua aprovação antes de ficar visível na loja.`) +
+              productMeta(product) +
+              p('Confira as fotos e a descrição completa no painel de administração antes de aprovar ou recusar.') +
               centered(button('Abrir painel de admin', `${config.siteUrl}/admin`)),
           ),
         })
       : Promise.resolve(false),
 
-  productStatus: (sellerEmail: string, sellerName: string, productName: string, status: string) =>
-    sendEmail({
+  productStatus: (
+    sellerEmail: string,
+    sellerName: string,
+    product: { name: string; price?: number; category?: string },
+    status: string,
+  ) => {
+    const approved = status === 'ativo';
+    const rejected = status === 'inativo';
+    return sendEmail({
       to: { email: sellerEmail, name: sellerName },
-      subject: `Seu anúncio "${productName}" agora está ${status}`,
+      subject: approved ? `Anúncio aprovado: ${product.name}` : `Seu anúncio "${product.name}" agora está ${status}`,
       html: layout(
         `O status do seu anúncio mudou para ${status}.`,
-        `Anúncio ${escapeHtml(status)}`,
-        p(`Olá, ${escapeHtml(sellerName)}! O status do anúncio <strong>${escapeHtml(productName)}</strong> foi atualizado para <strong>${escapeHtml(status)}</strong>.`) +
+        heading(approved ? '✅' : rejected ? '⏸️' : '🔄', approved ? COLORS.mint : COLORS.orange, approved ? COLORS.turq : COLORS.gold, approved ? 'Anúncio aprovado!' : `Anúncio ${escapeHtml(status)}`),
+        p(`Olá, ${escapeHtml(sellerName)}! O status do seu anúncio mudou:`) +
+          productMeta(product) +
+          (approved
+            ? p('Ele já está visível para todos os compradores da plataforma. Boas vendas! 🌊')
+            : rejected
+              ? p('Ele foi despublicado e não aparece mais para os compradores. Você pode revisar as informações e reenviar pelo seu painel de vendedor.')
+              : p('Acompanhe os detalhes pelo seu painel de vendedor.')) +
           centered(button('Ver meu painel', `${config.siteUrl}/vender/painel`)),
-      ),
-    }),
-
-  orderConfirmation: (
-    buyerEmail: string,
-    buyerName: string,
-    order: { id: string; total: number; deliveryRegion: string; items: { name: string; qty: number; price: number }[] },
-  ) => {
-    const rows = order.items
-      .map(
-        (i) => `<tr>
-          <td style="padding:8px 0; border-bottom:1px solid #f0ead9; font-size:14px;">${escapeHtml(i.name)} <span style="color:${COLORS.muted}">× ${i.qty}</span></td>
-          <td style="padding:8px 0; border-bottom:1px solid #f0ead9; font-size:14px; text-align:right; white-space:nowrap;">${brl(i.price * i.qty)}</td>
-        </tr>`,
-      )
-      .join('');
-    return sendEmail({
-      to: { email: buyerEmail, name: buyerName },
-      subject: `Pedido #${order.id.slice(-6).toUpperCase()} confirmado`,
-      html: layout(
-        `Total de ${brl(order.total)} — entrega em ${order.deliveryRegion}.`,
-        'Recebemos seu pedido! 🎉',
-        p(`Olá, ${escapeHtml(buyerName)}! Seu pedido foi registrado e o(s) vendedor(es) já foram avisados.`) +
-          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.sand}; border-radius:14px; padding:4px 16px; margin:6px 0 16px;">${rows}
-            <tr><td style="padding:10px 0 6px; font-weight:bold; font-size:15px;">Total</td><td style="padding:10px 0 6px; font-weight:bold; font-size:15px; text-align:right;">${brl(order.total)}</td></tr>
-          </table>` +
-          p(`<strong>Entrega:</strong> ${escapeHtml(order.deliveryRegion)}. O pagamento é combinado direto com o vendedor (Pix ou na entrega).`) +
-          centered(button('Acompanhar meu pedido', `${config.siteUrl}/pedido/${order.id}`)),
       ),
     });
   },
 
+  orderConfirmation: (
+    buyerEmail: string,
+    buyerName: string,
+    order: {
+      id: string;
+      total: number;
+      subtotal: number;
+      deliveryFee: number;
+      deliveryRegion: string;
+      deliveryTime?: string;
+      notes?: string;
+      items: { name: string; qty: number; price: number }[];
+    },
+  ) =>
+    sendEmail({
+      to: { email: buyerEmail, name: buyerName },
+      subject: `Pedido #${order.id.slice(-6).toUpperCase()} confirmado`,
+      html: layout(
+        `Total de ${brl(order.total)} — entrega em ${order.deliveryRegion}.`,
+        heading('🧾', COLORS.blue, COLORS.turq, 'Recebemos seu pedido!'),
+        p(`Olá, ${escapeHtml(buyerName)}! Seu pedido <strong>#${order.id.slice(-6).toUpperCase()}</strong> foi registrado e o(s) vendedor(es) já foram avisados.`) +
+          sectionTitle('Itens do pedido') +
+          itemsTable(order.items, [
+            { label: 'Subtotal', value: brl(order.subtotal) },
+            { label: 'Entrega', value: order.deliveryFee === 0 ? 'Grátis' : brl(order.deliveryFee) },
+            { label: 'Total', value: brl(order.total) },
+          ]) +
+          sectionTitle('Como funciona a partir daqui') +
+          steps([
+            { glyph: '1', title: 'Vendedor confirma', text: 'Cada vendedor recebe o aviso e confirma a disponibilidade dos itens.' },
+            { glyph: '2', title: 'Combinação da entrega', text: `Entrega em ${escapeHtml(order.deliveryRegion)}${order.deliveryTime ? ` (prazo estimado: ${escapeHtml(order.deliveryTime)})` : ''}. O pagamento — Pix ou na entrega — é combinado direto com o vendedor.` },
+            { glyph: '3', title: 'Acompanhe pelo painel', text: 'Você pode ver o status atualizado do pedido a qualquer momento na sua área de pedidos.' },
+          ]) +
+          (order.notes ? infoBox(`<strong>Sua observação:</strong> ${escapeHtml(order.notes)}`) : '') +
+          centered(button('Acompanhar meu pedido', `${config.siteUrl}/pedido/${order.id}`)),
+      ),
+    }),
+
   newSale: (
     sellerEmail: string,
     sellerName: string,
-    order: { id: string; items: { name: string; qty: number; price: number }[] },
+    order: { id: string; buyerName?: string; deliveryRegion?: string; items: { name: string; qty: number; price: number }[] },
   ) => {
-    const rows = order.items
-      .map(
-        (i) => `<tr>
-          <td style="padding:8px 0; border-bottom:1px solid #f0ead9; font-size:14px;">${escapeHtml(i.name)} <span style="color:${COLORS.muted}">× ${i.qty}</span></td>
-          <td style="padding:8px 0; border-bottom:1px solid #f0ead9; font-size:14px; text-align:right; white-space:nowrap;">${brl(i.price * i.qty)}</td>
-        </tr>`,
-      )
-      .join('');
+    const total = order.items.reduce((n, i) => n + i.price * i.qty, 0);
     return sendEmail({
       to: { email: sellerEmail, name: sellerName },
       subject: `Nova venda: pedido #${order.id.slice(-6).toUpperCase()}`,
       html: layout(
         'Você tem uma nova venda. Combine o pagamento e a entrega com o comprador.',
-        'Você tem uma nova venda! 💰',
-        p(`Olá, ${escapeHtml(sellerName)}! Um comprador confirmou pedido com seus itens:`) +
-          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.sand}; border-radius:14px; padding:4px 16px; margin:6px 0 16px;">${rows}</table>` +
-          p('Combine o pagamento e a entrega com o comprador pelo contato cadastrado.') +
+        heading('💰', COLORS.gold, COLORS.orange, 'Você tem uma nova venda!'),
+        p(`Olá, ${escapeHtml(sellerName)}! ${order.buyerName ? `<strong>${escapeHtml(order.buyerName)}</strong> confirmou` : 'Um comprador confirmou'} um pedido com os seus itens:`) +
+          itemsTable(order.items, [{ label: 'Total desta venda', value: brl(total) }]) +
+          sectionTitle('Próximos passos') +
+          steps([
+            { glyph: '📞', title: 'Combine com o comprador', text: `Entre em contato para confirmar o pagamento (Pix ou na entrega)${order.deliveryRegion ? ` e a entrega em ${escapeHtml(order.deliveryRegion)}` : ''}.` },
+            { glyph: '📦', title: 'Separe os itens', text: 'Confira a condição de cada carta antes de embalar, igual descrito no anúncio.' },
+            { glyph: '✅', title: 'Atualize o status', text: 'Marque o pedido como entregue no seu painel assim que finalizar.' },
+          ]) +
+          divider() +
           centered(button('Abrir meu painel de vendedor', `${config.siteUrl}/vender/painel`)),
       ),
     });
