@@ -231,7 +231,7 @@ const layout = (preheader: string, title: { badgeHtml: string; text: string }, b
 const heading = (glyph: string, from: string, to: string, text: string) => ({ badgeHtml: badge(glyph, from, to), text });
 
 const p = (html: string) => `<p style="margin:0 0 14px;">${html}</p>`;
-const hint = (html: string) => `<p style="margin:14px 0 0; font-size:12.5px; color:${COLORS.muted};">${html}</p>`;
+const hint = (html: string) => `<p style="margin:14px 0 0; font-size:12.5px; color:${COLORS.muted}; text-align:center;">${html}</p>`;
 const centered = (html: string) => `<div style="text-align:center;">${html}</div>`;
 const sectionTitle = (text: string) => `<div style="font-family:'Trebuchet MS',Verdana,Arial,sans-serif; font-size:13px; font-weight:bold; color:${COLORS.muted}; text-transform:uppercase; letter-spacing:.6px; margin:22px 0 10px;">${escapeHtml(text)}</div>`;
 const divider = () => `<div style="height:1px; background:${COLORS.line}; margin:20px 0;"></div>`;
@@ -292,7 +292,7 @@ export const mails = {
             { glyph: '🏷️', title: 'Preço justo', text: 'Dê uma olhada em anúncios parecidos na plataforma antes de definir o seu valor.' },
             { glyph: '🔎', title: 'Condição honesta', text: `Use a escala oficial (${Object.values(CONDITION_LABEL).join(', ')}) — isso evita devoluções e reclamações.` },
           ]) +
-          p(`O pagamento (Pix ou na entrega) e a combinação da entrega são feitos direto com o comprador. Você recebe um e-mail a cada nova venda, com os itens e os dados para contato.`) +
+          centered(p(`O pagamento (Pix ou na entrega) e a combinação da entrega são feitos direto com o comprador. Você recebe um e-mail a cada nova venda, com os itens e os dados para contato.`)) +
           centered(button('Abrir meu painel de vendedor', `${config.siteUrl}/vender/painel`)),
       ),
     }),
@@ -327,7 +327,7 @@ export const mails = {
             heading('📋', COLORS.gold, COLORS.orange, 'Novo anúncio para revisar'),
             p(`<strong>${escapeHtml(sellerName)}</strong> acabou de publicar um novo anúncio, que está aguardando sua aprovação antes de ficar visível na loja.`) +
               productMeta(product) +
-              p('Confira as fotos e a descrição completa no painel de administração antes de aprovar ou recusar.') +
+              centered(p('Confira as fotos e a descrição completa no painel de administração antes de aprovar ou recusar.')) +
               centered(button('Abrir painel de admin', `${config.siteUrl}/admin`)),
           ),
         })
@@ -349,11 +349,13 @@ export const mails = {
         heading(approved ? '✅' : rejected ? '⏸️' : '🔄', approved ? COLORS.mint : COLORS.orange, approved ? COLORS.turq : COLORS.gold, approved ? 'Anúncio aprovado!' : `Anúncio ${escapeHtml(status)}`),
         p(`Olá, ${escapeHtml(sellerName)}! O status do seu anúncio mudou:`) +
           productMeta(product) +
-          (approved
-            ? p('Ele já está visível para todos os compradores da plataforma. Boas vendas! 🌊')
-            : rejected
-              ? p('Ele foi despublicado e não aparece mais para os compradores. Você pode revisar as informações e reenviar pelo seu painel de vendedor.')
-              : p('Acompanhe os detalhes pelo seu painel de vendedor.')) +
+          centered(
+            approved
+              ? p('Ele já está visível para todos os compradores da plataforma. Boas vendas! 🌊')
+              : rejected
+                ? p('Ele foi despublicado e não aparece mais para os compradores. Você pode revisar as informações e reenviar pelo seu painel de vendedor.')
+                : p('Acompanhe os detalhes pelo seu painel de vendedor.'),
+          ) +
           centered(button('Ver meu painel', `${config.siteUrl}/vender/painel`)),
       ),
     });
