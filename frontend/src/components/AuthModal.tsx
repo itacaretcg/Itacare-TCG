@@ -128,7 +128,7 @@ function RegisterView({
   // Mostra a confirmação por um instante antes de seguir para a página de destino sozinho.
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(onDone, 2000);
+    const t = setTimeout(onDone, 4000);
     return () => clearTimeout(t);
   }, [done, onDone]);
 
