@@ -111,6 +111,7 @@ button { font: inherit; }
 .menu a { padding: 6px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 30, 60, 0.25); font-weight: 500; font-size: 0.92rem; color: var(--blue-dark); }
 .menu a:hover { background: #fff; }
 .menu a.active { background: var(--blue); color: #fff; }
+.mobile-nav { position: relative; display: none; }
 
 .energy { display: inline-grid; place-items: center; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25); flex: none; }
 .energy svg { display: block; }
@@ -881,6 +882,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .header-stack, .actions { grid-column: 1; align-items: center; }
   .topbar { max-width: none; width: 100%; }
   .actions { justify-self: center; margin-top: 0; }
+  /* O menu de pílulas (Início/Produtos/Vender/Entrega) não cabe mais numa linha só —
+     vira um hambúrguer junto dos outros ícones em vez de quebrar feio em várias linhas. */
+  .header-stack .menu { display: none; }
+  .mobile-nav { display: block; }
+  .mini-scene-inner { flex-wrap: wrap; gap: 10px 16px; }
+  .mini-logo img { width: 72px; height: 72px; }
   .sell-page, .product-detail { grid-template-columns: 1fr; }
   .intro { grid-template-columns: 1fr; }
   .trust-bar { grid-template-columns: 1fr; }
@@ -893,6 +900,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .step-wrap .chev { display: none; }
   .admin-body { grid-template-columns: 1fr; }
   .admin-side { flex-direction: row; justify-content: center; border-right: 0; border-bottom: 1px solid #eef1f4; padding: 8px; }
+  .mini-logo img { width: 56px; height: 56px; }
+  .mini-scene-inner { gap: 8px 10px; }
+  .round-btn { width: 42px; height: 42px; font-size: 1.2rem; }
 }
 
 /* ---------- Responsivo do tema v2 ---------- */
@@ -904,6 +914,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 }
 @media (max-width: 860px) {
   .intro { grid-template-columns: 1fr; margin-top: 30px; }
+  .intro-text { text-align: center; }
+  .intro-text p { margin-left: auto; margin-right: auto; }
+  .intro .row { justify-content: center; }
+  .stat-chips { justify-content: center; }
   .intro-art { height: 300px; max-width: 520px; margin: 0 auto; width: 100%; }
   .intro-art .a1 { width: 165px; } .intro-art .a2 { width: 150px; } .intro-art .a3 { width: 135px; }
   .sell-hero { grid-template-columns: 1fr; padding: 32px 26px; }

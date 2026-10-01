@@ -15,6 +15,7 @@ import {
 } from '../lib/api';
 import ProductArt from '../components/Art';
 import { EditIcon, PackagePlusIcon, ShopIcon, TrashIcon } from '../components/Icons';
+import PageTitle from '../components/PageTitle';
 
 const CATEGORIES: Category[] = ['single', 'booster', 'box', 'acessorio'];
 const TYPES: CardType[] = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'colorless'];
@@ -134,8 +135,7 @@ export default function SellerDashboard() {
 
   return (
     <section className="section">
-      <h1>Painel de Vendedor</h1>
-      <p className="muted">Loja: <strong>{seller.name}</strong> · {seller.city}</p>
+      <PageTitle icon={<ShopIcon />} title="Painel de Vendedor" subtitle={`Loja: ${seller.name} · ${seller.city}`} />
 
       <div className="stats seller-stats">
         <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{active}</strong></div>
