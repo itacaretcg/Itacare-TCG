@@ -3,10 +3,16 @@ import { useCart } from '../lib/cart';
 import { CartIcon, HomeIcon } from './Icons';
 import UserMenu from './UserMenu';
 
+// Mesmas posições da Scene (header da Home) — só duas aqui, a barra é bem mais baixa.
+const BIRDS = [
+  { top: 14, size: 26, dur: 30, delay: -6 },
+  { top: 24, size: 18, dur: 38, delay: -17 },
+];
+
 /**
- * Header enxuto para todas as páginas exceto a Home: mesma foto de praia da Scene, mas numa
- * faixa bem mais baixa — sem busca nem menu (a Home já concentra isso). Logo, botão de início,
- * usuário e carrinho, só isso.
+ * Header enxuto para todas as páginas exceto a Home: mesma foto de praia da Scene (com o zoom
+ * lento e as gaivotas voando), mas numa faixa bem mais baixa — sem busca nem menu (a Home já
+ * concentra isso). Logo, botão de início, usuário e carrinho, só isso.
  */
 export default function CompactHeader() {
   const { count } = useCart();
@@ -15,6 +21,20 @@ export default function CompactHeader() {
     <header className="mini-scene">
       <div className="mini-scene-photo" aria-hidden />
       <div className="mini-scene-shade" aria-hidden />
+      <div className="scene-birds" aria-hidden>
+        {BIRDS.map((b, i) => (
+          <svg
+            key={i}
+            className="bird"
+            viewBox="0 0 30 14"
+            style={{ top: `${b.top}%`, width: b.size, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s` }}
+          >
+            <g className="wings">
+              <path d="M1 8 Q8 -1 15 8 Q22 -1 29 8" fill="none" stroke="#12324f" strokeWidth="2" strokeLinecap="round" />
+            </g>
+          </svg>
+        ))}
+      </div>
       <div className="mini-scene-inner container">
         <Link to="/" className="mini-logo" aria-label="Itacaré TCG - início">
           <img src="/logo.png" alt="Itacaré TCG" />
