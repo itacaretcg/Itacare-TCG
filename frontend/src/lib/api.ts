@@ -146,6 +146,19 @@ export interface Meta {
   rarities: Rarity[];
 }
 
+export type NotificationStatus = 'ativa' | 'arquivada' | 'excluida';
+
+export interface AppNotification {
+  id: string;
+  icon: string;
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
+  status: NotificationStatus;
+  createdAt: string;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -281,6 +294,13 @@ export const api = {
     request<Order>('/orders', { method: 'POST', body: JSON.stringify(data) }),
   myOrders: () => request<Order[]>('/orders'),
   order: (id: string) => request<Order>(`/orders/${id}`),
+
+  // Notificações
+  notifications: (status: NotificationStatus = 'ativa') => request<AppNotification[]>(`/notifications?status=${status}`),
+  unreadNotifications: () => request<{ count: number }>('/notifications/unread-count'),
+  markAllNotificationsRead: () => request<{ ok: true }>('/notifications/read-all', { method: 'POST' }),
+  updateNotification: (id: string, data: Partial<{ read: boolean; status: NotificationStatus }>) =>
+    request<AppNotification>(`/notifications/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   // Admin
   adminStats: () => request<AdminStats>('/admin/stats'),

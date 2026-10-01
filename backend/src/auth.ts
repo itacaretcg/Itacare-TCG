@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { isValidCnpj, isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
 import { User, type UserDoc } from './models.js';
+import { notify } from './notify.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -178,6 +179,7 @@ authRouter.post(
     });
     startSession(res, user);
     void mails.userWelcome(user.name, user.email);
+    void notify(user._id, { icon: '🎴', title: 'Bem-vindo ao Itacaré TCG!', body: 'Explore o catálogo e monte sua lista de desejos.', link: '/produtos' });
     res.status(201).json({ user });
   }),
 );

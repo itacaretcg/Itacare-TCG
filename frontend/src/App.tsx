@@ -18,6 +18,7 @@ import OrderDetail from './pages/OrderDetail';
 import Wishlist from './pages/Wishlist';
 import Admin from './pages/Admin';
 import Profile from './pages/Profile';
+import Notifications from './pages/Notifications';
 
 /** Precisa do :id da rota antes de montar o guard, por isso é um componente à parte. */
 function OrderDetailRoute() {
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/pedido/:id" element={<OrderDetailRoute />} />
           <Route path="/favoritos" element={<RequireAuth next="/favoritos"><Wishlist /></RequireAuth>} />
           <Route path="/perfil" element={<RequireAuth next="/perfil"><Profile /></RequireAuth>} />
+          <Route path="/notificacoes" element={<RequireAuth next="/notificacoes"><Notifications /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth next="/admin"><Admin /></RequireAuth>} />
           <Route path="*" element={<p className="empty">Página não encontrada.</p>} />
         </Routes>

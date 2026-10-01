@@ -129,10 +129,26 @@ const orderSchema = new Schema(
 );
 orderSchema.index({ buyer: 1, createdAt: -1 });
 
+const notificationSchema = new Schema(
+  {
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    icon: { type: String, default: '🔔' },
+    title: { type: String, required: true, trim: true },
+    body: { type: String, default: '', trim: true },
+    // Caminho interno pra onde o clique leva (ex.: "/pedido/123"). Vazio = sem link.
+    link: { type: String, default: '' },
+    read: { type: Boolean, default: false },
+    status: { type: String, enum: ['ativa', 'arquivada', 'excluida'], default: 'ativa' },
+  },
+  { timestamps: true, toJSON },
+);
+notificationSchema.index({ user: 1, status: 1, createdAt: -1 });
+
 export const Seller = model('Seller', sellerSchema);
 export const Product = model('Product', productSchema);
 export const User = model('User', userSchema);
 export const Order = model('Order', orderSchema);
+export const Notification = model('Notification', notificationSchema);
 
 export type UserDoc = InstanceType<typeof User>;
 export type ProductDoc = InstanceType<typeof Product>;

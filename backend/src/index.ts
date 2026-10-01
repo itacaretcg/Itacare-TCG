@@ -16,8 +16,10 @@ import {
   deliveryOptions,
   monthlySales,
 } from './data.js';
-import { mails } from './mail.js';
+import { brl, mails } from './mail.js';
 import { Order, Product, Seller, User } from './models.js';
+import { notificationsRouter } from './notifications.js';
+import { notify } from './notify.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 
 const app = express();
@@ -25,6 +27,7 @@ app.use(cors({ origin: config.siteUrl, credentials: true }));
 app.use(express.json());
 app.use(loadUser);
 app.use('/api/auth', authRouter);
+app.use('/api/notifications', notificationsRouter);
 
 // Encaminha erros de handlers async para o middleware de erro.
 const wrap =
@@ -166,6 +169,7 @@ app.post(
     }
     const seller = await Seller.create({ name: user.name, email: user.email, city: parsed.data.city, bio: parsed.data.bio, userId: user._id });
     void mails.sellerWelcome(seller.name, seller.email);
+    void notify(user._id, { icon: '🏪', title: 'Sua loja está no ar!', body: 'Agora você já pode anunciar seus cards.', link: '/vender/painel' });
     res.status(201).json(seller);
   }),
 );
@@ -274,6 +278,11 @@ app.post(
       { name: product.name, price: product.price, category: product.category, condition: product.condition, rarity: product.rarity, setName: product.setName },
       seller.name,
     );
+    void User.find({ role: 'admin' }, '_id').then((admins) => {
+      for (const admin of admins) {
+        void notify(admin._id, { icon: '📋', title: 'Novo anúncio para revisar', body: `${product.name} está aguardando aprovação.`, link: '/admin' });
+      }
+    });
     res.status(201).json(presentProduct(await product.populate('seller', 'name')));
   }),
 );
@@ -386,14 +395,14 @@ app.post(
     for (const it of parsed.data.items) merged.set(it.productId, (merged.get(it.productId) ?? 0) + it.qty);
 
     const decremented: { id: string; qty: number }[] = [];
-    const resolvedItems: { product: string; name: string; price: number; qty: number; seller: string; sellerName: string; sellerEmail: string }[] = [];
+    const resolvedItems: { product: string; name: string; price: number; qty: number; seller: string; sellerName: string; sellerEmail: string; sellerUserId?: string }[] = [];
 
     for (const [productId, qty] of merged) {
       const updated = await Product.findOneAndUpdate(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         { $inc: { stock: -qty, soldCount: qty } },
         { new: true },
-      ).populate('seller', 'name email');
+      ).populate('seller', 'name email userId');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
         await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, { $inc: { stock: d.qty, soldCount: -d.qty } })));
@@ -401,7 +410,7 @@ app.post(
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
       decremented.push({ id: String(updated._id), qty });
-      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string };
+      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
         product: String(updated._id),
@@ -411,6 +420,7 @@ app.post(
         seller: String(seller._id),
         sellerName: seller.name,
         sellerEmail: seller.email,
+        sellerUserId: seller.userId ? String(seller.userId) : undefined,
       });
     }
 
@@ -420,7 +430,7 @@ app.post(
 
     const order = await Order.create({
       buyer: req.currentUser!._id,
-      items: resolvedItems.map(({ sellerEmail, ...i }) => i),
+      items: resolvedItems.map(({ sellerEmail, sellerUserId, ...i }) => i),
       deliveryId: delivery.id,
       deliveryRegion: delivery.region,
       deliveryFee,
@@ -439,14 +449,25 @@ app.post(
       notes: parsed.data.notes,
       items: resolvedItems,
     });
-    const bySeller = new Map<string, { name: string; email: string; items: typeof resolvedItems }>();
+    void notify(req.currentUser!._id, {
+      icon: '🧾',
+      title: 'Recebemos seu pedido!',
+      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} — ${brl(total)}`,
+      link: `/pedido/${order._id}`,
+    });
+    const bySeller = new Map<string, { name: string; email: string; userId?: string; items: typeof resolvedItems }>();
     for (const i of resolvedItems) {
-      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, items: [] };
+      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, items: [] };
       entry.items.push(i);
       bySeller.set(i.seller, entry);
     }
-    for (const s of bySeller.values())
+    for (const s of bySeller.values()) {
       void mails.newSale(s.email, s.name, { id: String(order._id), buyerName: req.currentUser!.name, deliveryRegion: delivery.region, items: s.items });
+      if (s.userId) {
+        const saleTotal = s.items.reduce((n, i) => n + i.price * i.qty, 0);
+        void notify(s.userId, { icon: '💰', title: 'Você tem uma nova venda!', body: brl(saleTotal), link: '/vender/painel' });
+      }
+    }
 
     res.status(201).json(order.toJSON());
   }),
@@ -546,13 +567,24 @@ app.patch(
     const status = z.enum(PRODUCT_STATUSES).safeParse(req.body?.status);
     if (!status.success) return res.status(400).json({ message: 'Status inválido' });
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
-    const doc = await Product.findById(id).populate('seller', 'name email');
+    const doc = await Product.findById(id).populate('seller', 'name email userId');
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
     const changed = doc.status !== status.data;
     doc.status = status.data;
     await doc.save();
-    const seller = doc.seller as unknown as { name: string; email: string };
-    if (changed) void mails.productStatus(seller.email, seller.name, { name: doc.name, price: doc.price, category: doc.category }, doc.status);
+    const seller = doc.seller as unknown as { name: string; email: string; userId?: string };
+    if (changed) {
+      void mails.productStatus(seller.email, seller.name, { name: doc.name, price: doc.price, category: doc.category }, doc.status);
+      if (seller.userId) {
+        const approved = doc.status === 'ativo';
+        void notify(seller.userId, {
+          icon: approved ? '✅' : '⏸️',
+          title: approved ? 'Anúncio aprovado!' : `Anúncio ${doc.status}`,
+          body: doc.name,
+          link: '/vender/painel',
+        });
+      }
+    }
     res.json(presentProduct(doc));
   }),
 );

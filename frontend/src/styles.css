@@ -388,6 +388,18 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .quick-links .btn { display: inline-flex; align-items: center; gap: 8px; }
 .profile .panel-head { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; }
 .profile .tab-panel > h3, .profile .card h3 { text-align: center; }
+.profile form.tab-panel > .btn { align-self: center; }
+
+/* Grid de endereço com colunas explícitas (6), pra não sobrar input "solto" numa última
+   linha incompleta como acontecia com o grid automático. */
+.address-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.address-grid .span-2 { grid-column: span 2; }
+.address-grid .span-3 { grid-column: span 3; }
+.address-grid .span-4 { grid-column: span 4; }
+@media (max-width: 640px) {
+  .address-grid { grid-template-columns: repeat(2, 1fr); }
+  .address-grid .span-2, .address-grid .span-3, .address-grid .span-4 { grid-column: span 2; }
+}
 
 .danger-zone { border: 1px solid #f6c7c3; background: #fff6f5; }
 .danger-zone h3 { color: #b3261e; }
@@ -396,6 +408,34 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .btn-ghost.btn-danger { background: transparent; color: #b3261e; border: 1.5px solid #e8a39e; }
 .btn-ghost.btn-danger:hover { background: #fdeceb; }
 .confirm-actions { display: flex; gap: 10px; margin-top: 2px; }
+
+/* ---------- Notificações ---------- */
+.notif-tabs { margin: 4px 0 18px; }
+.notif-toolbar { display: flex; justify-content: center; margin-bottom: 14px; }
+.notif-list { display: flex; flex-direction: column; gap: 12px; }
+.notif-row {
+  display: flex; align-items: flex-start; gap: 14px; background: #fff; border-radius: 16px; padding: 16px 18px;
+  box-shadow: 0 10px 24px -18px rgba(10, 74, 168, 0.35); border: 1px solid #eef1f4; transition: box-shadow 0.15s, border-color 0.15s;
+}
+.notif-row.unread { border-color: rgba(11, 111, 214, 0.35); box-shadow: 0 12px 26px -16px rgba(11, 111, 214, 0.45); }
+.notif-icon {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem;
+  background: var(--grad-blue); box-shadow: 0 8px 16px -8px rgba(11, 111, 214, 0.7);
+}
+.notif-row:nth-child(3n+2) .notif-icon { background: var(--grad-sun); box-shadow: 0 8px 16px -8px rgba(255, 122, 47, 0.7); }
+.notif-row:nth-child(3n+3) .notif-icon { background: linear-gradient(135deg, var(--mint), var(--turq)); box-shadow: 0 8px 16px -8px rgba(34, 197, 139, 0.7); }
+.notif-body { flex: 1; min-width: 0; }
+.notif-body strong { display: block; font-size: 0.98rem; }
+.notif-row.unread .notif-body strong::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); margin-left: 8px; vertical-align: middle; }
+.notif-body p { margin: 2px 0 0; font-size: 0.88rem; }
+.notif-time { display: block; margin-top: 6px; font-size: 0.76rem; color: var(--muted); }
+.notif-actions { flex: none; display: flex; gap: 2px; }
+.notif-actions .icon-btn:hover { color: var(--blue); background: #eaf3fc; }
+.notif-actions .icon-btn.danger:hover { color: #b3261e; background: #fdecea; }
+@media (max-width: 560px) {
+  .notif-row { flex-wrap: wrap; }
+  .notif-actions { width: 100%; justify-content: flex-end; }
+}
 
 /* ---------- Carrinho ---------- */
 .cart-layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; margin-top: 16px; }

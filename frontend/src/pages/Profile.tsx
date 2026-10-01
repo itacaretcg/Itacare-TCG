@@ -220,106 +220,111 @@ export default function Profile() {
       )}
 
       {tab === 'dados' && (
-        <form className="form card tab-panel" onSubmit={saveProfile}>
-          <h3>Meus dados</h3>
-          <div className="form-grid">
-            <label>
-              Nome completo
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </label>
-            <label>
-              Apelido <small className="muted">(como prefere ser chamado)</small>
-              <input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
-            </label>
-            <label>
-              E-mail
-              <input value={user.email} disabled />
-            </label>
-            <label>
-              Telefone
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(73) 90000-0000" />
-            </label>
-            <label>
-              Data de nascimento
-              <input type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
-            </label>
-          </div>
-
-          <label>
-            Sobre você <small className="muted">(opcional)</small>
-            <textarea rows={2} maxLength={300} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
-          </label>
-
-          <div className="account-type-toggle" role="radiogroup" aria-label="Tipo de conta">
-            <button type="button" role="radio" aria-checked={form.accountType === 'fisica'} className={`tab${form.accountType === 'fisica' ? ' on' : ''}`} onClick={() => setForm({ ...form, accountType: 'fisica' })}>
-              Pessoa física
-            </button>
-            <button type="button" role="radio" aria-checked={form.accountType === 'juridica'} className={`tab${form.accountType === 'juridica' ? ' on' : ''}`} onClick={() => setForm({ ...form, accountType: 'juridica' })}>
-              Pessoa jurídica
-            </button>
-          </div>
-
-          {form.accountType === 'fisica' ? (
-            <label>
-              CPF
-              <input value={form.cpf} onChange={(e) => setForm({ ...form, cpf: formatCpf(e.target.value) })} placeholder="000.000.000-00" inputMode="numeric" maxLength={14} />
-            </label>
-          ) : (
+        <form className="tab-panel" onSubmit={saveProfile}>
+          <div className="card form">
+            <h3>Dados pessoais</h3>
             <div className="form-grid">
               <label>
-                CNPJ
-                <input value={form.cnpj} onChange={(e) => setForm({ ...form, cnpj: formatCnpj(e.target.value) })} placeholder="00.000.000/0000-00" inputMode="numeric" maxLength={18} />
+                Nome completo
+                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </label>
               <label>
-                Razão social
-                <input value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+                Apelido <small className="muted">(como prefere ser chamado)</small>
+                <input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
+              </label>
+              <label>
+                E-mail
+                <input value={user.email} disabled />
+              </label>
+              <label>
+                Telefone
+                <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(73) 90000-0000" />
+              </label>
+              <label>
+                Data de nascimento
+                <input type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
               </label>
             </div>
-          )}
-          <p className="muted small" style={{ marginTop: -8 }}>Necessário para pagamentos com cartão.</p>
+            <label>
+              Sobre você <small className="muted">(opcional)</small>
+              <textarea rows={2} maxLength={300} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
+            </label>
+          </div>
 
-          <h3>Endereço</h3>
-          <div className="form-grid">
-            <label>
-              CEP
-              <input value={address.zip} onChange={(e) => setAddress({ ...address, zip: formatCep(e.target.value) })} placeholder="00000-000" inputMode="numeric" maxLength={9} />
-            </label>
-            <label>
-              Cidade
-              <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Itacaré" />
-            </label>
-            <label>
-              Estado
-              <select value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })}>
-                <option value="">Selecione</option>
-                {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
-              </select>
-            </label>
-            <label>
-              Rua
-              <input value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} />
-            </label>
-            <label>
-              Número
-              <input value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} />
-            </label>
-            <label>
-              Complemento <small className="muted">(opcional)</small>
-              <input value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} />
-            </label>
-            <label>
-              Bairro
-              <input value={address.neighborhood} onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })} />
-            </label>
+          <div className="card form">
+            <h3>Documento</h3>
+            <div className="account-type-toggle" role="radiogroup" aria-label="Tipo de conta">
+              <button type="button" role="radio" aria-checked={form.accountType === 'fisica'} className={`tab${form.accountType === 'fisica' ? ' on' : ''}`} onClick={() => setForm({ ...form, accountType: 'fisica' })}>
+                Pessoa física
+              </button>
+              <button type="button" role="radio" aria-checked={form.accountType === 'juridica'} className={`tab${form.accountType === 'juridica' ? ' on' : ''}`} onClick={() => setForm({ ...form, accountType: 'juridica' })}>
+                Pessoa jurídica
+              </button>
+            </div>
+            {form.accountType === 'fisica' ? (
+              <label>
+                CPF
+                <input value={form.cpf} onChange={(e) => setForm({ ...form, cpf: formatCpf(e.target.value) })} placeholder="000.000.000-00" inputMode="numeric" maxLength={14} />
+              </label>
+            ) : (
+              <div className="form-grid">
+                <label>
+                  CNPJ
+                  <input value={form.cnpj} onChange={(e) => setForm({ ...form, cnpj: formatCnpj(e.target.value) })} placeholder="00.000.000/0000-00" inputMode="numeric" maxLength={18} />
+                </label>
+                <label>
+                  Razão social
+                  <input value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+                </label>
+              </div>
+            )}
+            <p className="muted small">Necessário para pagamentos com cartão.</p>
+          </div>
+
+          <div className="card form">
+            <h3>Endereço</h3>
+            <div className="address-grid">
+              <label className="span-2">
+                CEP
+                <input value={address.zip} onChange={(e) => setAddress({ ...address, zip: formatCep(e.target.value) })} placeholder="00000-000" inputMode="numeric" maxLength={9} />
+              </label>
+              <label className="span-4">
+                Rua
+                <input value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} />
+              </label>
+              <label className="span-2">
+                Número
+                <input value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} />
+              </label>
+              <label className="span-2">
+                Complemento <small className="muted">(opcional)</small>
+                <input value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} />
+              </label>
+              <label className="span-2">
+                Bairro
+                <input value={address.neighborhood} onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })} />
+              </label>
+              <label className="span-3">
+                Cidade
+                <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Itacaré" />
+              </label>
+              <label className="span-3">
+                Estado
+                <select value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })}>
+                  <option value="">Selecione</option>
+                  {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
 
           {info && <p className={info.ok ? 'success' : 'error'} role="status">{info.msg}</p>}
-          <button className="btn btn-blue" disabled={busy}>{busy ? 'Salvando...' : 'Salvar'}</button>
+          <button className="btn btn-blue" disabled={busy}>{busy ? 'Salvando...' : 'Salvar alterações'}</button>
         </form>
       )}
 
       {tab === 'seguranca' && (
-        <div className="tab-panel">
+        <div className="grid-2">
           <form className="form card" onSubmit={savePassword}>
             <h3>Alterar senha</h3>
             <label>

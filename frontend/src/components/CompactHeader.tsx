@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { CartIcon, HomeIcon } from './Icons';
+import NotificationBell from './NotificationBell';
 import UserMenu from './UserMenu';
 
 // Mesma técnica da Scene (header da Home), com mais aves espalhadas pelo céu.
@@ -46,6 +47,7 @@ export default function CompactHeader() {
           <Link to="/" className="round-btn" aria-label="Voltar para o início">
             <HomeIcon />
           </Link>
+          <NotificationBell />
           <UserMenu />
           <Link to="/carrinho" className="round-btn cart" aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
             <CartIcon />

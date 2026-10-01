@@ -166,3 +166,4 @@ export const HomeIcon = () => line(<><path d="M3.500 11 12 3.500 20.500 11" /><p
 export const SparkleIcon = () => line(<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM19 16l.8 2.200L22 19l-2.200.8L19 22l-.8-2.200L16 19l2.200-.8z" />);
 export const BoltIcon = () => line(<path d="M13.500 2 5 13.500h5.500L9.500 22 19 10h-5.500z" />);
 export const HandshakeIcon = () => line(<><path d="M2.500 12 7 7.500l4 1.500 3-2 3.500 1L21.500 12" /><path d="m7 15 3 3a1.800 1.800 0 0 0 2.600-2.400M9.500 12.500l4 3.500a1.800 1.800 0 0 0 2.500-2.500L13 10" /></>);
+export const ArchiveIcon = () => line(<><rect x="3" y="4" width="18" height="4" rx="1.200" /><path d="M5 8v10.500a1.500 1.500 0 0 0 1.500 1.500h11a1.500 1.500 0 0 0 1.500-1.500V8" /><path d="M10 13h4" /></>);
