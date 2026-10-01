@@ -914,6 +914,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .notif-bell { display: none; }
   .round-btn .mobile-only-badge { display: grid; }
   .dropdown .mobile-only { display: flex; }
+  /* O zoom lento da foto (42s, vai e volta) muda aos poucos qual parte da imagem fica visível
+     bem no pé do header — o que bate certinho com uma linha que "fica um tempo e some" nesse
+     ritmo. Essa era a animação que faltava desligar; as outras (sombra, ondas) já tinham ido. */
+  .scene-photo { animation: none; }
   /* Essa faixa escura no pé da foto (pensada pra dar contraste num header bem alto) sobra como
      uma mancha amarronzada em cima da onda quando o header encolhe no mobile — tira só ela. */
   .scene-shade {

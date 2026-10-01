@@ -46,7 +46,9 @@ export default function Scene() {
 
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Em touch (celular), alguns navegadores disparam "pointermove" durante o toque/scroll —
+    // isso movia a foto/nuvens sozinho, de forma imprevisível. Paralaxe é coisa de mouse mesmo.
+    if (!scene || window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches) return;
     let raf = 0;
     let tx = 0;
     let ty = 0;
