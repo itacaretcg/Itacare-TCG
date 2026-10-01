@@ -100,7 +100,7 @@ button { font: inherit; }
 /* Usuário e carrinho: canto direito da mesma linha, em botões de vidro claro. */
 .actions { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: 12px; display: flex; gap: 10px; }
 .round-btn {
-  position: relative; display: grid; place-items: center; width: 48px; height: 48px; border: 0; cursor: pointer; border-radius: 50%;
+  position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; margin: 0; border: 0; cursor: pointer; border-radius: 50%;
   font-size: 1.4rem; color: var(--blue-dark); background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 4px 14px rgba(0, 40, 80, 0.22); transition: transform 0.15s, background 0.15s;
 }
@@ -904,6 +904,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     background:
       radial-gradient(55% 90% at 80% 48%, rgba(255, 160, 50, 0.32), transparent 65%),
       linear-gradient(180deg, rgba(3, 70, 170, 0.45) 0%, rgba(3, 70, 170, 0) 46%);
+    /* O pulsar de opacidade (pensado pro header grande) é o que fazia a transição "piscar" —
+       aparecer e sumir — bem na divisão com o fundo creme. Desliga só no mobile. */
+    animation: none;
+    opacity: 1;
   }
   /* A máscara recortada em onda (imagem SVG) deixava uma faixa da própria foto visível entre
      ela e o fundo creme em alguns navegadores/dispositivos (Safari no iOS, por exemplo) — não
