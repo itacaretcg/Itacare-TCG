@@ -914,10 +914,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .notif-bell { display: none; }
   .round-btn .mobile-only-badge { display: grid; }
   .dropdown .mobile-only { display: flex; }
-  /* O zoom lento da foto (42s, vai e volta) muda aos poucos qual parte da imagem fica visível
-     bem no pé do header — o que bate certinho com uma linha que "fica um tempo e some" nesse
-     ritmo. Essa era a animação que faltava desligar; as outras (sombra, ondas) já tinham ido. */
-  .scene-photo { animation: none; }
+  /* Achado: a "linha" é o horizonte de verdade da foto (onde o céu encontra o mar). Com o header
+     bem baixo no mobile, a fatia visível da imagem fica tão fina que o horizonte cai bem na
+     borda de baixo — e qualquer movimento (zoom, paralaxe) desloca ele pra dentro/fora da fatia.
+     "center 42%" deixa o recorte perto demais do horizonte; sobe o enquadramento pra mostrar só
+     céu/coqueiro/água, sem a linha do horizonte, e desliga o zoom (não precisa mais do motivo
+     de antes, mas por clareza: sem ele o recorte fica sempre no mesmo lugar). */
+  .scene-photo { background-position: center 18%; animation: none; }
   /* Essa faixa escura no pé da foto (pensada pra dar contraste num header bem alto) sobra como
      uma mancha amarronzada em cima da onda quando o header encolhe no mobile — tira só ela. */
   .scene-shade {
