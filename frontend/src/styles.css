@@ -909,6 +909,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     animation: none;
     opacity: 1;
   }
+  /* As duas linhas de onda decorativas (brancas, deslizando) ficam bem na faixa final do header
+     num mobile baixo — é a "linha" que sobrava ali, deslizando sem parar. Só fazem sentido no
+     header grande da home; escondidas no mobile. */
+  .scene-wave { display: none; }
   /* A máscara recortada em onda (imagem SVG) deixava uma faixa da própria foto visível entre
      ela e o fundo creme em alguns navegadores/dispositivos (Safari no iOS, por exemplo) — não
      reproduzia no Chrome, então trocamos o recorte decorativo por um degradê CSS liso, que não
