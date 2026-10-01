@@ -367,6 +367,22 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .profile-head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 22px; margin-bottom: 20px; }
 .profile-head h1 { font-size: 1.6rem; margin-bottom: 2px; }
 .profile-head p { margin: 0 0 6px; }
+
+@media (max-width: 640px) {
+  /* Card do topo do perfil: numa tela estreita tudo empilha e centraliza, e um cartão branco
+     liso ali fica sem graça — ganha o mesmo degradê vibrante dos banners das outras páginas. */
+  .profile-head {
+    flex-direction: column; justify-content: center; text-align: center; padding: 28px 22px;
+    background: linear-gradient(135deg, #0a5cc7, #00a8d6 55%, #22d3b5); color: #fff;
+    box-shadow: 0 20px 36px -20px rgba(10, 92, 199, 0.75);
+  }
+  .profile-head h1 { color: #fff; }
+  .profile-head p.muted { color: rgba(255, 255, 255, 0.88); }
+  .profile-head .pill.ativo, .profile-head .pill.pendente { background: rgba(255, 255, 255, 0.22); color: #fff; }
+  .profile-head .avatar-big { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.55); }
+  .profile-head .profile-actions { margin-left: 0; justify-content: center; }
+  .profile-head .btn-ghost { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255, 255, 255, 0.7); }
+}
 .avatar-big { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 2rem; font-weight: 700; flex: none; overflow: hidden; }
 .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
 .avatar-wrap { position: relative; flex: none; }
