@@ -1,17 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { HeartIcon, LoginIcon, LogoutIcon, PackageIcon, ShieldIcon, ShopIcon, UserIcon } from './Icons';
+import { BellIcon, HeartIcon, LoginIcon, LogoutIcon, PackageIcon, ShieldIcon, ShopIcon, UserIcon } from './Icons';
 
-/** Ícone de usuário com menu: visitante (entrar/criar conta) ou logado (perfil, pedidos, favoritos, loja, sair). */
+const POLL_MS = 45000;
+
+/**
+ * Ícone de usuário com menu: visitante (entrar/criar conta) ou logado (perfil, notificações,
+ * pedidos, favoritos, loja, sair). As notificações moraram aqui dentro (em vez de um sino à
+ * parte) pra manter o header limpo e não disputar espaço em telas pequenas.
+ */
 export default function UserMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => setOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const load = () => api.unreadNotifications().then((r) => { if (active) setUnread(r.count); }).catch(() => undefined);
+    load();
+    const id = setInterval(load, POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,6 +70,7 @@ export default function UserMenu() {
         ) : (
           <UserIcon />
         )}
+        {unread > 0 && <span className="cart-count">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
       {open && (
@@ -65,6 +86,7 @@ export default function UserMenu() {
                 {user.role === 'admin' && <em className="pill ativo">admin</em>}
               </div>
               <Link to="/perfil" role="menuitem"><UserIcon /> Meu perfil</Link>
+              <Link to="/notificacoes" role="menuitem"><BellIcon /> Notificações{unread > 0 ? ` (${unread})` : ''}</Link>
               <Link to="/pedidos" role="menuitem"><PackageIcon /> Meus pedidos</Link>
               <Link to="/favoritos" role="menuitem"><HeartIcon /> Favoritos</Link>
               <Link to="/vender/painel" role="menuitem"><ShopIcon /> Minha loja</Link>

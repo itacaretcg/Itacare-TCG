@@ -4,7 +4,6 @@ import { useCart } from '../lib/cart';
 import { MENU } from '../lib/nav';
 import { CartIcon, SearchIcon } from './Icons';
 import MobileNav from './MobileNav';
-import NotificationBell from './NotificationBell';
 import UserMenu from './UserMenu';
 
 // Posições fixas (sem Math.random) para o brilho na água não "pular" a cada renderização.
@@ -172,7 +171,6 @@ export default function Scene() {
         </div>
         <div className="actions">
           <MobileNav />
-          <NotificationBell />
           <UserMenu />
           <Link to="/carrinho" className="round-btn cart" aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
             <CartIcon />
