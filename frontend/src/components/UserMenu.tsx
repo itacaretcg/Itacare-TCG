@@ -70,7 +70,7 @@ export default function UserMenu() {
         ) : (
           <UserIcon />
         )}
-        {unread > 0 && <span className="cart-count">{unread > 9 ? '9+' : unread}</span>}
+        {unread > 0 && <span className="cart-count mobile-only-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
       {open && (
@@ -86,7 +86,7 @@ export default function UserMenu() {
                 {user.role === 'admin' && <em className="pill ativo">admin</em>}
               </div>
               <Link to="/perfil" role="menuitem"><UserIcon /> Meu perfil</Link>
-              <Link to="/notificacoes" role="menuitem"><BellIcon /> Notificações{unread > 0 ? ` (${unread})` : ''}</Link>
+              <Link to="/notificacoes" role="menuitem" className="mobile-only"><BellIcon /> Notificações{unread > 0 ? ` (${unread})` : ''}</Link>
               <Link to="/pedidos" role="menuitem"><PackageIcon /> Meus pedidos</Link>
               <Link to="/favoritos" role="menuitem"><HeartIcon /> Favoritos</Link>
               <Link to="/vender/painel" role="menuitem"><ShopIcon /> Minha loja</Link>

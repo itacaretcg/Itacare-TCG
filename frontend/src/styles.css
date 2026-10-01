@@ -112,6 +112,9 @@ button { font: inherit; }
 .menu a:hover { background: #fff; }
 .menu a.active { background: var(--blue); color: #fff; }
 .mobile-nav { position: relative; display: none; }
+/* Em telas largas o sino já tem ícone próprio — some a versão redundante do menu do usuário. */
+.round-btn .mobile-only-badge { display: none; }
+.dropdown .mobile-only { display: none; }
 
 .energy { display: inline-grid; place-items: center; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25); flex: none; }
 .energy svg { display: block; }
@@ -893,6 +896,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   /* O sino vira item dentro do menu do usuário em telas estreitas (ver UserMenu.tsx) —
      em vez de disputar espaço como ícone próprio junto com hambúrguer/usuário/carrinho. */
   .notif-bell { display: none; }
+  .round-btn .mobile-only-badge { display: grid; }
+  .dropdown .mobile-only { display: flex; }
+  /* Essa faixa escura no pé da foto (pensada pra dar contraste num header bem alto) sobra como
+     uma mancha amarronzada em cima da onda quando o header encolhe no mobile — tira só ela. */
+  .scene-shade {
+    background:
+      radial-gradient(55% 90% at 80% 48%, rgba(255, 160, 50, 0.32), transparent 65%),
+      linear-gradient(180deg, rgba(3, 70, 170, 0.45) 0%, rgba(3, 70, 170, 0) 46%);
+  }
+  /* A máscara de onda tem altura fixa (54px) — numa faixa de header já bem mais baixa no mobile,
+     isso sobra pouco e deixa a transição entre a foto e o fundo creme visível demais. Deixa mais alta. */
+  .scene::after { height: 110px; }
   .mini-scene-inner { flex-wrap: wrap; gap: 10px 16px; }
   .mini-logo img { width: 72px; height: 72px; }
   .sell-page, .product-detail { grid-template-columns: 1fr; }
