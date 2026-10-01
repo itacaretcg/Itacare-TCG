@@ -58,6 +58,9 @@ export default function Scene() {
       if (cloudRef.current) cloudRef.current.style.transform = `translate3d(${(-tx * 34).toFixed(1)}px, ${(-ty * 14).toFixed(1)}px, 0)`;
     };
     const onMove = (e: PointerEvent) => {
+      // Numa janela estreita (desktop redimensionado ou celular), o header é baixo demais pra
+      // paralaxe: o deslocamento da foto abre uma fresta entre ela e a onda fixa por baixo.
+      if (window.innerWidth <= 860) return;
       const r = scene.getBoundingClientRect();
       tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
       ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
@@ -68,11 +71,21 @@ export default function Scene() {
       ty = 0;
       if (!raf) raf = requestAnimationFrame(apply);
     };
+    // Se a janela encolher pra largura estreita com a foto já deslocada (redimensionando o
+    // navegador, sem o mouse "sair" da cena), volta a foto pro lugar alinhado com a onda.
+    const onResize = () => {
+      if (window.innerWidth > 860) return;
+      tx = 0;
+      ty = 0;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
     scene.addEventListener('pointermove', onMove);
     scene.addEventListener('pointerleave', onLeave);
+    window.addEventListener('resize', onResize);
     return () => {
       scene.removeEventListener('pointermove', onMove);
       scene.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
