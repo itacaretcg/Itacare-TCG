@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { MENU } from '../lib/nav';
+import DropdownPortal from './DropdownPortal';
 import { MenuIcon } from './Icons';
 
 /**
@@ -9,37 +10,21 @@ import { MenuIcon } from './Icons';
  */
 export default function MobileNav() {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const btnRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="mobile-nav" ref={ref}>
-      <button type="button" className="round-btn" aria-label="Abrir menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="mobile-nav">
+      <button ref={btnRef} type="button" className="round-btn" aria-label="Abrir menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <MenuIcon />
       </button>
-      {open && (
-        <nav className="dropdown" role="menu">
-          {MENU.map((m) => (
-            <NavLink key={m.to} to={m.to} end={m.end} role="menuitem" onClick={() => setOpen(false)}>
-              {m.icon}
-              {m.label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
+      <DropdownPortal open={open} anchorRef={btnRef} onClose={() => setOpen(false)}>
+        {MENU.map((m) => (
+          <NavLink key={m.to} to={m.to} end={m.end} role="menuitem" onClick={() => setOpen(false)}>
+            {m.icon}
+            {m.label}
+          </NavLink>
+        ))}
+      </DropdownPortal>
     </div>
   );
 }

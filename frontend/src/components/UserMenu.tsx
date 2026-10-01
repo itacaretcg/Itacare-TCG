@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import DropdownPortal from './DropdownPortal';
 import { BellIcon, HeartIcon, LoginIcon, LogoutIcon, PackageIcon, ShieldIcon, ShopIcon, UserIcon } from './Icons';
 
 const POLL_MS = 45000;
@@ -15,7 +16,7 @@ export default function UserMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -33,20 +34,6 @@ export default function UserMenu() {
     };
   }, [user?.id]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   const onLogout = async () => {
     setOpen(false);
     await logout();
@@ -54,8 +41,9 @@ export default function UserMenu() {
   };
 
   return (
-    <div className="user-menu" ref={ref}>
+    <div className="user-menu">
       <button
+        ref={btnRef}
         type="button"
         className={`round-btn${user ? ' has-user' : ''}`}
         aria-label={user ? `Conta de ${user.name}` : 'Conta'}
@@ -73,36 +61,40 @@ export default function UserMenu() {
         {unread > 0 && <span className="cart-count mobile-only-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
-      {open && (
-        <div className="dropdown" role="menu">
-          {user ? (
-            <>
-              <div className="dropdown-head">
-                <span className="avatar-initial big">
-                  {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.name.trim().charAt(0).toUpperCase()}
-                </span>
-                <strong>{user.name}</strong>
-                <span>{user.email}</span>
-                {user.role === 'admin' && <em className="pill ativo">admin</em>}
-              </div>
-              <Link to="/perfil" role="menuitem"><UserIcon /> Meu perfil</Link>
-              <Link to="/notificacoes" role="menuitem" className="mobile-only"><BellIcon /> Notificações{unread > 0 ? ` (${unread})` : ''}</Link>
-              <Link to="/pedidos" role="menuitem"><PackageIcon /> Meus pedidos</Link>
-              <Link to="/favoritos" role="menuitem"><HeartIcon /> Favoritos</Link>
-              <Link to="/vender/painel" role="menuitem"><ShopIcon /> Minha loja</Link>
-              {user.role === 'admin' && (
-                <Link to="/admin" role="menuitem"><ShieldIcon /> Painel admin</Link>
-              )}
-              <button type="button" role="menuitem" onClick={onLogout}><LogoutIcon /> Sair</button>
-            </>
-          ) : (
-            <>
-              <Link to="/entrar" state={{ backgroundLocation: location }} role="menuitem"><LoginIcon /> Entrar</Link>
-              <Link to="/cadastro" state={{ backgroundLocation: location }} role="menuitem"><UserIcon /> Criar conta</Link>
-            </>
-          )}
-        </div>
-      )}
+      <DropdownPortal open={open} anchorRef={btnRef} onClose={() => setOpen(false)}>
+        {user ? (
+          <>
+            <div className="dropdown-head">
+              <span className="avatar-initial big">
+                {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <strong>{user.name}</strong>
+              <span>{user.email}</span>
+              {user.role === 'admin' && <em className="pill ativo">admin</em>}
+            </div>
+            <Link to="/perfil" role="menuitem" onClick={() => setOpen(false)}><UserIcon /> Meu perfil</Link>
+            <Link to="/notificacoes" role="menuitem" className="mobile-only" onClick={() => setOpen(false)}>
+              <BellIcon /> Notificações{unread > 0 ? ` (${unread})` : ''}
+            </Link>
+            <Link to="/pedidos" role="menuitem" onClick={() => setOpen(false)}><PackageIcon /> Meus pedidos</Link>
+            <Link to="/favoritos" role="menuitem" onClick={() => setOpen(false)}><HeartIcon /> Favoritos</Link>
+            <Link to="/vender/painel" role="menuitem" onClick={() => setOpen(false)}><ShopIcon /> Minha loja</Link>
+            {user.role === 'admin' && (
+              <Link to="/admin" role="menuitem" onClick={() => setOpen(false)}><ShieldIcon /> Painel admin</Link>
+            )}
+            <button type="button" role="menuitem" onClick={onLogout}><LogoutIcon /> Sair</button>
+          </>
+        ) : (
+          <>
+            <Link to="/entrar" state={{ backgroundLocation: location }} role="menuitem" onClick={() => setOpen(false)}>
+              <LoginIcon /> Entrar
+            </Link>
+            <Link to="/cadastro" state={{ backgroundLocation: location }} role="menuitem" onClick={() => setOpen(false)}>
+              <UserIcon /> Criar conta
+            </Link>
+          </>
+        )}
+      </DropdownPortal>
     </div>
   );
 }
