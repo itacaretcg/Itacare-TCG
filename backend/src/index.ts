@@ -217,6 +217,21 @@ app.post(
   }),
 );
 
+// Avatar do usuário: um arquivo por conta (publicId fixo = sobrescreve o anterior no Cloudinary,
+// sem acumular imagens órfãs), recortado num quadrado pequeno e já otimizado.
+app.post(
+  '/api/uploads/avatar',
+  requireAuth,
+  upload.single('file'),
+  wrap(async (req, res) => {
+    if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
+    if (!req.file) return res.status(400).json({ message: 'Envie um arquivo de imagem em "file".' });
+    const { url } = await uploadImage(req.file.buffer, 'itacare-tcg/avatars', String(req.currentUser!._id));
+    const avatarUrl = url.replace('/upload/', '/upload/w_256,h_256,c_fill,g_auto,q_auto,f_auto/');
+    res.status(201).json({ url: avatarUrl });
+  }),
+);
+
 // Vitrine pública de um vendedor.
 app.get(
   '/api/sellers/:id',

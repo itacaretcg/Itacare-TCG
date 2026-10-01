@@ -4,6 +4,7 @@ import { Router, type NextFunction, type Request, type RequestHandler, type Resp
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { config } from './config.js';
+import { isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
 import { User, type UserDoc } from './models.js';
 
@@ -123,7 +124,9 @@ const loginSchema = z.object({ email: z.string().trim().email(), password: z.str
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Informe seu nome'),
   city: z.string().trim().max(80).default(''),
+  cpf: z.string().trim().default('').refine((v) => v === '' || isValidCpf(v), 'CPF inválido'),
 });
+const avatarSchema = z.object({ avatarUrl: z.string().trim().url('URL de imagem inválida').max(500) });
 const passwordSchema = z.object({
   current: z.string().min(1, 'Informe a senha atual'),
   next: z.string().min(8, 'A nova senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
@@ -192,6 +195,20 @@ authRouter.patch(
     const user = req.currentUser!;
     user.name = parsed.data.name;
     user.city = parsed.data.city;
+    user.cpf = parsed.data.cpf ? onlyDigits(parsed.data.cpf) : '';
+    await user.save();
+    res.json({ user });
+  }),
+);
+
+authRouter.patch(
+  '/me/avatar',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = avatarSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const user = req.currentUser!;
+    user.avatarUrl = parsed.data.avatarUrl;
     await user.save();
     res.json({ user });
   }),

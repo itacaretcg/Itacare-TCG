@@ -52,6 +52,9 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     city: { type: String, default: '', trim: true },
+    avatarUrl: { type: String, default: '' },
+    // Só dígitos (sem pontuação). Necessário para identificar o pagador nos pagamentos com cartão.
+    cpf: { type: String, default: '' },
     wishlist: { type: [{ type: Schema.Types.ObjectId, ref: 'Product' }], default: [] },
     // Incrementado a cada troca de senha: invalida de uma vez todas as sessões antigas (outros dispositivos).
     tokenVersion: { type: Number, default: 0 },

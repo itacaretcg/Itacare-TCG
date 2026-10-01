@@ -43,7 +43,13 @@ export default function UserMenu() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {user ? <span className="avatar-initial">{user.name.trim().charAt(0).toUpperCase()}</span> : <UserIcon />}
+        {user ? (
+          <span className="avatar-initial">
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.name.trim().charAt(0).toUpperCase()}
+          </span>
+        ) : (
+          <UserIcon />
+        )}
       </button>
 
       {open && (
@@ -51,7 +57,9 @@ export default function UserMenu() {
           {user ? (
             <>
               <div className="dropdown-head">
-                <span className="avatar-initial big">{user.name.trim().charAt(0).toUpperCase()}</span>
+                <span className="avatar-initial big">
+                  {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.name.trim().charAt(0).toUpperCase()}
+                </span>
                 <strong>{user.name}</strong>
                 <span>{user.email}</span>
                 {user.role === 'admin' && <em className="pill ativo">admin</em>}

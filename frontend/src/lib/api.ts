@@ -46,6 +46,8 @@ export interface User {
   email: string;
   role: 'user' | 'admin';
   city: string;
+  avatarUrl: string;
+  cpf: string;
 }
 
 export class ApiError extends Error {
@@ -183,8 +185,19 @@ export const api = {
   register: (data: { name: string; email: string; password: string }) =>
     request<{ user: User }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),
-  updateProfile: (data: { name: string; city: string }) =>
+  updateProfile: (data: { name: string; city: string; cpf: string }) =>
     request<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
+  uploadAvatar: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    // Upload multipart: não passa pelo request() genérico, que sempre monta JSON.
+    const res = await fetch('/api/uploads/avatar', { method: 'POST', body: form });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
+    return body as { url: string };
+  },
+  updateAvatar: (avatarUrl: string) =>
+    request<{ user: User }>('/auth/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatarUrl }) }),
   changePassword: (data: { current: string; next: string }) =>
     request<{ ok: true }>('/auth/me/password', { method: 'POST', body: JSON.stringify(data) }),
   forgotPassword: (email: string) =>
