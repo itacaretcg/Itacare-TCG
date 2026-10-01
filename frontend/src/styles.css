@@ -258,11 +258,23 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
 .admin-side em { position: absolute; top: -2px; right: -2px; background: var(--gold); color: #fff; border-radius: 999px; font-size: 0.65rem; font-style: normal; padding: 0 5px; }
 .admin-content { padding: 18px; min-width: 0; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
-.stat { border: 1px solid #eef1f4; border-radius: 12px; padding: 14px; }
+.stat {
+  position: relative; overflow: hidden; text-align: center;
+  border: 1px solid #eef1f4; border-radius: 16px; padding: 22px 16px 18px;
+  background: #fff; box-shadow: 0 14px 28px -18px rgba(10, 74, 168, 0.4);
+}
+.stat::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: var(--stat-accent, var(--grad-blue)); }
+.stats .stat:nth-child(3n+1) { --stat-accent: var(--grad-blue); }
+.stats .stat:nth-child(3n+2) { --stat-accent: var(--grad-sun); }
+.stats .stat:nth-child(3n+3) { --stat-accent: linear-gradient(135deg, var(--mint), var(--turq)); }
 .stat-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--muted); }
 .stat-head small { display: flex; align-items: center; gap: 4px; font-size: 0.7rem; }
 .stat-head i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.stat strong { font-size: 1.9rem; display: block; margin: 4px 0; }
+.stat strong {
+  font-size: 2.1rem; display: block; margin: 6px 0 2px; font-family: var(--font-display);
+  background: var(--stat-accent, var(--grad-blue)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.profile .stat-head { justify-content: center; }
 .chart { width: 100%; height: auto; display: block; }
 .panel { border: 1px solid #eef1f4; border-radius: 12px; padding: 14px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -367,13 +379,15 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .form input:disabled { background: #f3f4f6; color: var(--muted); }
 
 /* ---------- Perfil: abas ---------- */
-.profile-tabs { justify-content: flex-start; margin: 18px 0 20px; }
+.profile-tabs { margin: 18px 0 20px; }
 .tab-panel { display: flex; flex-direction: column; gap: 18px; }
 .tab-panel .form.card { gap: 15px; }
 .tab-panel h3:not(:first-child) { margin-top: 6px; }
-.account-type-toggle { display: flex; gap: 8px; margin: 2px 0 4px; }
-.quick-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.account-type-toggle { display: flex; gap: 8px; margin: 2px 0 4px; justify-content: center; }
+.quick-links { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .quick-links .btn { display: inline-flex; align-items: center; gap: 8px; }
+.profile .panel-head { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; }
+.profile .tab-panel > h3, .profile .card h3 { text-align: center; }
 
 .danger-zone { border: 1px solid #f6c7c3; background: #fff6f5; }
 .danger-zone h3 { color: #b3261e; }
