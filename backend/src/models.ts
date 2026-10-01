@@ -45,16 +45,37 @@ productSchema.index({ status: 1, category: 1 });
 productSchema.index({ status: 1, price: 1 });
 productSchema.index({ name: 'text', description: 'text' });
 
+const addressSchema = new Schema(
+  {
+    street: { type: String, default: '', trim: true },
+    number: { type: String, default: '', trim: true },
+    complement: { type: String, default: '', trim: true },
+    neighborhood: { type: String, default: '', trim: true },
+    state: { type: String, default: '', trim: true, maxlength: 2 },
+    zip: { type: String, default: '', trim: true },
+  },
+  { _id: false },
+);
+
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
+    nickname: { type: String, default: '', trim: true, maxlength: 40 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     city: { type: String, default: '', trim: true },
+    phone: { type: String, default: '', trim: true },
+    birthDate: { type: Date },
+    bio: { type: String, default: '', trim: true, maxlength: 300 },
     avatarUrl: { type: String, default: '' },
-    // Só dígitos (sem pontuação). Necessário para identificar o pagador nos pagamentos com cartão.
+    accountType: { type: String, enum: ['fisica', 'juridica'], default: 'fisica' },
+    // Pessoa física: só dígitos do CPF. Pessoa jurídica: CNPJ + razão social.
+    // Necessário para identificar o pagador/recebedor nos pagamentos com cartão (Mercado Pago).
     cpf: { type: String, default: '' },
+    cnpj: { type: String, default: '' },
+    companyName: { type: String, default: '', trim: true },
+    address: { type: addressSchema, default: () => ({}) },
     wishlist: { type: [{ type: Schema.Types.ObjectId, ref: 'Product' }], default: [] },
     // Incrementado a cada troca de senha: invalida de uma vez todas as sessões antigas (outros dispositivos).
     tokenVersion: { type: Number, default: 0 },

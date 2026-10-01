@@ -366,6 +366,23 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .profile .grid-2 { margin-top: 0; }
 .form input:disabled { background: #f3f4f6; color: var(--muted); }
 
+/* ---------- Perfil: abas ---------- */
+.profile-tabs { justify-content: flex-start; margin: 18px 0 20px; }
+.tab-panel { display: flex; flex-direction: column; gap: 18px; }
+.tab-panel .form.card { gap: 15px; }
+.tab-panel h3:not(:first-child) { margin-top: 6px; }
+.account-type-toggle { display: flex; gap: 8px; margin: 2px 0 4px; }
+.quick-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.quick-links .btn { display: inline-flex; align-items: center; gap: 8px; }
+
+.danger-zone { border: 1px solid #f6c7c3; background: #fff6f5; }
+.danger-zone h3 { color: #b3261e; }
+.btn-danger { background: #b3261e; color: #fff; }
+.btn-danger:hover { background: #951f18; }
+.btn-ghost.btn-danger { background: transparent; color: #b3261e; border: 1.5px solid #e8a39e; }
+.btn-ghost.btn-danger:hover { background: #fdeceb; }
+.confirm-actions { display: flex; gap: 10px; margin-top: 2px; }
+
 /* ---------- Carrinho ---------- */
 .cart-layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; margin-top: 16px; }
 .cart-layout .rows { margin-top: 0; }
@@ -463,7 +480,7 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 
 /* ---------- Painel de vendedor ---------- */
 .seller-stats { margin-top: 16px; }
-.seller-form .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .row-actions { display: flex; gap: 4px; }
 
 /* =====================================================================

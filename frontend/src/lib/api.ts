@@ -40,14 +40,33 @@ export interface ProductPage {
   pages: number;
 }
 
+export type AccountType = 'fisica' | 'juridica';
+
+export interface Address {
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  state: string;
+  zip: string;
+}
+
 export interface User {
   id: string;
   name: string;
+  nickname: string;
   email: string;
   role: 'user' | 'admin';
   city: string;
+  phone: string;
+  birthDate: string | null;
+  bio: string;
   avatarUrl: string;
+  accountType: AccountType;
   cpf: string;
+  cnpj: string;
+  companyName: string;
+  address: Address;
 }
 
 export class ApiError extends Error {
@@ -185,8 +204,23 @@ export const api = {
   register: (data: { name: string; email: string; password: string }) =>
     request<{ user: User }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),
-  updateProfile: (data: { name: string; city: string; cpf: string }) =>
-    request<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
+  updateProfile: (
+    data: {
+      name: string;
+      nickname: string;
+      city: string;
+      phone: string;
+      birthDate: string;
+      bio: string;
+      accountType: AccountType;
+      cpf: string;
+      cnpj: string;
+      companyName: string;
+      address: Address;
+    },
+  ) => request<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteAccount: (password: string) =>
+    request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   uploadAvatar: async (file: File) => {
     const form = new FormData();
     form.append('file', file);

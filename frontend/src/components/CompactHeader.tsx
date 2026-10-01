@@ -3,10 +3,13 @@ import { useCart } from '../lib/cart';
 import { CartIcon, HomeIcon } from './Icons';
 import UserMenu from './UserMenu';
 
-// Mesmas posições da Scene (header da Home) — só duas aqui, a barra é bem mais baixa.
+// Mesma técnica da Scene (header da Home), com mais aves espalhadas pelo céu.
 const BIRDS = [
-  { top: 14, size: 26, dur: 30, delay: -6 },
-  { top: 24, size: 18, dur: 38, delay: -17 },
+  { top: 10, size: 28, dur: 28, delay: -4 },
+  { top: 18, size: 20, dur: 35, delay: -14 },
+  { top: 26, size: 16, dur: 41, delay: -24 },
+  { top: 14, size: 22, dur: 32, delay: -32 },
+  { top: 32, size: 18, dur: 38, delay: -9 },
 ];
 
 /**

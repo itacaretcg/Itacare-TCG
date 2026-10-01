@@ -4,7 +4,7 @@ import { Router, type NextFunction, type Request, type RequestHandler, type Resp
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { config } from './config.js';
-import { isValidCpf, onlyDigits } from './cpf.js';
+import { isValidCnpj, isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
 import { User, type UserDoc } from './models.js';
 
@@ -121,12 +121,31 @@ const registerSchema = z.object({
   password: z.string().min(8, 'A senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
 });
 const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1).max(72) });
-const profileSchema = z.object({
-  name: z.string().trim().min(2, 'Informe seu nome'),
-  city: z.string().trim().max(80).default(''),
-  cpf: z.string().trim().default('').refine((v) => v === '' || isValidCpf(v), 'CPF inválido'),
+const addressSchema = z.object({
+  street: z.string().trim().max(120).default(''),
+  number: z.string().trim().max(20).default(''),
+  complement: z.string().trim().max(60).default(''),
+  neighborhood: z.string().trim().max(80).default(''),
+  state: z.string().trim().max(2).default(''),
+  zip: z.string().trim().max(9).default(''),
 });
+const profileSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Informe seu nome'),
+    nickname: z.string().trim().max(40).default(''),
+    city: z.string().trim().max(80).default(''),
+    phone: z.string().trim().max(20).default(''),
+    birthDate: z.string().trim().default(''),
+    bio: z.string().trim().max(300).default(''),
+    accountType: z.enum(['fisica', 'juridica']).default('fisica'),
+    cpf: z.string().trim().default('').refine((v) => v === '' || isValidCpf(v), 'CPF inválido'),
+    cnpj: z.string().trim().default('').refine((v) => v === '' || isValidCnpj(v), 'CNPJ inválido'),
+    companyName: z.string().trim().max(120).default(''),
+    address: addressSchema.default({}),
+  })
+  .refine((v) => v.accountType !== 'juridica' || v.cnpj !== '', { message: 'Informe o CNPJ', path: ['cnpj'] });
 const avatarSchema = z.object({ avatarUrl: z.string().trim().url('URL de imagem inválida').max(500) });
+const deleteAccountSchema = z.object({ password: z.string().min(1, 'Informe sua senha') });
 const passwordSchema = z.object({
   current: z.string().min(1, 'Informe a senha atual'),
   next: z.string().min(8, 'A nova senha precisa ter ao menos 8 caracteres').max(72, 'Senha muito longa'),
@@ -194,8 +213,22 @@ authRouter.patch(
     if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
     const user = req.currentUser!;
     user.name = parsed.data.name;
+    user.nickname = parsed.data.nickname;
     user.city = parsed.data.city;
+    user.phone = parsed.data.phone;
+    user.bio = parsed.data.bio;
+    user.accountType = parsed.data.accountType;
     user.cpf = parsed.data.cpf ? onlyDigits(parsed.data.cpf) : '';
+    user.cnpj = parsed.data.cnpj ? onlyDigits(parsed.data.cnpj) : '';
+    user.companyName = parsed.data.companyName;
+    user.address = parsed.data.address;
+    if (parsed.data.birthDate) {
+      const d = new Date(parsed.data.birthDate);
+      if (Number.isNaN(d.getTime())) return res.status(400).json({ message: 'Data de nascimento inválida' });
+      user.birthDate = d;
+    } else {
+      user.birthDate = undefined;
+    }
     await user.save();
     res.json({ user });
   }),
@@ -231,6 +264,26 @@ authRouter.post(
     user.tokenVersion += 1;
     await user.save();
     startSession(res, user);
+    res.json({ ok: true });
+  }),
+);
+
+// Exclui a conta (pede a senha atual de novo, pra evitar que uma sessão esquecida aberta em
+// outro lugar apague a conta sem querer). Pedidos e loja/anúncios já existentes ficam como estão
+// — só o login é removido — para preservar o histórico de vendas de quem comprou do vendedor.
+authRouter.delete(
+  '/me',
+  requireAuth,
+  authLimit,
+  wrap(async (req, res) => {
+    const parsed = deleteAccountSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
+    const user = req.currentUser!;
+    if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
+      return res.status(400).json({ message: 'Senha incorreta' });
+    }
+    await User.deleteOne({ _id: user._id });
+    res.clearCookie(COOKIE, { path: '/' });
     res.json({ ok: true });
   }),
 );
