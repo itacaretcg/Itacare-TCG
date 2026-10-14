@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api, brl, type DeliveryOption } from '../lib/api';
-import { useAuth } from '../lib/auth';
+import { useSite } from '../lib/site';
 
 /** Uma linha de onda que se repete a cada 200 unidades (o SVG tem 800 = 4 períodos). */
 const waveLine = (y: number, amp: number) => `M0 ${y}` + ` q50 ${-amp} 100 0 t100 0`.repeat(4);
@@ -15,8 +15,7 @@ function WaveLayer({ y, amp, className }: { y: number; amp: number; className: s
 }
 
 export default function Footer() {
-  const { user } = useAuth();
-  const location = useLocation();
+  const site = useSite();
   const [delivery, setDelivery] = useState<DeliveryOption[]>([]);
 
   useEffect(() => {
@@ -59,22 +58,13 @@ export default function Footer() {
             <Link to="/produtos?category=acessorio">Acessórios</Link>
           </nav>
 
-          <nav aria-label="Sua conta">
-            <h4>Sua conta</h4>
-            {user ? (
-              <>
-                <Link to="/perfil">Meu perfil</Link>
-                <Link to="/pedidos">Meus pedidos</Link>
-                <Link to="/favoritos">Favoritos</Link>
-              </>
-            ) : (
-              <>
-                <Link to="/entrar" state={{ backgroundLocation: location }}>Entrar</Link>
-                <Link to="/cadastro" state={{ backgroundLocation: location }}>Criar conta</Link>
-              </>
-            )}
-            <Link to="/carrinho">Carrinho</Link>
-            <Link to="/vender">Vender seus cards</Link>
+          <nav aria-label="Institucional">
+            <h4>Institucional</h4>
+            <Link to="/sobre">Sobre</Link>
+            <Link to="/sobre#contato">Contato</Link>
+            <Link to="/privacidade">Privacidade</Link>
+            <Link to="/termos">Termos de uso</Link>
+            <Link to="/cookies">Cookies</Link>
           </nav>
 
           <section aria-label="Entrega">
@@ -83,7 +73,7 @@ export default function Footer() {
             {delivery.map((d) => (
               <p key={d.id} className="delivery-line">
                 <strong>{d.region}</strong>
-                <span>{d.time} · {brl(d.fee)} · grátis acima de {brl(d.freeAbove)}</span>
+                <span>{d.time} · {brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</span>
               </p>
             ))}
             {delivery.length > 0 && <Link to="/entrega" className="more">Detalhes de entrega →</Link>}
@@ -91,11 +81,13 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} Itacaré TCG · Itacaré, Bahia</p>
-          <p className="disclaimer">Nomes e marcas de jogos de cartas pertencem aos seus respectivos proprietários.</p>
-          <button type="button" className="to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            Voltar ao topo ↑
-          </button>
+          <div className="footer-credit-row">
+            <p>© {new Date().getFullYear()} Itacaré TCG · {site.city}</p>
+            <p className="disclaimer">Nomes e marcas de jogos de cartas pertencem aos seus respectivos proprietários.</p>
+            <a href="https://alphalabs.fyi/" target="_blank" rel="noreferrer" className="footer-credit">
+              By <span className="footer-credit-emoji" aria-hidden>🦁</span> <strong>AlphaLabs</strong>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

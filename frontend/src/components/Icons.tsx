@@ -130,11 +130,21 @@ export const CardPayIcon = () =>
 export const BellIcon = () => line(<><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15z" /><path d="M10 21h4" /></>);
 export const GridIcon = () => line(<><rect x="3.500" y="3.500" width="7" height="7" rx="1.500" /><rect x="13.500" y="3.500" width="7" height="7" rx="1.500" /><rect x="3.500" y="13.500" width="7" height="7" rx="1.500" /><rect x="13.500" y="13.500" width="7" height="7" rx="1.500" /></>);
 export const UsersIcon = () => line(<><circle cx="9" cy="8" r="3.500" /><path d="M2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500" /><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18.500 14.800c2 .7 3 2.500 3 5.200" /></>);
+export const WhatsAppIcon = () =>
+  line(
+    <path
+      d="M17.472 14.382c-.297-.149-1.758-.868-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.372-.01-.571-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347M12.05 21.785h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884"
+      fill="currentColor"
+      stroke="none"
+    />,
+  );
+export const InstagramIcon = () => line(<><rect x="3" y="3" width="18" height="18" rx="5.500" /><circle cx="12" cy="12" r="4.200" /><circle cx="17.300" cy="6.700" r="0.900" fill="currentColor" stroke="none" /></>);
 export const TagIcon = () => line(<><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.500" cy="8.500" r="1.200" /></>);
 export const ChevronRight = () => line(<path d="M9 5l7 7-7 7" />, { strokeWidth: 2 });
 export const LogoutIcon = () => line(<><path d="M9 4H5v16h4" /><path d="M16 8l4 4-4 4M20 12H9" /></>);
 export const LoginIcon = () => line(<><path d="M15 4h4v16h-4" /><path d="M8 8l-4 4 4 4M4 12h11" /></>);
 export const ShieldIcon = () => line(<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z" />);
+export const GearIcon = () => line(<><circle cx="12" cy="12" r="3" /><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></>);
 export const PlusIcon = () => line(<path d="M12 5v14M5 12h14" />, { strokeWidth: 2 });
 export const MinusIcon = () => line(<path d="M5 12h14" />, { strokeWidth: 2 });
 export const TrashIcon = () => line(<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>);
@@ -168,3 +178,7 @@ export const BoltIcon = () => line(<path d="M13.500 2 5 13.500h5.500L9.500 22 19
 export const HandshakeIcon = () => line(<><path d="M2.500 12 7 7.500l4 1.500 3-2 3.500 1L21.500 12" /><path d="m7 15 3 3a1.800 1.800 0 0 0 2.600-2.400M9.500 12.500l4 3.500a1.800 1.800 0 0 0 2.500-2.500L13 10" /></>);
 export const ArchiveIcon = () => line(<><rect x="3" y="4" width="18" height="4" rx="1.200" /><path d="M5 8v10.500a1.500 1.500 0 0 0 1.500 1.500h11a1.500 1.500 0 0 0 1.500-1.500V8" /><path d="M10 13h4" /></>);
 export const MenuIcon = () => line(<path d="M4 7h16M4 12h16M4 17h16" />, { strokeWidth: 2 });
+export const ScaleIcon = () =>
+  line(<><path d="M12 3v18M7 21h10M5 7h14M5 7 2 13a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z" /></>);
+export const CookieIcon = () =>
+  line(<><path d="M20.500 13.200A8.500 8.500 0 1 1 10.800 3.500a3 3 0 0 0 4 4 3 3 0 0 0 4 4 3 3 0 0 0 1.700 1.700z" /><circle cx="9" cy="10" r="1" fill="currentColor" /><circle cx="13.500" cy="14.500" r="1" fill="currentColor" /><circle cx="9.500" cy="15.500" r="1" fill="currentColor" /></>);

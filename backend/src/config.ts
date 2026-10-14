@@ -27,4 +27,7 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   isProd: process.env.NODE_ENV === 'production',
   siteUrl: process.env.SITE_URL ?? 'http://localhost:5173',
+  mercadoPago: {
+    accessToken: process.env.MP_ACCESS_TOKEN ?? '',
+  },
 };

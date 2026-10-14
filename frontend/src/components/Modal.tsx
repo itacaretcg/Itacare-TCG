@@ -8,7 +8,22 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Modal genérico: trava o scroll, prende o foco (Tab não escapa), fecha com Escape ou clique
  * no fundo, e devolve o foco a quem abriu o modal ao fechar. Renderiza via portal no <body>.
  */
-export default function Modal({ onClose, labelledBy, children, wide = false }: { onClose: () => void; labelledBy: string; children: ReactNode; wide?: boolean }) {
+export default function Modal({
+  onClose,
+  labelledBy,
+  children,
+  wide = false,
+  panelClassName = '',
+  overlayClassName = '',
+}: {
+  onClose: () => void;
+  labelledBy: string;
+  children: ReactNode;
+  wide?: boolean;
+  /** Classe extra no painel — usada por variantes como o drawer do carrinho (ancorado à direita). */
+  panelClassName?: string;
+  overlayClassName?: string;
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
 
@@ -56,8 +71,8 @@ export default function Modal({ onClose, labelledBy, children, wide = false }: {
   }, [onClose]);
 
   return createPortal(
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal-panel${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={panelRef}>
+    <div className={`modal-overlay${overlayClassName ? ` ${overlayClassName}` : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal-panel${wide ? ' wide' : ''}${panelClassName ? ` ${panelClassName}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={panelRef}>
         <button type="button" className="modal-close" onClick={onClose} aria-label="Fechar">
           <CloseIcon />
         </button>

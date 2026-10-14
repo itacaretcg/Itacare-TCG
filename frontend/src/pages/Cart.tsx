@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, brl, type DeliveryOption } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import ProductArt from '../components/Art';
-import { CartIcon, MapIcon, MinusIcon, PlusIcon, TrashIcon, TruckIcon } from '../components/Icons';
+import CartRow from '../components/CartRow';
+import { CartIcon, MapIcon, TruckIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 export default function Cart() {
@@ -39,9 +39,10 @@ export default function Cart() {
   }
 
   const delivery = options.find((o) => o.id === deliveryId);
-  const fee = delivery ? (total >= delivery.freeAbove ? 0 : delivery.fee) : 0;
-  const missing = delivery && fee > 0 ? delivery.freeAbove - total : 0;
-  const progress = delivery ? Math.min(100, (total / delivery.freeAbove) * 100) : 0;
+  const freeAbove = delivery?.freeAbove ?? null;
+  const fee = delivery ? (freeAbove != null && total >= freeAbove ? 0 : delivery.fee) : 0;
+  const missing = freeAbove != null && fee > 0 ? freeAbove - total : 0;
+  const progress = freeAbove != null ? Math.min(100, (total / freeAbove) * 100) : 0;
 
   const checkout = async () => {
     if (!user) return navigate('/entrar?next=/carrinho', { state: { backgroundLocation: location } });
@@ -69,23 +70,7 @@ export default function Cart() {
       <div className="cart-layout">
         <div className="rows">
           {items.map(({ product, qty }) => (
-            <article key={product.id} className="card row-card cart-row">
-              <Link to={`/produtos/${product.id}`} className="thumb" aria-label={product.name}>
-                <ProductArt category={product.category} type={product.type} />
-              </Link>
-              <div className="row-info">
-                <Link to={`/produtos/${product.id}`}><strong>{product.name}</strong></Link>
-                <span className="muted">Vendido por {product.seller}</span>
-                <span className="muted">{brl(product.price)} cada</span>
-              </div>
-              <div className="stepper" role="group" aria-label={`Quantidade de ${product.name}`}>
-                <button type="button" onClick={() => setQty(product.id, qty - 1)} disabled={qty <= 1} aria-label="Diminuir"><MinusIcon /></button>
-                <span aria-live="polite">{qty}</span>
-                <button type="button" onClick={() => setQty(product.id, qty + 1)} disabled={qty >= product.stock} aria-label="Aumentar"><PlusIcon /></button>
-              </div>
-              <span className="price line-total">{brl(product.price * qty)}</span>
-              <button type="button" className="icon-btn" onClick={() => remove(product.id)} aria-label={`Remover ${product.name}`}><TrashIcon /></button>
-            </article>
+            <CartRow key={product.id} product={product} qty={qty} onQtyChange={(q) => setQty(product.id, q)} onRemove={() => remove(product.id)} />
           ))}
           <button type="button" className="link plain clear" onClick={clear}>Esvaziar carrinho</button>
         </div>
@@ -107,7 +92,7 @@ export default function Cart() {
             ))}
           </fieldset>
 
-          {delivery && (
+          {delivery && freeAbove != null && (
             <div className="free-ship">
               <div className="bar"><span style={{ width: `${progress}%` }} /></div>
               <small>
@@ -133,7 +118,7 @@ export default function Cart() {
           <button className="btn btn-gold btn-block" onClick={checkout} disabled={busy || !deliveryId}>
             {busy ? 'Enviando pedido...' : user ? 'Finalizar compra' : 'Entrar para finalizar'}
           </button>
-          <p className="muted small center-link">Pagamento combinado direto com o vendedor (Pix ou na entrega).</p>
+          <p className="muted small center-link">O pagamento acontece na próxima etapa, depois de confirmar o pedido.</p>
           <Link to="/produtos" className="link small center-link">Continuar comprando</Link>
         </aside>
       </div>

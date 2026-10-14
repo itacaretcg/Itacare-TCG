@@ -9,6 +9,7 @@ import {
   type CardType,
   type Category,
   type Condition,
+  type PixKeyType,
   type Product,
   type Rarity,
   type Seller,
@@ -17,10 +18,105 @@ import ProductArt from '../components/Art';
 import { EditIcon, PackagePlusIcon, ShopIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
-const CATEGORIES: Category[] = ['single', 'booster', 'box', 'acessorio'];
+const CATEGORIES: Category[] = ['single', 'deck', 'booster', 'box', 'acessorio'];
 const TYPES: CardType[] = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'colorless'];
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
+const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
+  cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', phone: 'Telefone', random: 'Chave aleatória',
+};
+
+/** Logo da loja — mesmo fluxo de upload do avatar do usuário (Profile.tsx), só que grava em
+ * Seller.logoUrl em vez de User.avatarUrl. Sem logo, a vitrine mostra o ícone padrão de loja. */
+function SellerLogoPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const onLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    setBusy(true);
+    try {
+      const { url } = await api.uploadSellerLogo(file);
+      onSaved(await api.updateSellerLogo(url));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível trocar a logo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Logo da loja</h3></div>
+      <p className="muted small">Aparece na sua vitrine pública e nos seus anúncios no catálogo.</p>
+      <div className="avatar-wrap">
+        <span className="avatar-big">
+          {seller.logoUrl ? <img src={seller.logoUrl} alt="" /> : <ShopIcon />}
+        </span>
+        <label className="avatar-edit-btn" aria-label="Trocar logo da loja">
+          <EditIcon />
+          <input type="file" accept="image/*" onChange={onLogoChange} disabled={busy} />
+        </label>
+      </div>
+      {busy && <p className="muted small">Enviando logo...</p>}
+      {error && <p className="error small" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Painel separado do resto do dashboard: é o que o checkout usa pra gerar o QR Pix do vendedor. */
+function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
+  const [pixKey, setPixKey] = useState(seller.pixKey);
+  const [pixKeyType, setPixKeyType] = useState<PixKeyType>(seller.pixKeyType);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await api.updateMySeller({ pixKey: pixKey.trim(), pixKeyType });
+      onSaved(updated);
+      setNotice('Chave Pix salva.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar a chave Pix.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Recebimento via Pix</h3></div>
+      <p className="muted small">
+        Usamos essa chave só pra gerar o QR Code de cobrança no pagamento — o dinheiro cai direto na sua conta, a plataforma não participa.
+      </p>
+      <form onSubmit={submit} className="form seller-form">
+        <div className="form-grid">
+          <label>
+            Tipo de chave
+            <select value={pixKeyType} onChange={(e) => setPixKeyType(e.target.value as PixKeyType)}>
+              {(Object.keys(PIX_KEY_TYPE_LABEL) as PixKeyType[]).map((t) => <option key={t} value={t}>{PIX_KEY_TYPE_LABEL[t]}</option>)}
+            </select>
+          </label>
+          <label>
+            Chave Pix
+            <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="CPF, e-mail, telefone ou chave aleatória" />
+          </label>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {notice && <p className="success">{notice}</p>}
+        <button className="btn btn-blue" disabled={busy}>{busy ? 'Salvando...' : 'Salvar chave Pix'}</button>
+      </form>
+    </div>
+  );
+}
 
 const emptyForm = {
   name: '', description: '', price: '', category: 'single' as Category, type: 'colorless' as CardType,
@@ -143,6 +239,10 @@ export default function SellerDashboard() {
         <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
       </div>
 
+      <SellerLogoPanel seller={seller} onSaved={setSeller} />
+
+      <PixSettingsPanel seller={seller} onSaved={setSeller} />
+
       <div className="panel">
         <div className="panel-head">
           <h3>{editingId ? 'Editar anúncio' : 'Novo anúncio'}</h3>
@@ -183,8 +283,9 @@ export default function SellerDashboard() {
               </select>
             </label>
             <label>
-              Coleção/Set <small className="muted">(opcional)</small>
+              Coleção/Set
               <input value={form.setName} onChange={(e) => setForm({ ...form, setName: e.target.value })} />
+              <small className="muted">(opcional)</small>
             </label>
             <label>
               Estoque

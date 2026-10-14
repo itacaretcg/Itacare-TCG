@@ -3,12 +3,22 @@ import { brl, CONDITION_LABEL, RARITY_LABEL, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useWishlist } from '../lib/wishlist';
 import ProductArt from './Art';
+import ImageZoom from './ImageZoom';
 import { HeartIcon, TYPE_META } from './Icons';
 
-export function Thumb({ product }: { product: Product }) {
+export function Thumb({ product, zoom = false }: { product: Product; zoom?: boolean }) {
+  const art = product.imageUrl ? (
+    zoom ? (
+      <ImageZoom src={product.imageUrl} zoomSrc={product.imageZoomUrl || undefined} alt={product.name} className="thumb-image" />
+    ) : (
+      <img className="thumb-image" src={product.imageUrl} alt={product.name} loading="lazy" />
+    )
+  ) : (
+    <ProductArt category={product.category} type={product.type} />
+  );
   return (
     <div className={`thumb thumb-${product.category}`} style={{ ['--tc' as string]: TYPE_META[product.type].color }}>
-      <ProductArt category={product.category} type={product.type} />
+      {art}
     </div>
   );
 }
@@ -46,7 +56,11 @@ export default function ProductCard({ product }: { product: Product }) {
       <div className="thumb-wrap">
         <Thumb product={product} />
         <WishlistButton product={product} className="on-thumb" />
-        {product.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[product.rarity]}`}>{RARITY_LABEL[product.rarity]}</span>}
+        {product.sellerIsOfficial ? (
+          <span className="official-badge">Oficial</span>
+        ) : (
+          product.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[product.rarity]}`}>{RARITY_LABEL[product.rarity]}</span>
+        )}
       </div>
       <h3 title={product.name}>{product.name}</h3>
       <p className="meta-line">

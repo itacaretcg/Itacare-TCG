@@ -2,9 +2,14 @@ import { useEffect } from 'react';
 import { Route, Routes, useLocation, useParams, type Location } from 'react-router-dom';
 import Scene from './components/Scene';
 import CompactHeader from './components/CompactHeader';
+import BackgroundBlobs from './components/BackgroundBlobs';
+import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
+import ScrollToTopButton from './components/ScrollToTopButton';
+import SocialRail from './components/SocialRail';
 import RequireAuth from './components/RequireAuth';
 import AuthModal from './components/AuthModal';
+import { MENU } from './lib/nav';
 import Home from './pages/Home';
 import Catalog from './pages/Catalog';
 import ProductPage from './pages/ProductPage';
@@ -19,6 +24,10 @@ import Wishlist from './pages/Wishlist';
 import Admin from './pages/Admin';
 import Profile from './pages/Profile';
 import Notifications from './pages/Notifications';
+import About from './pages/About';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsOfUse from './pages/TermsOfUse';
+import CookiePolicy from './pages/CookiePolicy';
 
 /** Precisa do :id da rota antes de montar o guard, por isso é um componente à parte. */
 function OrderDetailRoute() {
@@ -37,13 +46,30 @@ export default function App() {
   const bgKey = bgLocation ? bgLocation.pathname : location.pathname;
 
   // Rola para o topo quando a página de fundo muda — não quando só o modal abre/fecha por cima dela.
+  // "auto" explícito: com o scroll suave global (styles.css), sem isso esse reset de navegação
+  // passaria a animar também, o que não é o efeito pretendido aqui (deve ser instantâneo).
+  // Link com "#âncora" (ex.: o "Contato" do rodapé, que é /sobre#contato): rola até o elemento
+  // em vez de resetar pro topo — sem isso, esse reset sempre vencia e a âncora nunca aparecia.
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [bgKey]);
+    if (location.hash) {
+      const el = document.getElementById(location.hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'auto', block: 'start' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [bgKey, location.hash]);
+
+  // As páginas do menu principal (Início, Produtos, Vender, Entrega) são "páginas do header" —
+  // mantêm o header grande da Scene. As demais (carrinho, pedido, perfil, admin...) usam o
+  // compacto, pensado pra conteúdo mais denso/secundário.
+  const isMenuPage = MENU.some((m) => m.to === bgKey);
 
   return (
     <>
-      {bgKey === '/' ? <Scene /> : <CompactHeader />}
+      <BackgroundBlobs />
+      {isMenuPage ? <Scene /> : <CompactHeader />}
       <main className="container page">
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
         <Routes location={bgLocation ?? location}>
@@ -61,10 +87,17 @@ export default function App() {
           <Route path="/perfil" element={<RequireAuth next="/perfil"><Profile /></RequireAuth>} />
           <Route path="/notificacoes" element={<RequireAuth next="/notificacoes"><Notifications /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth next="/admin"><Admin /></RequireAuth>} />
+          <Route path="/sobre" element={<About />} />
+          <Route path="/privacidade" element={<PrivacyPolicy />} />
+          <Route path="/termos" element={<TermsOfUse />} />
+          <Route path="/cookies" element={<CookiePolicy />} />
           <Route path="*" element={<p className="empty">Página não encontrada.</p>} />
         </Routes>
       </main>
       <Footer />
+      <CartDrawer />
+      <SocialRail />
+      <ScrollToTopButton />
 
       {/* Segunda árvore de rotas, sempre na localização real: só ela decide se um modal aparece por cima. */}
       <Routes>

@@ -3,6 +3,7 @@ node_modules/
 dist/
 build/
 coverage/
+*.tsbuildinfo
 
 # Segredos: nunca versionar. Só o .env.example (sem valores reais) vai para o repositório.
 .env

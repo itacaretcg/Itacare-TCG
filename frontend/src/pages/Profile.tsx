@@ -1,19 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, brl, type AccountType, type Address, type Order } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatCep, formatCnpj, formatCpf, isValidCnpj, isValidCpf } from '../lib/cpf';
 import OrderList from '../components/OrderList';
-import { EditIcon, HeartIcon, LogoutIcon, PackageIcon, ShieldIcon, TrashIcon } from '../components/Icons';
+import { EditIcon, HeartIcon, LogoutIcon, PackageIcon, ShieldIcon, ShopIcon, TrashIcon } from '../components/Icons';
 
 type Feedback = { ok: boolean; msg: string } | null;
-type Tab = 'geral' | 'dados' | 'seguranca' | 'pedidos';
+type Tab = 'geral' | 'dados' | 'seguranca';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'geral', label: 'Visão geral' },
   { id: 'dados', label: 'Dados pessoais' },
   { id: 'seguranca', label: 'Segurança' },
-  { id: 'pedidos', label: 'Pedidos' },
 ];
 
 const UFS = [
@@ -32,7 +31,10 @@ const emptyForm = {
 export default function Profile() {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('geral');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('aba');
+  const tab: Tab = TABS.some((t) => t.id === tabParam) ? (tabParam as Tab) : 'geral';
+  const setTab = (next: Tab) => setSearchParams(next === 'geral' ? {} : { aba: next }, { replace: true });
 
   const [form, setForm] = useState(emptyForm);
   const [address, setAddress] = useState<Address>(emptyAddress);
@@ -183,6 +185,8 @@ export default function Profile() {
           {avatarError && <p className="error small" role="alert">{avatarError}</p>}
         </div>
         <div className="profile-actions">
+          <Link to="/favoritos" className="btn btn-ghost"><HeartIcon /> Favoritos</Link>
+          <Link to="/vender/painel" className="btn btn-ghost"><ShopIcon /> Minha loja</Link>
           {user.role === 'admin' && (
             <Link to="/admin" className="btn btn-blue"><ShieldIcon /> Painel admin</Link>
           )}
@@ -204,17 +208,14 @@ export default function Profile() {
             <div className="stat"><span className="stat-head">Pedidos feitos</span><strong>{orders?.length ?? '—'}</strong></div>
             <div className="stat"><span className="stat-head">Total gasto</span><strong>{orders ? brl(totalSpent) : '—'}</strong></div>
             <div className="stat"><span className="stat-head">Favoritos</span><strong>{wishlistCount ?? '—'}</strong></div>
+            <div className="stat"><span className="stat-head">Cliente desde</span><strong>{new Date(user.createdAt).getFullYear()}</strong></div>
           </div>
           <div className="panel">
             <div className="panel-head">
               <h3>Pedidos recentes</h3>
-              {orders && orders.length > 3 && <button type="button" className="link plain" onClick={() => setTab('pedidos')}>ver todos</button>}
+              {orders && orders.length > 3 && <Link to="/pedidos" className="link plain">ver todos</Link>}
             </div>
             {orders === null ? <p className="empty">Carregando...</p> : <OrderList orders={orders.slice(0, 3)} />}
-          </div>
-          <div className="quick-links">
-            <Link to="/favoritos" className="btn btn-ghost"><HeartIcon /> Favoritos</Link>
-            <Link to="/vender/painel" className="btn btn-ghost">Minha loja</Link>
           </div>
         </div>
       )}
@@ -229,8 +230,9 @@ export default function Profile() {
                 <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </label>
               <label>
-                Apelido <small className="muted">(como prefere ser chamado)</small>
+                Apelido
                 <input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
+                <small className="muted">(como prefere ser chamado)</small>
               </label>
               <label>
                 E-mail
@@ -246,12 +248,11 @@ export default function Profile() {
               </label>
             </div>
             <label>
-              Sobre você <small className="muted">(opcional)</small>
+              Sobre você
               <textarea rows={2} maxLength={300} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
+              <small className="muted">(opcional)</small>
             </label>
-          </div>
 
-          <div className="card form">
             <h3>Documento</h3>
             <div className="account-type-toggle" role="radiogroup" aria-label="Tipo de conta">
               <button type="button" role="radio" aria-checked={form.accountType === 'fisica'} className={`tab${form.accountType === 'fisica' ? ' on' : ''}`} onClick={() => setForm({ ...form, accountType: 'fisica' })}>
@@ -297,8 +298,9 @@ export default function Profile() {
                 <input value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} />
               </label>
               <label className="span-2">
-                Complemento <small className="muted">(opcional)</small>
+                Complemento
                 <input value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} />
+                <small className="muted">(opcional)</small>
               </label>
               <label className="span-2">
                 Bairro
@@ -369,15 +371,6 @@ export default function Profile() {
         </div>
       )}
 
-      {tab === 'pedidos' && (
-        <div className="tab-panel">
-          <div className="stats">
-            <div className="stat"><span className="stat-head">Pedidos feitos</span><strong>{orders?.length ?? '—'}</strong></div>
-            <div className="stat"><span className="stat-head">Total gasto</span><strong>{orders ? brl(totalSpent) : '—'}</strong></div>
-          </div>
-          {orders === null ? <p className="empty">Carregando...</p> : <OrderList orders={orders} />}
-        </div>
-      )}
     </section>
   );
 }

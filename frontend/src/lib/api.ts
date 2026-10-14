@@ -1,4 +1,4 @@
-export type Category = 'booster' | 'single' | 'box' | 'acessorio';
+export type Category = 'booster' | 'single' | 'box' | 'acessorio' | 'deck';
 export type CardType =
   | 'grass'
   | 'fire'
@@ -24,8 +24,12 @@ export interface Product {
   condition: Condition;
   rarity: Rarity;
   setName: string;
+  cardNumber: string;
+  imageUrl: string;
+  imageZoomUrl: string;
   seller: string;
   sellerId: string;
+  sellerIsOfficial: boolean;
   stock: number;
   soldCount: number;
   status: ProductStatus;
@@ -67,6 +71,7 @@ export interface User {
   cnpj: string;
   companyName: string;
   address: Address;
+  createdAt: string;
 }
 
 export class ApiError extends Error {
@@ -75,6 +80,8 @@ export class ApiError extends Error {
   }
 }
 
+export type PixKeyType = 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
+
 export interface AdminSeller {
   id: string;
   name: string;
@@ -82,6 +89,7 @@ export interface AdminSeller {
   city: string;
   createdAt: string;
   products: number;
+  isOfficial: boolean;
 }
 
 export interface Seller {
@@ -91,10 +99,15 @@ export interface Seller {
   city: string;
   bio: string;
   createdAt: string;
+  isOfficial: boolean;
+  pixKey: string;
+  pixKeyType: PixKeyType;
+  logoUrl: string;
 }
 
 export interface SellerStorefront extends Seller {
   products: Product[];
+  totalSold: number;
 }
 
 export interface DeliveryOption {
@@ -102,18 +115,46 @@ export interface DeliveryOption {
   region: string;
   time: string;
   fee: number;
-  freeAbove: number;
+  freeAbove?: number | null;
   description: string;
 }
 
+export interface AdminSettings {
+  deliveryOptions: DeliveryOption[];
+  contactEmail: string;
+  contactWhatsapp: string;
+  city: string;
+  instagramUrl: string;
+  whatsappCommunityUrl: string;
+}
+
+export interface AdminSettingsInput {
+  deliveryOptions: (Omit<DeliveryOption, 'freeAbove'> & { freeAbove?: number | null })[];
+  contactEmail: string;
+  contactWhatsapp: string;
+  city: string;
+  instagramUrl: string;
+  whatsappCommunityUrl: string;
+}
+
 export interface AdminStats {
-  monthlySales: number;
-  newUsers: number;
-  deliveries: number;
-  pendingProducts: number;
-  salesSeries: { month: string; value: number }[];
+  totals: { revenue: number; orders: number; users: number; pendingProducts: number };
+  months: string[];
+  salesSeries: number[];
+  ordersSeries: number[];
   usersSeries: number[];
-  deliveriesSeries: number[];
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  nickname: string;
+  email: string;
+  role: 'user' | 'admin';
+  city: string;
+  createdAt: string;
+  avatarUrl: string;
+  orders: number;
 }
 
 export interface OrderItem {
@@ -125,9 +166,79 @@ export interface OrderItem {
   sellerName: string;
 }
 
+export type PaymentMethod = 'mercadopago' | 'pix_direto';
+export type PaymentStatus = 'pendente' | 'pago' | 'falhou';
+
+export interface PaymentGroup {
+  seller: string;
+  sellerName: string;
+  method: PaymentMethod;
+  subtotal: number;
+  deliveryShare: number;
+  amount: number;
+  status: PaymentStatus;
+  mpInitPoint?: string;
+  pixPayload?: string;
+  pixQrDataUrl?: string;
+  paidAt?: string;
+}
+
+export interface AdminUserInput {
+  name: string;
+  nickname: string;
+  city: string;
+  phone: string;
+  role: 'user' | 'admin';
+}
+
+export interface AdminUserDetail {
+  user: AdminUser & { phone: string };
+  orders: Order[];
+  seller: { id: string; name: string; isOfficial: boolean } | null;
+}
+
+export interface ManualSaleInput {
+  customerName: string;
+  customerContact: string;
+  status: OrderStatus;
+  notes: string;
+  items: { productId: string; qty: number; price?: number }[];
+}
+
+export interface AdminProductInput {
+  name: string;
+  description: string;
+  price: number;
+  category: Category;
+  type: CardType;
+  condition: Condition;
+  rarity: Rarity;
+  setName: string;
+  cardNumber: string;
+  imageUrl: string;
+  imageZoomUrl: string;
+  stock: number;
+  seller: string;
+  status: ProductStatus;
+}
+
+export interface CardHit {
+  id: string;
+  name: string;
+  set: string;
+  number: string;
+  rarity: Rarity;
+  artist: string;
+  imageUrl: string;
+  imageLarge: string;
+}
+
 export interface Order {
   id: string;
-  buyer: string | { id: string; name: string; email: string };
+  channel: 'online' | 'manual';
+  buyer?: string | { id: string; name: string; email: string } | null;
+  customerName: string;
+  customerContact: string;
   items: OrderItem[];
   deliveryId: string;
   deliveryRegion: string;
@@ -137,6 +248,7 @@ export interface Order {
   status: OrderStatus;
   notes: string;
   createdAt: string;
+  paymentGroups: PaymentGroup[];
 }
 
 export interface Meta {
@@ -234,6 +346,15 @@ export const api = {
   ) => request<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
   deleteAccount: (password: string) =>
     request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
+  cardSearch: (q: string) => request<CardHit[]>(`/cards/search?q=${encodeURIComponent(q)}`),
+  uploadImage: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/uploads/image', { method: 'POST', body: form });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
+    return body as { url: string };
+  },
   uploadAvatar: async (file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -259,15 +380,26 @@ export const api = {
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
+  site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string }>('/site'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
 
   // Vendedores / loja
   registerSeller: (data: { city: string; bio?: string }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),
-  updateMySeller: (data: { city?: string; bio?: string }) =>
+  updateMySeller: (data: { city?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers/me', { method: 'PATCH', body: JSON.stringify(data) }),
   sellerStorefront: (id: string) => request<SellerStorefront>(`/sellers/${id}`),
+  uploadSellerLogo: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/uploads/seller-logo', { method: 'POST', body: form });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
+    return body as { url: string };
+  },
+  updateSellerLogo: (logoUrl: string) =>
+    request<Seller>('/sellers/me/logo', { method: 'PATCH', body: JSON.stringify({ logoUrl }) }),
   myProducts: () => request<Product[]>('/products/mine/list'),
   createProduct: (data: {
     name: string;
@@ -294,6 +426,8 @@ export const api = {
     request<Order>('/orders', { method: 'POST', body: JSON.stringify(data) }),
   myOrders: () => request<Order[]>('/orders'),
   order: (id: string) => request<Order>(`/orders/${id}`),
+  createMpPreference: (orderId: string) =>
+    request<{ initPoint: string }>('/payments/mp/preference', { method: 'POST', body: JSON.stringify({ orderId }) }),
 
   // Notificações
   notifications: (status: NotificationStatus = 'ativa') => request<AppNotification[]>(`/notifications?status=${status}`),
@@ -307,10 +441,28 @@ export const api = {
   adminSellers: () => request<AdminSeller[]>('/admin/sellers'),
   adminProducts: () => request<Product[]>('/admin/products'),
   adminOrders: () => request<Order[]>('/admin/orders'),
+  adminUsers: () => request<AdminUser[]>('/admin/users'),
+  adminSettings: () => request<AdminSettings>('/admin/settings'),
+  adminSaveSettings: (data: AdminSettingsInput) =>
+    request<AdminSettings>('/admin/settings', { method: 'PATCH', body: JSON.stringify(data) }),
+  adminUserDetail: (id: string) => request<AdminUserDetail>(`/admin/users/${id}`),
+  adminUpdateUser: (id: string, data: Partial<AdminUserInput>) =>
+    request<unknown>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminCreateSale: (data: ManualSaleInput) =>
+    request<Order>('/admin/orders', { method: 'POST', body: JSON.stringify(data) }),
+  adminDeleteOrder: (id: string) => request<{ ok: boolean }>(`/admin/orders/${id}`, { method: 'DELETE' }),
+  adminCreateProduct: (data: AdminProductInput) =>
+    request<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
+  adminUpdateProduct: (id: string, data: Partial<AdminProductInput>) =>
+    request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminDeleteProduct: (id: string) =>
+    request<{ archived?: boolean; deleted?: boolean }>(`/admin/products/${id}`, { method: 'DELETE' }),
   setStatus: (id: string, status: ProductStatus) =>
     request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   setOrderStatus: (id: string, status: OrderStatus) =>
     request<Order>(`/admin/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  setSellerOfficial: (id: string, isOfficial: boolean) =>
+    request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ isOfficial }) }),
 };
 
 export const brl = (value: number) =>

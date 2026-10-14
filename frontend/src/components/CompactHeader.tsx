@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useCart } from '../lib/cart';
+import { useCartDrawer } from '../lib/cartDrawer';
 import { CartIcon, HomeIcon } from './Icons';
 import NotificationBell from './NotificationBell';
 import UserMenu from './UserMenu';
@@ -20,6 +21,7 @@ const BIRDS = [
  */
 export default function CompactHeader() {
   const { count } = useCart();
+  const { openDrawer } = useCartDrawer();
 
   return (
     <header className="mini-scene">
@@ -49,10 +51,10 @@ export default function CompactHeader() {
           </Link>
           <NotificationBell />
           <UserMenu />
-          <Link to="/carrinho" className="round-btn cart" aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
+          <button type="button" className="round-btn cart" onClick={openDrawer} aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
             <CartIcon />
             {count > 0 && <span className="cart-count">{count}</span>}
-          </Link>
+          </button>
         </div>
       </div>
     </header>

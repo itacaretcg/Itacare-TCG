@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useCart } from '../lib/cart';
+import { useCartDrawer } from '../lib/cartDrawer';
 import { MENU } from '../lib/nav';
 import { CartIcon, SearchIcon } from './Icons';
 import MobileNav from './MobileNav';
@@ -40,6 +41,7 @@ export default function Scene() {
   const [videoOn, setVideoOn] = useState(false);
   const navigate = useNavigate();
   const { count } = useCart();
+  const { openDrawer } = useCartDrawer();
   const sceneRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const cloudRef = useRef<HTMLDivElement>(null);
@@ -189,10 +191,10 @@ export default function Scene() {
           <MobileNav />
           <NotificationBell />
           <UserMenu />
-          <Link to="/carrinho" className="round-btn cart" aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
+          <button type="button" className="round-btn cart" onClick={openDrawer} aria-label={`Carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
             <CartIcon />
             {count > 0 && <span className="cart-count">{count}</span>}
-          </Link>
+          </button>
         </div>
       </div>
     </div>

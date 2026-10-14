@@ -50,8 +50,9 @@ export default function SellerSignup() {
             <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
           </label>
           <label>
-            Sobre a loja <small className="muted">(opcional)</small>
+            Sobre a loja
             <textarea rows={3} maxLength={400} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Conte o que você vende e desde quando." />
+            <small className="muted">(opcional)</small>
           </label>
           <button className="btn btn-gold" disabled={busy}>{busy ? 'Abrindo...' : 'Abrir minha loja'}</button>
           {error && <p className="error">{error}</p>}

@@ -1,0 +1,53 @@
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { brl } from '../lib/api';
+import { useCart } from '../lib/cart';
+import { useCartDrawer } from '../lib/cartDrawer';
+import CartRow from './CartRow';
+import Modal from './Modal';
+
+/** Sidebar do carrinho, aberta pelo ícone do header — some sozinha ao navegar (mesmo padrão do
+ * UserMenu), então "Ir para pagamento" leva pra /carrinho sem deixar a sidebar aberta por cima. */
+export default function CartDrawer() {
+  const { open, closeDrawer } = useCartDrawer();
+  const { items, total, count, setQty, remove } = useCart();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    closeDrawer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
+  if (!open) return null;
+
+  const goToCheckout = () => {
+    closeDrawer();
+    navigate('/carrinho');
+  };
+
+  return (
+    <Modal onClose={closeDrawer} labelledBy="cart-drawer-title" panelClassName="cart-drawer" overlayClassName="cart-drawer-overlay">
+      <h3 id="cart-drawer-title">Seu carrinho{count > 0 ? ` (${count})` : ''}</h3>
+
+      {items.length === 0 ? (
+        <div className="cart-drawer-empty">
+          <p className="muted">Seu carrinho está vazio.</p>
+          <Link to="/produtos" className="btn btn-blue" onClick={closeDrawer}>Ver produtos</Link>
+        </div>
+      ) : (
+        <>
+          <div className="cart-drawer-rows">
+            {items.map(({ product, qty }) => (
+              <CartRow key={product.id} product={product} qty={qty} onQtyChange={(q) => setQty(product.id, q)} onRemove={() => remove(product.id)} />
+            ))}
+          </div>
+          <div className="cart-drawer-footer">
+            <div className="cart-drawer-subtotal"><span>Subtotal</span><strong>{brl(total)}</strong></div>
+            <button type="button" className="btn btn-gold btn-block" onClick={goToCheckout}>Ir para pagamento</button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}

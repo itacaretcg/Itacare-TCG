@@ -11,6 +11,7 @@ const CATEGORIES = [
   { id: 'single', label: 'Single Cards' },
   { id: 'booster', label: 'Boosters' },
   { id: 'box', label: 'TCG Boxes' },
+  { id: 'deck', label: 'Decks' },
   { id: 'acessorio', label: 'Acessórios' },
 ];
 

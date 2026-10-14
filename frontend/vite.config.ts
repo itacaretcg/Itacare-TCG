@@ -18,6 +18,9 @@ export default defineConfig({
   customLogger: logger,
   server: {
     port: 5173,
+    // Expõe na rede local por padrão (sem precisar lembrar de passar --host toda vez) —
+    // assim dá pra testar no celular acessando o IP do PC na mesma Wi-Fi/rede.
+    host: true,
     proxy: {
       '/api': {
         target: 'http://localhost:3333',

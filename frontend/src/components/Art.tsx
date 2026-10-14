@@ -148,6 +148,8 @@ export default function ProductArt({ category, type }: { category: Category; typ
       return <Box type={type} />;
     case 'acessorio':
       return <Accessory type={type} />;
+    case 'deck':
+      return <Box type={type} />;
     default:
       return <SingleCard type={type} />;
   }

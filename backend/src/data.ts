@@ -1,4 +1,4 @@
-export const CATEGORIES = ['booster', 'single', 'box', 'acessorio'] as const;
+export const CATEGORIES = ['booster', 'single', 'box', 'acessorio', 'deck'] as const;
 export const CARD_TYPES = [
   'grass',
   'fire',
@@ -13,8 +13,30 @@ export const CARD_TYPES = [
 export const PRODUCT_STATUSES = ['ativo', 'pendente', 'inativo'] as const;
 // Escala padrão de condição usada em marketplaces de TCG (Near Mint a Danificada).
 export const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'] as const;
+// Ordem importa: o primeiro trecho que bater vence (ex.: 'rare holo' vira holo, não rare).
+export const CARD_RARITY_MAP: [string, string][] = [
+  ['secret', 'secret'],
+  ['hyper', 'secret'],
+  ['special illustration', 'secret'],
+  ['ultra', 'ultra'],
+  ['rainbow', 'ultra'],
+  ['illustration', 'ultra'],
+  ['vmax', 'ultra'],
+  ['vstar', 'ultra'],
+  ['holo', 'holo'],
+  ['rare', 'rare'],
+  ['uncommon', 'uncommon'],
+];
+
 export const RARITIES = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'] as const;
 export const ORDER_STATUSES = ['pendente', 'confirmado', 'a_caminho', 'entregue', 'cancelado'] as const;
+// Chave Pix do vendedor: só muda o rótulo/máscara mostrado no formulário, a geração do BR Code
+// usa a chave crua igual pra qualquer tipo.
+export const PIX_KEY_TYPES = ['cpf', 'cnpj', 'email', 'phone', 'random'] as const;
+// "mercadopago": item da loja oficial, cobrado pelo Checkout Pro (dinheiro cai na conta da plataforma).
+// "pix_direto": item de vendedor comum, BR Code gerado com a chave Pix do próprio vendedor.
+export const PAYMENT_METHODS = ['mercadopago', 'pix_direto'] as const;
+export const PAYMENT_STATUSES = ['pendente', 'pago', 'falhou'] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 export type CardType = (typeof CARD_TYPES)[number];
@@ -22,6 +44,9 @@ export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export type Condition = (typeof CONDITIONS)[number];
 export type Rarity = (typeof RARITIES)[number];
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type PixKeyType = (typeof PIX_KEY_TYPES)[number];
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 // Dados iniciais (seed) inseridos quando as coleções estão vazias.
 export const seedSellers = [
@@ -78,11 +103,3 @@ export const deliveryOptions = [
   },
 ];
 
-export const monthlySales = [
-  { month: 'jan', value: 320 },
-  { month: 'fev', value: 410 },
-  { month: 'mar', value: 380 },
-  { month: 'abr', value: 520 },
-  { month: 'mai', value: 610 },
-  { month: 'jun', value: 690 },
-];

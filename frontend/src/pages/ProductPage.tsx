@@ -6,7 +6,7 @@ import ProductCard from '../components/ProductCard';
 import { BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
 
-const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório' };
+const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck' };
 
 export default function ProductPage() {
   const { id = '' } = useParams();
@@ -44,7 +44,7 @@ export default function ProductPage() {
       <Link to={`/produtos?category=${product.category}`} className="link">← Voltar aos produtos</Link>
       <div className="product-detail card">
         <div>
-          <Thumb product={product} />
+          <Thumb product={product} zoom />
           <WishlistButton product={product} className="under-thumb" />
         </div>
         <div>

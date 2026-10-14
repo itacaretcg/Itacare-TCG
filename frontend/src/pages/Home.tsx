@@ -128,7 +128,7 @@ export default function Home() {
               <div>
                 <strong>{d.region}</strong>
                 <p>Tempo: {d.time}</p>
-                <p>Frete: {brl(d.fee)} · grátis acima de {brl(d.freeAbove)}</p>
+                <p>Frete: {brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</p>
               </div>
             </div>
           ))}

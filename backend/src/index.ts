@@ -3,23 +3,27 @@ import cors from 'cors';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
+import QRCode from 'qrcode';
 import { authRouter, ensureAdmin, loadUser, requireAdmin, requireAuth } from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
+import { searchCards } from './cardSearch.js';
 import { config } from './config.js';
 import {
   CARD_TYPES,
   CATEGORIES,
   CONDITIONS,
   ORDER_STATUSES,
+  PIX_KEY_TYPES,
   PRODUCT_STATUSES,
   RARITIES,
   deliveryOptions,
-  monthlySales,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { Order, Product, Seller, User } from './models.js';
+import { Order, Product, Seller, Settings, User } from './models.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
+import { paymentsRouter } from './payments.js';
+import { buildPixPayload, isValidPixKey } from './pix.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 
 const app = express();
@@ -28,6 +32,7 @@ app.use(express.json());
 app.use(loadUser);
 app.use('/api/auth', authRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/payments', paymentsRouter);
 
 // Encaminha erros de handlers async para o middleware de erro.
 const wrap =
@@ -42,7 +47,26 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const presentProduct = (doc: any) => {
   const { seller, ...rest } = doc.toJSON();
   const isPopulated = seller && typeof seller === 'object' && 'name' in seller;
-  return { ...rest, seller: isPopulated ? seller.name : 'Vendedor', sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller) };
+  return {
+    ...rest,
+    seller: isPopulated ? seller.name : 'Vendedor',
+    sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller),
+    sellerIsOfficial: isPopulated ? Boolean(seller.isOfficial) : false,
+  };
+};
+
+// Calcula o QR do Pix na hora da leitura em vez de guardar a imagem no banco: o texto
+// "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
+const presentOrder = async (doc: InstanceType<typeof Order>) => {
+  const json = doc.toJSON() as ReturnType<typeof doc.toJSON> & { paymentGroups: { method: string; pixPayload?: string }[] };
+  const paymentGroups = await Promise.all(
+    json.paymentGroups.map(async (g) => {
+      if (g.method !== 'pix_direto' || !g.pixPayload) return g;
+      const pixQrDataUrl = await QRCode.toDataURL(g.pixPayload).catch(() => undefined);
+      return { ...g, pixQrDataUrl };
+    }),
+  );
+  return { ...json, paymentGroups };
 };
 
 const clampInt = (v: unknown, def: number, min: number, max: number) => {
@@ -93,7 +117,7 @@ app.get(
         .sort(sort)
         .skip((page - 1) * pageSize)
         .limit(pageSize)
-        .populate('seller', 'name'),
+        .populate('seller', 'name isOfficial'),
       Product.countDocuments(filter),
     ]);
 
@@ -108,12 +132,12 @@ app.get(
 );
 
 app.get('/api/products/featured', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name');
+  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name isOfficial');
   res.json(docs.map(presentProduct));
 }));
 
 app.get('/api/products/latest', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name');
+  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name isOfficial');
   res.json(docs.map(presentProduct));
 }));
 
@@ -122,15 +146,49 @@ app.get(
   wrap(async (req, res) => {
     const id = String(req.params.id);
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
-    const doc = await Product.findById(id).populate('seller', 'name');
+    const doc = await Product.findById(id).populate('seller', 'name isOfficial');
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
     res.json(presentProduct(doc));
   }),
 );
 
-app.get('/api/delivery', (_req, res) => {
-  res.json(deliveryOptions);
-});
+const DEFAULT_CONTACT_EMAIL = 'itacaretcg@gmail.com';
+
+async function getSettings() {
+  const existing = await Settings.findOne({ key: 'platform' });
+  if (existing) return existing;
+  return Settings.create({
+    key: 'platform',
+    deliveryOptions,
+    contactEmail: DEFAULT_CONTACT_EMAIL,
+    city: 'Itacaré, Bahia',
+  });
+}
+
+function publicSettings(s: Awaited<ReturnType<typeof getSettings>>) {
+  return {
+    contactEmail: s.contactEmail,
+    contactWhatsapp: s.contactWhatsapp,
+    city: s.city,
+    instagramUrl: s.instagramUrl,
+    whatsappCommunityUrl: s.whatsappCommunityUrl,
+  };
+}
+
+app.get(
+  '/api/site',
+  wrap(async (_req, res) => {
+    res.json(publicSettings(await getSettings()));
+  }),
+);
+
+app.get(
+  '/api/delivery',
+  wrap(async (_req, res) => {
+    const settings = await getSettings();
+    res.json(settings.deliveryOptions.map((d) => d.toJSON()));
+  }),
+);
 
 app.get(
   '/api/stats',
@@ -152,6 +210,8 @@ app.get('/api/meta', (_req, res) => {
 const sellerSchema = z.object({
   city: z.string().trim().min(2, 'Informe sua cidade').max(80),
   bio: z.string().trim().max(400).default(''),
+  pixKey: z.string().trim().max(80).refine((v) => v === '' || isValidPixKey(v), 'Chave Pix inválida').default(''),
+  pixKeyType: z.enum(PIX_KEY_TYPES).default('random'),
 });
 
 app.post(
@@ -194,6 +254,25 @@ app.patch(
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
     if (parsed.data.city !== undefined) seller.city = parsed.data.city;
     if (parsed.data.bio !== undefined) seller.bio = parsed.data.bio;
+    if (parsed.data.pixKey !== undefined) seller.pixKey = parsed.data.pixKey;
+    if (parsed.data.pixKeyType !== undefined) seller.pixKeyType = parsed.data.pixKeyType;
+    await seller.save();
+    res.json(seller);
+  }),
+);
+
+// Logo da loja: rota separada do PATCH geral acima (mesmo padrão de /auth/me/avatar ser separado
+// do PATCH /auth/me) — só grava a URL já processada pelo upload abaixo. String vazia é permitida,
+// pra o vendedor conseguir remover a logo e voltar ao ícone padrão.
+app.patch(
+  '/api/sellers/me/logo',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = z.object({ logoUrl: z.string().trim().max(500) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
+    seller.logoUrl = parsed.data.logoUrl;
     await seller.save();
     res.json(seller);
   }),
@@ -236,6 +315,24 @@ app.post(
   }),
 );
 
+// Logo da loja: mesmo esquema do avatar (publicId fixo = id do vendedor, sobrescreve a anterior),
+// numa pasta própria pra não se misturar nem com avatares de usuário nem com a logo do site
+// (essa última mora em "itacare-tcg/site", publicId "logo" — ver scripts/upload-logo.ts).
+app.post(
+  '/api/uploads/seller-logo',
+  requireAuth,
+  upload.single('file'),
+  wrap(async (req, res) => {
+    if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
+    if (!req.file) return res.status(400).json({ message: 'Envie um arquivo de imagem em "file".' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de enviar uma logo' });
+    const { url } = await uploadImage(req.file.buffer, 'itacare-tcg/seller-logos', String(seller._id));
+    const logoUrl = url.replace('/upload/', '/upload/w_256,h_256,c_fill,g_auto,q_auto,f_auto/');
+    res.status(201).json({ url: logoUrl });
+  }),
+);
+
 // Vitrine pública de um vendedor.
 app.get(
   '/api/sellers/:id',
@@ -244,8 +341,17 @@ app.get(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
     const seller = await Seller.findById(id);
     if (!seller) return res.status(404).json({ message: 'Vendedor não encontrado' });
-    const products = await Product.find({ seller: seller._id, status: 'ativo' }).sort({ createdAt: -1 }).populate('seller', 'name');
-    res.json({ ...seller.toJSON(), products: products.map(presentProduct) });
+    const [products, soldAgg] = await Promise.all([
+      Product.find({ seller: seller._id, status: 'ativo' }).sort({ createdAt: -1 }).populate('seller', 'name isOfficial'),
+      // Soma por TODOS os produtos do vendedor, não só os ativos: desativar um produto já vendido
+      // não deveria apagar o histórico de vendas dele.
+      Product.aggregate<{ _id: null; total: number }>([
+        { $match: { seller: seller._id } },
+        { $group: { _id: null, total: { $sum: '$soldCount' } } },
+      ]),
+    ]);
+    const totalSold = soldAgg[0]?.total ?? 0;
+    res.json({ ...seller.toJSON(), products: products.map(presentProduct), totalSold });
   }),
 );
 
@@ -259,8 +365,21 @@ const productSchema = z.object({
   condition: z.enum(CONDITIONS).default('NM'),
   rarity: z.enum(RARITIES).default('common'),
   setName: z.string().trim().max(80).default(''),
+  cardNumber: z.string().trim().max(20).default(''),
   stock: z.number().int().min(1).max(9999).default(1),
+  imageUrl: z.string().max(500).default(''),
+  imageZoomUrl: z.string().max(500).default(''),
 });
+
+app.get(
+  '/api/cards/search',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
+    if (!parsed.success) return res.json([]);
+    res.json(await searchCards(parsed.data));
+  }),
+);
 
 const ownSeller = async (req: Request) => Seller.findOne({ userId: req.currentUser!._id });
 
@@ -344,7 +463,7 @@ app.get(
   wrap(async (req, res) => {
     const user = await User.findById(req.currentUser!._id).populate({
       path: 'wishlist',
-      populate: { path: 'seller', select: 'name' },
+      populate: { path: 'seller', select: 'name isOfficial' },
     });
     const items = ((user?.wishlist ?? []) as any[]).filter((p) => p && p.status === 'ativo').map(presentProduct);
     res.json(items);
@@ -387,7 +506,7 @@ app.post(
   wrap(async (req, res) => {
     const parsed = checkoutSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
-    const delivery = deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
+    const delivery = (await getSettings()).deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
     if (!delivery) return res.status(400).json({ message: 'Opção de entrega inválida' });
 
     // Uma linha por produto (o cliente pode ter mandado duplicatas por engano).
@@ -395,14 +514,17 @@ app.post(
     for (const it of parsed.data.items) merged.set(it.productId, (merged.get(it.productId) ?? 0) + it.qty);
 
     const decremented: { id: string; qty: number }[] = [];
-    const resolvedItems: { product: string; name: string; price: number; qty: number; seller: string; sellerName: string; sellerEmail: string; sellerUserId?: string }[] = [];
+    const resolvedItems: {
+      product: string; name: string; price: number; qty: number; seller: string; sellerName: string;
+      sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string;
+    }[] = [];
 
     for (const [productId, qty] of merged) {
       const updated = await Product.findOneAndUpdate(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         { $inc: { stock: -qty, soldCount: qty } },
         { new: true },
-      ).populate('seller', 'name email userId');
+      ).populate('seller', 'name email userId city isOfficial pixKey');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
         await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, { $inc: { stock: d.qty, soldCount: -d.qty } })));
@@ -410,7 +532,7 @@ app.post(
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
       decremented.push({ id: String(updated._id), qty });
-      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string };
+      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
         product: String(updated._id),
@@ -421,22 +543,61 @@ app.post(
         sellerName: seller.name,
         sellerEmail: seller.email,
         sellerUserId: seller.userId ? String(seller.userId) : undefined,
+        sellerCity: seller.city,
+        sellerIsOfficial: seller.isOfficial,
+        sellerPixKey: seller.pixKey,
       });
     }
 
     const subtotal = resolvedItems.reduce((n, i) => n + i.price * i.qty, 0);
-    const deliveryFee = subtotal >= delivery.freeAbove ? 0 : delivery.fee;
+    const deliveryFee = delivery.freeAbove != null && subtotal >= delivery.freeAbove ? 0 : delivery.fee;
     const total = subtotal + deliveryFee;
+
+    // Um grupo de pagamento por vendedor: o dinheiro de cada um vai pra um lugar diferente
+    // (Mercado Pago da plataforma, ou Pix direto do próprio vendedor), então cada grupo carrega
+    // sua fatia proporcional do frete e, se for o caso, já sai com o BR Code Pix pronto.
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; items: typeof resolvedItems }>();
+    for (const i of resolvedItems) {
+      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, pixKey: i.sellerPixKey, items: [] };
+      entry.items.push(i);
+      bySeller.set(i.seller, entry);
+    }
+    const groupsRaw = Array.from(bySeller.entries()).map(([sellerId, info]) => ({
+      sellerId,
+      info,
+      groupSubtotal: round2(info.items.reduce((n, i) => n + i.price * i.qty, 0)),
+    }));
+    const shares = groupsRaw.map((g) => round2(subtotal > 0 ? (deliveryFee * g.groupSubtotal) / subtotal : 0));
+    // O arredondamento de cada fatia pode deixar a soma alguns centavos longe do frete real —
+    // o resto (positivo ou negativo) vai pro maior grupo, pra soma bater certinho.
+    const roundingGap = round2(deliveryFee - round2(shares.reduce((n, s) => n + s, 0)));
+    if (roundingGap !== 0 && groupsRaw.length > 0) {
+      let biggest = 0;
+      for (let k = 1; k < groupsRaw.length; k++) if (groupsRaw[k]!.groupSubtotal > groupsRaw[biggest]!.groupSubtotal) biggest = k;
+      shares[biggest] = round2(shares[biggest]! + roundingGap);
+    }
+    const paymentGroups = groupsRaw.map((g, idx) => {
+      const deliveryShare = shares[idx]!;
+      const amount = round2(g.groupSubtotal + deliveryShare);
+      const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, amount };
+      if (g.info.isOfficial) return { ...base, method: 'mercadopago' as const };
+      const pixPayload = g.info.pixKey
+        ? buildPixPayload({ pixKey: g.info.pixKey, merchantName: g.info.name, merchantCity: g.info.city, amount })
+        : '';
+      return { ...base, method: 'pix_direto' as const, pixKey: g.info.pixKey, pixPayload };
+    });
 
     const order = await Order.create({
       buyer: req.currentUser!._id,
-      items: resolvedItems.map(({ sellerEmail, sellerUserId, ...i }) => i),
+      items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, ...i }) => i),
       deliveryId: delivery.id,
       deliveryRegion: delivery.region,
       deliveryFee,
       subtotal,
       total,
       notes: parsed.data.notes,
+      paymentGroups,
     });
 
     void mails.orderConfirmation(req.currentUser!.email, req.currentUser!.name, {
@@ -455,12 +616,6 @@ app.post(
       body: `Pedido #${String(order._id).slice(-6).toUpperCase()} — ${brl(total)}`,
       link: `/pedido/${order._id}`,
     });
-    const bySeller = new Map<string, { name: string; email: string; userId?: string; items: typeof resolvedItems }>();
-    for (const i of resolvedItems) {
-      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, items: [] };
-      entry.items.push(i);
-      bySeller.set(i.seller, entry);
-    }
     for (const s of bySeller.values()) {
       void mails.newSale(s.email, s.name, { id: String(order._id), buyerName: req.currentUser!.name, deliveryRegion: delivery.region, items: s.items });
       if (s.userId) {
@@ -492,31 +647,89 @@ app.get(
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
     const isOwner = String(order.buyer) === String(req.currentUser!._id);
     if (!isOwner && req.currentUser!.role !== 'admin') return res.status(404).json({ message: 'Pedido não encontrado' });
-    res.json(order.toJSON());
+    res.json(await presentOrder(order));
   }),
 );
 
 // ---- Admin (somente usuários com role "admin") ----
 app.use('/api/admin', requireAdmin);
 
+const MONTH_KEY = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+
+function lastSixMonths() {
+  const now = new Date();
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - i), 1));
+    return { key: MONTH_KEY(d), label: d.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '') };
+  });
+}
+
 app.get(
   '/api/admin/stats',
   wrap(async (_req, res) => {
-    const [newUsers, ordersCount, revenueAgg, pendingProducts] = await Promise.all([
+    const months = lastSixMonths();
+    const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 5, 1));
+    const [usersCount, ordersAll, orders, revenueAgg, pendingProducts, usersRecent] = await Promise.all([
       User.countDocuments(),
       Order.countDocuments(),
-      Order.aggregate<{ _id: null; total: number }>([{ $group: { _id: null, total: { $sum: '$total' } } }]),
+      Order.find({ createdAt: { $gte: since } }, 'total status createdAt').lean(),
+      Order.aggregate<{ _id: null; total: number }>([
+        { $match: { status: { $ne: 'cancelado' } } },
+        { $group: { _id: null, total: { $sum: '$total' } } },
+      ]),
       Product.countDocuments({ status: 'pendente' }),
+      User.find({ createdAt: { $gte: since } }, 'createdAt').lean(),
     ]);
+
+    const revenueBy = new Map<string, number>();
+    const ordersBy = new Map<string, number>();
+    for (const o of orders) {
+      const key = MONTH_KEY(new Date(o.createdAt));
+      ordersBy.set(key, (ordersBy.get(key) ?? 0) + 1);
+      if (o.status !== 'cancelado') revenueBy.set(key, (revenueBy.get(key) ?? 0) + o.total);
+    }
+    const usersBy = new Map<string, number>();
+    for (const u of usersRecent) {
+      const key = MONTH_KEY(new Date(u.createdAt));
+      usersBy.set(key, (usersBy.get(key) ?? 0) + 1);
+    }
+
     res.json({
-      monthlySales: Math.round(revenueAgg[0]?.total ?? 0),
-      newUsers,
-      deliveries: ordersCount,
-      pendingProducts,
-      salesSeries: monthlySales,
-      usersSeries: [8, 12, 9, 22, 14, 25],
-      deliveriesSeries: [12, 18, 15, 30, 22, 36],
+      totals: {
+        revenue: Math.round(revenueAgg[0]?.total ?? 0),
+        orders: ordersAll,
+        users: usersCount,
+        pendingProducts,
+      },
+      months: months.map((m) => m.label),
+      salesSeries: months.map((m) => Math.round(revenueBy.get(m.key) ?? 0)),
+      ordersSeries: months.map((m) => ordersBy.get(m.key) ?? 0),
+      usersSeries: months.map((m) => usersBy.get(m.key) ?? 0),
     });
+  }),
+);
+
+app.get(
+  '/api/admin/users',
+  wrap(async (_req, res) => {
+    const [users, counts] = await Promise.all([
+      User.find().sort({ createdAt: -1 }).limit(500).select('name nickname email role city createdAt avatarUrl').lean(),
+      Order.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: '$buyer', n: { $sum: 1 } } }]),
+    ]);
+    const byId = new Map(counts.map((c) => [String(c._id), c.n]));
+    res.json(
+      users.map((u) => ({
+        id: String(u._id),
+        name: u.name,
+        nickname: u.nickname ?? '',
+        email: u.email,
+        role: u.role,
+        city: u.city ?? '',
+        createdAt: u.createdAt,
+        avatarUrl: u.avatarUrl ?? '',
+        orders: byId.get(String(u._id)) ?? 0,
+      })),
+    );
   }),
 );
 
@@ -537,11 +750,111 @@ app.get(
   }),
 );
 
+app.patch(
+  '/api/admin/sellers/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const isOfficial = z.boolean().safeParse(req.body?.isOfficial);
+    if (!isOfficial.success) return res.status(400).json({ message: 'Dados inválidos' });
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    const seller = await Seller.findById(id);
+    if (!seller) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    // Só pode existir um vendedor oficial por vez — desliga qualquer outro antes de ligar este.
+    if (isOfficial.data) await Seller.updateMany({ _id: { $ne: id }, isOfficial: true }, { isOfficial: false });
+    seller.isOfficial = isOfficial.data;
+    await seller.save();
+    res.json(seller.toJSON());
+  }),
+);
+
+const manualSaleSchema = z.object({
+  customerName: z.string().trim().min(2).max(80),
+  customerContact: z.string().trim().max(120).default(''),
+  status: z.enum(ORDER_STATUSES).default('entregue'),
+  notes: z.string().trim().max(300).default(''),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().refine((v) => mongoose.isValidObjectId(v), 'Produto inválido'),
+        qty: z.number().int().min(1).max(999),
+        price: z.number().min(0).max(1_000_000).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+const adminProductSchema = productSchema.extend({
+  seller: z.string().refine((v) => mongoose.isValidObjectId(v), 'Vendedor inválido'),
+  status: z.enum(PRODUCT_STATUSES).default('ativo'),
+});
+
+const adminUserUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  nickname: z.string().trim().max(40).optional(),
+  city: z.string().trim().max(80).optional(),
+  phone: z.string().trim().max(20).optional(),
+  role: z.enum(['user', 'admin']).optional(),
+});
+
 app.get(
   '/api/admin/orders',
   wrap(async (_req, res) => {
-    const orders = await Order.find().sort({ createdAt: -1 }).limit(200).populate('buyer', 'name email');
+    const orders = await Order.find().sort({ createdAt: -1 }).limit(500).populate('buyer', 'name email');
     res.json(orders.map((o) => o.toJSON()));
+  }),
+);
+
+app.post(
+  '/api/admin/orders',
+  wrap(async (req, res) => {
+    const parsed = manualSaleSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const { customerName, customerContact, status, notes, items } = parsed.data;
+
+    const products = await Product.find({ _id: { $in: items.map((i) => i.productId) } }).populate('seller', 'name');
+    const byId = new Map(products.map((p) => [String(p._id), p]));
+    const lines = [];
+    for (const it of items) {
+      const p = byId.get(it.productId);
+      if (!p) return res.status(400).json({ message: 'Produto não encontrado' });
+      const seller = p.seller as unknown as { _id: unknown; name: string };
+      lines.push({ product: p._id, name: p.name, price: it.price ?? p.price, qty: it.qty, seller: seller._id, sellerName: seller.name });
+    }
+
+    // Mesma baixa atômica do checkout: se faltar estoque em alguma linha, desfaz as anteriores.
+    const decremented: { id: unknown; qty: number }[] = [];
+    const rollback = () =>
+      Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, { $inc: { stock: d.qty, soldCount: -d.qty } })));
+    for (const line of lines) {
+      const r = await Product.updateOne({ _id: line.product, stock: { $gte: line.qty } }, { $inc: { stock: -line.qty, soldCount: line.qty } });
+      if (r.modifiedCount === 0) {
+        await rollback();
+        return res.status(400).json({ message: `Estoque insuficiente para ${line.name}` });
+      }
+      decremented.push({ id: line.product, qty: line.qty });
+    }
+
+    const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+    try {
+      const order = await Order.create({
+        channel: 'manual',
+        customerName,
+        customerContact,
+        status,
+        notes,
+        items: lines,
+        deliveryId: 'manual',
+        deliveryRegion: 'Venda presencial',
+        deliveryFee: 0,
+        subtotal,
+        total: subtotal,
+      });
+      res.status(201).json(order.toJSON());
+    } catch (err) {
+      await rollback();
+      throw err;
+    }
   }),
 );
 
@@ -560,20 +873,98 @@ app.patch(
   }),
 );
 
+app.delete(
+  '/api/admin/orders/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    // Pedidos online têm histórico com o cliente e pagamento: só venda manual pode ser apagada.
+    if (order.channel !== 'manual') return res.status(400).json({ message: 'Só vendas manuais podem ser excluídas' });
+    await Promise.all(
+      order.items.map((it) => Product.updateOne({ _id: it.product }, { $inc: { stock: it.qty, soldCount: -it.qty } })),
+    );
+    await order.deleteOne();
+    res.json({ ok: true });
+  }),
+);
+
+const deliveryOptionInput = z.object({
+  id: z.string().trim().min(1).max(40).regex(/^[a-z0-9-]+$/, 'Identificador inválido'),
+  region: z.string().trim().min(2).max(80),
+  time: z.string().trim().min(1).max(60),
+  fee: z.number().min(0).max(10_000),
+  freeAbove: z.number().min(0).max(100_000).nullable().optional(),
+  description: z.string().trim().max(200).default(''),
+});
+
+const settingsInput = z.object({
+  deliveryOptions: z.array(deliveryOptionInput).min(1).max(20),
+  contactEmail: z.string().trim().email('E-mail inválido').or(z.literal('')),
+  contactWhatsapp: z.string().trim().max(30),
+  city: z.string().trim().max(80),
+  instagramUrl: z.string().trim().max(200),
+  whatsappCommunityUrl: z.string().trim().max(200),
+});
+
+app.get(
+  '/api/admin/settings',
+  wrap(async (_req, res) => {
+    res.json((await getSettings()).toJSON());
+  }),
+);
+
+app.patch(
+  '/api/admin/settings',
+  wrap(async (req, res) => {
+    const parsed = settingsInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const ids = parsed.data.deliveryOptions.map((d) => d.id);
+    if (new Set(ids).size !== ids.length) return res.status(400).json({ message: 'Cada região precisa de um identificador único' });
+    const settings = await getSettings();
+    settings.set({
+      ...parsed.data,
+      deliveryOptions: parsed.data.deliveryOptions.map((d) => ({ ...d, freeAbove: d.freeAbove ?? undefined })),
+    });
+    await settings.save();
+    res.json(settings.toJSON());
+  }),
+);
+
+app.post(
+  '/api/admin/products',
+  wrap(async (req, res) => {
+    const parsed = adminProductSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const seller = await Seller.findById(parsed.data.seller);
+    if (!seller) return res.status(400).json({ message: 'Vendedor não encontrado' });
+    const product = await Product.create({ ...parsed.data, seller: seller._id });
+    res.status(201).json(presentProduct(await product.populate('seller', 'name')));
+  }),
+);
+
 app.patch(
   '/api/admin/products/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id);
-    const status = z.enum(PRODUCT_STATUSES).safeParse(req.body?.status);
-    if (!status.success) return res.status(400).json({ message: 'Status inválido' });
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
-    const doc = await Product.findById(id).populate('seller', 'name email userId');
+    const parsed = adminProductSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const doc = await Product.findById(id);
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
-    const changed = doc.status !== status.data;
-    doc.status = status.data;
+    const { seller: sellerId, ...fields } = parsed.data;
+    if (sellerId && sellerId !== String(doc.seller)) {
+      const newSeller = await Seller.findById(sellerId);
+      if (!newSeller) return res.status(400).json({ message: 'Vendedor não encontrado' });
+      doc.seller = newSeller._id;
+    }
+    const previousStatus = doc.status;
+    Object.assign(doc, fields);
     await doc.save();
-    const seller = doc.seller as unknown as { name: string; email: string; userId?: string };
-    if (changed) {
+    await doc.populate('seller', 'name email userId');
+    if (fields.status && previousStatus !== doc.status) {
+      const seller = doc.seller as unknown as { name: string; email: string; userId?: string };
       void mails.productStatus(seller.email, seller.name, { name: doc.name, price: doc.price, category: doc.category }, doc.status);
       if (seller.userId) {
         const approved = doc.status === 'ativo';
@@ -586,6 +977,62 @@ app.patch(
       }
     }
     res.json(presentProduct(doc));
+  }),
+);
+
+// Produto com pedidos não pode sumir (os pedidos guardam nome e preço): nesse caso só arquiva.
+app.delete(
+  '/api/admin/products/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
+    const doc = await Product.findById(id);
+    if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
+    const hasOrders = await Order.exists({ 'items.product': doc._id });
+    if (hasOrders) {
+      doc.status = 'inativo';
+      await doc.save();
+      return res.json({ archived: true });
+    }
+    await doc.deleteOne();
+    res.json({ deleted: true });
+  }),
+);
+
+app.get(
+  '/api/admin/users/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Usuário não encontrado' });
+    const user = await User.findById(id).select('-passwordHash');
+    if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
+    const [orders, seller] = await Promise.all([
+      Order.find({ buyer: id }).sort({ createdAt: -1 }).limit(50),
+      Seller.findOne({ userId: id }),
+    ]);
+    res.json({
+      user: user.toJSON(),
+      orders: orders.map((o) => o.toJSON()),
+      seller: seller ? { id: String(seller._id), name: seller.name, isOfficial: seller.isOfficial } : null,
+    });
+  }),
+);
+
+app.patch(
+  '/api/admin/users/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Usuário não encontrado' });
+    const parsed = adminUserUpdateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    if (parsed.data.role === 'user' && String(req.currentUser!._id) === id) {
+      return res.status(400).json({ message: 'Você não pode remover o próprio acesso de admin' });
+    }
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
+    Object.assign(user, parsed.data);
+    await user.save();
+    res.json(user.toJSON());
   }),
 );
 

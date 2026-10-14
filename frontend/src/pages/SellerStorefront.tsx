@@ -1,39 +1,163 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { api, type SellerStorefront as Storefront } from '../lib/api';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { api, CONDITION_LABEL, RARITY_LABEL, type Condition, type Product, type Rarity, type SellerStorefront as Storefront } from '../lib/api';
 import ProductCard from '../components/ProductCard';
-import { ShopIcon } from '../components/Icons';
+import { ChevronDown, ShopIcon } from '../components/Icons';
+
+const SORTS = [
+  { id: 'newest', label: 'Mais recentes' },
+  { id: 'price_asc', label: 'Menor preço' },
+  { id: 'price_desc', label: 'Maior preço' },
+];
+const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
+const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
 
 export default function SellerStorefront() {
   const { id = '' } = useParams();
-  const [store, setStore] = useState<Storefront | null>(null);
-  const [error, setError] = useState('');
+  const [params, setParams] = useSearchParams();
 
+  const [store, setStore] = useState<Storefront | null>(null);
+  const [storeError, setStoreError] = useState('');
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+
+  const [shareLabel, setShareLabel] = useState('Compartilhar loja');
+
+  const condition = params.get('condition') ?? '';
+  const rarity = params.get('rarity') ?? '';
+  const sort = params.get('sort') ?? 'newest';
+  const page = Number(params.get('page') ?? '1') || 1;
+
+  // Header/bio/estatísticas vêm de um fetch só (não precisa de paginação pra isso).
   useEffect(() => {
-    api.sellerStorefront(id).then(setStore).catch((e: Error) => setError(e.message));
+    api.sellerStorefront(id).then(setStore).catch((e: Error) => setStoreError(e.message));
   }, [id]);
 
-  if (error) return <p className="error">{error}</p>;
+  // A grade de produtos usa o mesmo endpoint paginado/filtrável do catálogo geral, só que
+  // travado num vendedor — dá paginação de graça pra lojas com muito produto.
+  useEffect(() => {
+    setLoading(true);
+    api
+      .products({ sellerId: id, condition, rarity, sort, page, limit: 24 })
+      .then((r) => {
+        setProducts(r.items);
+        setTotal(r.total);
+        setPages(r.pages);
+        setListError('');
+      })
+      .catch((e: Error) => setListError(e.message))
+      .finally(() => setLoading(false));
+  }, [id, condition, rarity, sort, page]);
+
+  const setFilter = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    next.delete('page');
+    setParams(next);
+  };
+
+  const goToPage = (p: number) => {
+    const next = new URLSearchParams(params);
+    if (p > 1) next.set('page', String(p));
+    else next.delete('page');
+    setParams(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const onShare = async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      await navigator.share({ title: store?.name, text: `Confira a loja ${store?.name} no Itacaré TCG`, url }).catch(() => undefined);
+      return;
+    }
+    await navigator.clipboard.writeText(url).catch(() => undefined);
+    setShareLabel('Link copiado!');
+    setTimeout(() => setShareLabel('Compartilhar loja'), 2000);
+  };
+
+  if (storeError) return <p className="error">{storeError}</p>;
   if (!store) return <p className="empty">Carregando...</p>;
 
   return (
     <section className="section">
       <header className="store-head card">
-        <span className="store-icon"><ShopIcon /></span>
+        <span className="store-icon lg">{store.logoUrl ? <img src={store.logoUrl} alt="" /> : <ShopIcon />}</span>
         <div>
-          <h1>{store.name}</h1>
-          <p className="muted">{store.city} · vendedor no Itacaré TCG desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</p>
-          {store.bio && <p>{store.bio}</p>}
+          <div className="store-name-row">
+            <h1>{store.name}</h1>
+            {store.isOfficial && <span className="official-badge lg">Oficial</span>}
+          </div>
+          <p className="muted">
+            {store.city} · vendedor no Itacaré TCG desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+          </p>
         </div>
+        <button type="button" className="btn btn-ghost store-share" onClick={onShare}>{shareLabel}</button>
       </header>
 
-      <h2>{store.products.length} {store.products.length === 1 ? 'produto ativo' : 'produtos ativos'}</h2>
-      {store.products.length === 0 ? (
-        <p className="empty">Este vendedor ainda não tem produtos ativos.</p>
-      ) : (
-        <div className="grid-4">
-          {store.products.map((p) => <ProductCard key={p.id} product={p} />)}
+      <div className="stats store-stats">
+        <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{total}</strong></div>
+        <div className="stat"><span className="stat-head">Cartas vendidas</span><strong>{store.totalSold}</strong></div>
+        <div className="stat"><span className="stat-head">Vendedor desde</span><strong>{new Date(store.createdAt).getFullYear()}</strong></div>
+      </div>
+
+      {store.bio && (
+        <div className="panel">
+          <div className="panel-head"><h3>Sobre a loja</h3></div>
+          <p>{store.bio}</p>
         </div>
+      )}
+
+      <div className="catalog-bar">
+        <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
+        <div className="catalog-controls">
+          <label className="select-wrap">
+            <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
+              <option value="">Qualquer condição</option>
+              {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={rarity} onChange={(e) => setFilter({ rarity: e.target.value })}>
+              <option value="">Qualquer raridade</option>
+              {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={sort} onChange={(e) => setFilter({ sort: e.target.value })}>
+              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
+      </div>
+
+      {listError && <p className="error">{listError}</p>}
+      {loading ? (
+        <p className="empty">Carregando...</p>
+      ) : products.length === 0 ? (
+        <p className="empty">Este vendedor ainda não tem produtos ativos com esses filtros.</p>
+      ) : (
+        <>
+          <div className="grid-4">
+            {products.map((p) => <ProductCard key={p.id} product={p} />)}
+          </div>
+          {pages > 1 && (
+            <nav className="pager" aria-label="Paginação">
+              <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>← Anterior</button>
+              <span className="muted">Página {page} de {pages}</span>
+              <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => goToPage(page + 1)}>Próxima →</button>
+            </nav>
+          )}
+        </>
       )}
     </section>
   );

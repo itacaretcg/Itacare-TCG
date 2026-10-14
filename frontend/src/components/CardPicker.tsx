@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { api, type CardHit } from '../lib/api';
+import ImageZoom from './ImageZoom';
+import { SearchIcon } from './Icons';
+
+/**
+ * Busca de carta oficial: número (ex.: 025/165), nome (inglês ou português), ilustrador ou
+ * nome + promo. Quem vende escolhe a carta e o nome, coleção, raridade e imagem vêm prontos.
+ */
+export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void }) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<CardHit[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [searched, setSearched] = useState('');
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) {
+      setResults([]);
+      setSearched('');
+      return;
+    }
+    let cancelled = false;
+    setBusy(true);
+    setError('');
+    const t = window.setTimeout(() => {
+      api
+        .cardSearch(term)
+        .then((list) => {
+          if (cancelled) return;
+          setResults(list);
+          setSearched(term);
+        })
+        .catch((e: Error) => {
+          if (!cancelled) setError(e.message);
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false);
+        });
+    }, 380);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [q]);
+
+  return (
+    <div className="card-picker">
+      <label className="card-picker-search">
+        <SearchIcon />
+        <input
+          placeholder="Número (025/165), nome, ilustrador ou nome + promo…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Buscar carta oficial"
+        />
+      </label>
+      {busy && <p className="muted card-picker-status">Buscando cartas…</p>}
+      {error && <p className="error card-picker-status">{error}</p>}
+      {!busy && searched && results.length === 0 && <p className="muted card-picker-status">Nenhuma carta encontrada para "{searched}".</p>}
+      {results.length > 0 && (
+        <ul className="card-picker-grid">
+          {results.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="card-pick" onClick={() => onPick(c)}>
+                <img src={c.imageUrl} alt="" loading="lazy" />
+                <span className="card-pick-name">{c.name}</span>
+                <span className="card-pick-meta">{c.set} · {c.number}</span>
+              </button>
+              <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
