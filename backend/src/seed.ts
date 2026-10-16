@@ -1,7 +1,12 @@
+import { config } from './config.js';
 import { seedProducts, seedSellers } from './data.js';
 import { Product, Seller } from './models.js';
 
+// Dados de demonstração (vendedores @exemplo.com, cartas fictícias) — só fazem sentido em
+// desenvolvimento. Em produção, um banco vazio deve ficar vazio até o admin ou os vendedores
+// reais cadastrarem algo.
 export async function seedIfEmpty() {
+  if (config.isProd) return;
   if ((await Seller.estimatedDocumentCount()) > 0) return;
   const sellers = await Seller.insertMany(seedSellers);
   const now = Date.now();

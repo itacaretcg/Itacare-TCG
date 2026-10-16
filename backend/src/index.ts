@@ -27,6 +27,9 @@ import { buildPixPayload, isValidPixKey } from './pix.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 
 const app = express();
+// Atrás de um proxy reverso (Render, nginx etc.), sem isso o Express vê o IP do proxy em vez do
+// cliente, e o rate-limiter por IP de auth.ts passaria a tratar todo mundo como o mesmo IP.
+if (config.isProd) app.set('trust proxy', 1);
 app.use(cors({ origin: config.siteUrl, credentials: true }));
 app.use(express.json());
 app.use(loadUser);
