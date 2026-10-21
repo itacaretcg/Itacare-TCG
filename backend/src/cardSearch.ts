@@ -1,4 +1,5 @@
-import { CARD_RARITY_MAP } from './data.js';
+﻿import { CARD_RARITY_MAP } from './data.js';
+import { getCardNameAliases } from './cardNameAliases.js';
 
 export type CardSearchResult = {
   id: string;
@@ -56,8 +57,23 @@ function escapeQuotes(s: string) {
 async function fromPokemonTcg(q: string, number: string | null): Promise<CardSearchResult[]> {
   const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
   const fields = 'id,name,set,number,rarity,images,artist';
-  const queries = [`name:"${escapeQuotes(q)}*"`, `artist:"${escapeQuotes(q)}*"`];
+
+  const aliases = q ? getCardNameAliases(q) : [];
+  const terms = q ? [q, ...aliases] : [];
+
+  const queries: string[] = [];
+  for (const term of terms) {
+    queries.push(`name:"${escapeQuotes(term)}*"`);
+    const withHyphen = term.replace(/\s+(ex|gx|v|vmax|vstar)$/i, '-$1');
+    if (withHyphen !== term) {
+      queries.push(`name:"${escapeQuotes(withHyphen)}*"`);
+    }
+  }
+  if (q) queries.push(`artist:"${escapeQuotes(q)}*"`);
   if (number) queries.push(`number:"${number}"`);
+
+  if (queries.length === 0) return [];
+
   const lists = await Promise.all(
     queries.map((query) =>
       getJson<{ data: PokemonTcgCard[] }>(
@@ -80,10 +96,21 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
 
 /** Nomes em português e japonês (e ilustrador) vêm do tcgdex; o resultado sai com o texto em inglês. */
 async function fromTcgdex(q: string, number: string | null): Promise<CardSearchResult[]> {
-  const paramSets = number
-    ? [`localId=${encodeURIComponent(number)}`]
-    : [`name=${encodeURIComponent(q)}`, `illustrator=${encodeURIComponent(q)}`];
-  const locales = ['en', 'pt'];
+  const aliases = q ? getCardNameAliases(q) : [];
+  const terms = q ? [q, ...aliases] : [];
+
+  const paramSets: string[] = [];
+  if (number) {
+    paramSets.push(`localId=${encodeURIComponent(number)}`);
+  }
+  for (const term of terms) {
+    paramSets.push(`name=${encodeURIComponent(term)}`);
+    paramSets.push(`illustrator=${encodeURIComponent(term)}`);
+  }
+
+  if (paramSets.length === 0) return [];
+
+  const locales = ['en', 'pt', 'ja'];
   const briefLists = await Promise.all(
     locales.flatMap((loc) => paramSets.map((p) => getJson<TcgdexBrief[]>(`https://api.tcgdex.net/v2/${loc}/cards?${p}`))),
   );
@@ -91,7 +118,14 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
   for (const list of briefLists) for (const c of list ?? []) seen.set(c.id, c);
   // Limita o detalhe: um nome muito comum (ex.: "Pikachu") traz centenas de cartas.
   const briefs = [...seen.values()].slice(0, 30);
-  const details = await Promise.all(briefs.map((b) => getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`)));
+  const details = await Promise.all(
+    briefs.map(async (b) => {
+      const en = await getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`);
+      if (en) return en;
+      return getJson<TcgdexFull>(`https://api.tcgdex.net/v2/ja/cards/${b.id}`);
+    })
+  );
+
   return details.flatMap((d) => {
     if (!d || !d.image) return [];
     return [
@@ -120,13 +154,29 @@ function dedupe(list: CardSearchResult[]) {
 }
 
 export async function searchCards(raw: string): Promise<CardSearchResult[]> {
-  const q = raw.trim();
-  const key = q.toLowerCase();
+  // Limpa emojis de bandeiras (ex: 🇯🇵, 🇧🇷, 🇺🇸) e caracteres de lista
+  let cleaned = raw.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '').trim();
+  cleaned = cleaned.replace(/\s+\d+[\.,]\d{2}(?:\s*-[^\n]*)?$/i, '').trim();
+  cleaned = cleaned.replace(/\s+(?:masterball|pokeball|reverse|holo)$/i, '').trim();
+
+  const key = cleaned.toLowerCase();
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
-  const numberMatch = q.match(NUMBER_RX);
-  const number = numberMatch ? numberMatch[1]! : null;
+  // Detecta número isolado ("046/132", "046")
+  const numberMatch = cleaned.match(NUMBER_RX);
+  let number = numberMatch ? numberMatch[1]! : null;
+  let q = numberMatch ? '' : cleaned;
+
+  // Detecta formato misto: "Nome (001/193)" ou "Nome 001/193" ou "Nome 001"
+  const mixed = cleaned.match(/^(.*?)\s*\(?\s*([A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?)\s*\)?$/i);
+  if (mixed && mixed[1] && mixed[1].trim().length >= 2 && mixed[2]) {
+    q = mixed[1].trim();
+    const numRaw = mixed[2].trim();
+    const [num] = numRaw.split('/');
+    number = num ?? numRaw;
+  }
+
   const [a, b] = await Promise.all([fromPokemonTcg(q, number), fromTcgdex(q, number)]);
   const value = dedupe([...a, ...b])
     .slice(0, 40)
