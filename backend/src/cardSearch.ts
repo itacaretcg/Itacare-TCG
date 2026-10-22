@@ -1,4 +1,8 @@
-﻿import { CARD_RARITY_MAP } from './data.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { CARD_RARITY_MAP } from './data.js';
 import { getCardNameAliases } from './cardNameAliases.js';
 
 export type CardSearchResult = {
@@ -12,13 +16,19 @@ export type CardSearchResult = {
   imageLarge: string;
 };
 
+type LocalJpCard = CardSearchResult & {
+  tcgdexId?: string;
+  printedTotal?: string | null;
+  lang?: string;
+};
+
 type PokemonTcgCard = {
   id: string;
   name: string;
   number: string;
   rarity?: string;
   artist?: string;
-  set: { name: string };
+  set: { name: string; printedTotal?: number; total?: number };
   images: { small: string; large: string };
 };
 
@@ -30,21 +40,39 @@ type TcgdexFull = {
   rarity?: string;
   illustrator?: string;
   image?: string;
-  set: { name: string };
+  set: { name: string; cardCount?: { official?: number; total?: number } };
 };
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; value: CardSearchResult[] }>();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let localJpCards: LocalJpCard[] = [];
+try {
+  const candidatePaths = [
+    path.resolve(__dirname, './jpCards.json'),
+    path.resolve(__dirname, '../src/jpCards.json'),
+    path.resolve(process.cwd(), 'src/jpCards.json'),
+    path.resolve(process.cwd(), 'dist/jpCards.json'),
+  ];
+  const found = candidatePaths.find((p) => fs.existsSync(p));
+  if (found) {
+    localJpCards = JSON.parse(fs.readFileSync(found, 'utf8'));
+  }
+} catch (e) {
+  console.warn('Falha ao carregar jpCards.json:', e);
+}
+
 const NUMBER_RX = /^([A-Za-z]*\d+[A-Za-z]*)(?:\s*\/\s*[A-Za-z]*\d+[A-Za-z]*)?$/;
 
 async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(3500) });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch (err) {
-    // Falha de terceiro não derruba a busca: a outra fonte segue valendo.
     console.warn('Falha ao consultar fonte de cartas:', (err as Error).message);
     return null;
   }
@@ -94,7 +122,7 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
   }));
 }
 
-/** Nomes em português e japonês (e ilustrador) vêm do tcgdex; o resultado sai com o texto em inglês. */
+/** Nomes em português e inglês via tcgdex (catálogo ocidental, sem kanji). */
 async function fromTcgdex(q: string, number: string | null): Promise<CardSearchResult[]> {
   const aliases = q ? getCardNameAliases(q) : [];
   const terms = q ? [q, ...aliases] : [];
@@ -110,20 +138,16 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
 
   if (paramSets.length === 0) return [];
 
-  const locales = ['en', 'pt', 'ja'];
+  const locales = ['en', 'pt'];
   const briefLists = await Promise.all(
     locales.flatMap((loc) => paramSets.map((p) => getJson<TcgdexBrief[]>(`https://api.tcgdex.net/v2/${loc}/cards?${p}`))),
   );
   const seen = new Map<string, TcgdexBrief>();
   for (const list of briefLists) for (const c of list ?? []) seen.set(c.id, c);
-  // Limita o detalhe: um nome muito comum (ex.: "Pikachu") traz centenas de cartas.
-  const briefs = [...seen.values()].slice(0, 30);
+
+  const briefs = [...seen.values()].slice(0, 25);
   const details = await Promise.all(
-    briefs.map(async (b) => {
-      const en = await getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`);
-      if (en) return en;
-      return getJson<TcgdexFull>(`https://api.tcgdex.net/v2/ja/cards/${b.id}`);
-    })
+    briefs.map((b) => getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`)),
   );
 
   return details.flatMap((d) => {
@@ -143,6 +167,43 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
   });
 }
 
+/** Catálogo local japonês em memória (< 1ms) com nomes ocidentais e sets traduzidos. */
+function fromLocalJp(q: string, number: string | null, total: string | null): CardSearchResult[] {
+  const aliases = q ? getCardNameAliases(q) : [];
+  const terms = q ? [q, ...aliases].map((t) => t.toLowerCase()) : [];
+  const numTarget = number ? number.replace(/^0+(?=\d)/, '').toLowerCase() : null;
+  const totalTarget = total ? total.replace(/^0+(?=\d)/, '').toLowerCase() : null;
+
+  const hits = localJpCards.filter((c) => {
+    if (numTarget) {
+      const cNum = c.number.split('/')[0]?.replace(/^0+(?=\d)/, '').toLowerCase() ?? '';
+      if (cNum !== numTarget) return false;
+      if (totalTarget) {
+        const cTotal = c.printedTotal?.replace(/^0+(?=\d)/, '').toLowerCase()
+          ?? (c.number.includes('/') ? c.number.split('/')[1]?.replace(/^0+(?=\d)/, '').toLowerCase() : null);
+        if (cTotal && cTotal !== totalTarget) return false;
+      }
+    }
+    if (terms.length > 0) {
+      const cName = c.name.toLowerCase();
+      const match = terms.some((t) => cName.includes(t) || t.includes(cName));
+      if (!match) return false;
+    }
+    return true;
+  });
+
+  return hits.slice(0, 40).map((c) => ({
+    id: c.id,
+    name: c.name,
+    set: c.set,
+    number: c.number,
+    rarity: c.rarity,
+    artist: c.artist,
+    imageUrl: c.imageUrl,
+    imageLarge: c.imageLarge,
+  }));
+}
+
 /** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set + número. */
 function dedupe(list: CardSearchResult[]) {
   const map = new Map<string, CardSearchResult>();
@@ -154,7 +215,6 @@ function dedupe(list: CardSearchResult[]) {
 }
 
 export async function searchCards(raw: string): Promise<CardSearchResult[]> {
-  // Limpa emojis de bandeiras (ex: 🇯🇵, 🇧🇷, 🇺🇸) e caracteres de lista
   let cleaned = raw.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '').trim();
   cleaned = cleaned.replace(/\s+\d+[\.,]\d{2}(?:\s*-[^\n]*)?$/i, '').trim();
   cleaned = cleaned.replace(/\s+(?:masterball|pokeball|reverse|holo)$/i, '').trim();
@@ -163,29 +223,79 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
-  // Detecta número isolado ("046/132", "046")
   const numberMatch = cleaned.match(NUMBER_RX);
   let number = numberMatch ? numberMatch[1]! : null;
   let q = numberMatch ? '' : cleaned;
+  let total: string | null = null;
 
-  // Detecta formato misto: "Nome (001/193)" ou "Nome 001/193" ou "Nome 001"
+  if (cleaned.includes('/') && /^[A-Za-z]*\d+[A-Za-z]*\s*\/\s*[A-Za-z]*\d+[A-Za-z]*$/.test(cleaned)) {
+    const parts = cleaned.split('/');
+    number = parts[0]!.trim();
+    total = parts[1]!.trim();
+    q = '';
+  }
+
   const mixed = cleaned.match(/^(.*?)\s*\(?\s*([A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?)\s*\)?$/i);
   if (mixed && mixed[1] && mixed[1].trim().length >= 2 && mixed[2]) {
     q = mixed[1].trim();
     const numRaw = mixed[2].trim();
-    const [num] = numRaw.split('/');
-    number = num ?? numRaw;
+    if (numRaw.includes('/')) {
+      const parts = numRaw.split('/');
+      number = parts[0]!.trim();
+      total = parts[1]!.trim();
+    } else {
+      number = numRaw;
+    }
   }
 
-  const [a, b] = await Promise.all([fromPokemonTcg(q, number), fromTcgdex(q, number)]);
-  const value = dedupe([...a, ...b])
+  const [a, b, c] = await Promise.all([
+    fromPokemonTcg(q, number),
+    fromTcgdex(q, number),
+    Promise.resolve(fromLocalJp(q, number, total)),
+  ]);
+
+  let all = [...c, ...a, ...b];
+
+  // Se a busca tem nome e número (ex: "Larvitar 114/108"), filtra candidatos
+  if (q && number) {
+    const aliases = getCardNameAliases(q);
+    const validTerms = [q, ...aliases].map((t) => t.toLowerCase());
+    all = all.filter((card) => {
+      const cName = card.name.toLowerCase();
+      return validTerms.some((t) => cName.includes(t) || t.includes(cName));
+    });
+  }
+
+  // Ordenação por total impresso exato quando fornecido
+  if (total) {
+    const targetTotal = total.replace(/^0+(?=\d)/, '');
+    const targetNum = number ? number.replace(/^0+(?=\d)/, '') : '';
+    all.sort((x, y) => {
+      const xParts = x.number.split('/');
+      const yParts = y.number.split('/');
+      const xNum = xParts[0]?.replace(/^0+(?=\d)/, '') ?? '';
+      const yNum = yParts[0]?.replace(/^0+(?=\d)/, '') ?? '';
+      const xTotal = xParts[1]?.replace(/^0+(?=\d)/, '') ?? '';
+      const yTotal = yParts[1]?.replace(/^0+(?=\d)/, '') ?? '';
+
+      const xExact = xNum === targetNum && xTotal === targetTotal ? 0 : 1;
+      const yExact = yNum === targetNum && yTotal === targetTotal ? 0 : 1;
+      if (xExact !== yExact) return xExact - yExact;
+
+      const xMatch = xTotal === targetTotal ? 0 : 1;
+      const yMatch = yTotal === targetTotal ? 0 : 1;
+      return xMatch - yMatch;
+    });
+  }
+
+  const value = dedupe(all)
     .slice(0, 40)
-    .map((c) => ({ ...c, rarity: mapRarity(c.rarity) }));
+    .map((card) => ({ ...card, rarity: mapRarity(card.rarity) }));
+
   cache.set(key, { at: Date.now(), value });
   return value;
 }
 
-/** Converte a raridade textual da fonte para o enum usado no marketplace. */
 export function mapRarity(source: string): string {
   const s = source.toLowerCase();
   for (const [needle, rarity] of CARD_RARITY_MAP) {
