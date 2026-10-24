@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, brl, type CardType, type DeliveryOption, type Product } from '../lib/api';
 import ProductCard, { Thumb } from '../components/ProductCard';
-import { EnergyIcon, MapIcon, TruckIcon, TYPE_META } from '../components/Icons';
+import { EnergyIcon, MapIcon, TcgSymbolStrip, TruckIcon, TYPE_META } from '../components/Icons';
 import ProductArt from '../components/Art';
 import HowItWorks from '../components/HowItWorks';
 import Intro from '../components/Intro';
@@ -81,7 +81,7 @@ export default function Home() {
         </div>
       </section>
 
-      <TypeStrip />
+      <TcgSymbolStrip />
 
       <section className="sell-box sell-hero">
         <div className="sell-copy">
@@ -128,7 +128,7 @@ export default function Home() {
               <div>
                 <strong>{d.region}</strong>
                 <p>Tempo: {d.time}</p>
-                <p>Frete: {brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</p>
+                <p>Frete: {d.quotedByCep ? 'calculado pelo CEP no carrinho' : brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</p>
               </div>
             </div>
           ))}

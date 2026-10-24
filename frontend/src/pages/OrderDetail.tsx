@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type PaymentGroup } from '../lib/api';
-import { CardPayIcon, CheckIcon, ClockIcon, TruckIcon } from '../components/Icons';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, type PaymentGroup, type Review } from '../lib/api';
+import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon } from '../components/Icons';
+import { StarDisplay, StarPicker } from '../components/StarRating';
+import Modal from '../components/Modal';
 
 const STEPS: { id: Order['status']; label: string }[] = [
   { id: 'pendente', label: 'Pedido recebido' },
@@ -12,12 +14,126 @@ const STEPS: { id: Order['status']; label: string }[] = [
 
 const PAYMENT_STATUS_LABEL = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou' } as const;
 
-/** Um bloco por vendedor: cada um tem um destino de pagamento diferente (MP da loja oficial,
- * ou Pix direto do próprio vendedor), então não dá pra pagar o pedido inteiro de uma vez só. */
-function PaymentGroupCard({ group, onPay }: { group: PaymentGroup; onPay: () => Promise<void> }) {
+/** Aparece uma vez, no momento em que um grupo vira "pago" — seja voltando do Mercado Pago
+ * (cartão) ou o Pix sendo confirmado em segundo plano enquanto o comprador está na própria tela.
+ * Sem isso, a única pista de que o pagamento passou era a pilulazinha "Pago" mudando sozinha. */
+function PaymentSuccessModal({ sellerName, amount, onClose }: { sellerName: string; amount: number; onClose: () => void }) {
+  return (
+    <Modal labelledBy="payment-success-title" onClose={onClose}>
+      <div className="payment-success">
+        <span className="payment-success-icon"><CheckIcon /></span>
+        <h2 id="payment-success-title">Pagamento confirmado!</h2>
+        <p className="muted">Recebemos {brl(amount)} para <strong>{sellerName}</strong>.</p>
+        <ol className="payment-success-steps">
+          <li><span>1</span>O vendedor foi avisado e vai confirmar seu pedido.</li>
+          <li><span>2</span>Acompanhe por aqui mesmo — pagamento, envio e entrega aparecem nesta tela.</li>
+          <li><span>3</span>Quando o produto chegar, confirme o recebimento aqui pra liberar o pagamento a ele.</li>
+        </ol>
+        <button type="button" className="btn btn-blue" onClick={onClose}>Entendi</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Form de avaliação de 1 a 5 estrelas + comentário (estilo Mercado Livre/Shopee) — só aparece
+ * depois do pedido entregue, e só uma vez por vendedor (vira o resumo da nota já dada). */
+function ReviewBox({
+  orderId,
+  sellerId,
+  sellerName,
+  existing,
+  onSubmitted,
+}: {
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  existing?: Review;
+  onSubmitted: (review: Review) => void;
+}) {
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  if (existing) {
+    return (
+      <div className="review-done">
+        <CheckIcon /> Você avaliou: <StarDisplay value={existing.stars} size={15} />
+      </div>
+    );
+  }
+
+  const submit = async () => {
+    if (stars === 0) return setError('Escolha uma nota de 1 a 5 estrelas.');
+    setBusy(true);
+    setError('');
+    try {
+      onSubmitted(await api.submitReview(orderId, { seller: sellerId, stars, comment }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível enviar a avaliação.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="review-form">
+      <StarPicker value={stars} onChange={setStars} />
+      <textarea
+        rows={2}
+        maxLength={500}
+        placeholder={`Como foi comprar com ${sellerName}? (opcional)`}
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+      />
+      <button type="button" className="btn btn-blue btn-sm" disabled={busy} onClick={submit}>
+        {busy ? 'Enviando...' : 'Enviar avaliação'}
+      </button>
+      {error && <p className="error small">{error}</p>}
+    </div>
+  );
+}
+
+/** Um bloco por vendedor: cada um tem um destino de pagamento diferente (MP da loja oficial,
+ * ou Pix direto do próprio vendedor), então não dá pra pagar o pedido inteiro de uma vez só. */
+function PaymentGroupCard({
+  group,
+  onPay,
+  onPayPix,
+  canReview,
+  orderId,
+  existingReview,
+  onReviewed,
+  items,
+}: {
+  group: PaymentGroup;
+  onPay: () => Promise<void>;
+  onPayPix: () => Promise<void>;
+  canReview: boolean;
+  orderId: string;
+  existingReview?: Review;
+  onReviewed: (review: Review) => void;
+  items: OrderItem[];
+}) {
+  const [busy, setBusy] = useState(false);
+  const [busyPix, setBusyPix] = useState(false);
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedMp, setCopiedMp] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState(false);
+  const [buyerMarkedPaidAt, setBuyerMarkedPaidAt] = useState(group.buyerMarkedPaidAt ?? null);
+
+  const markPaid = async () => {
+    setMarkingPaid(true);
+    try {
+      await api.markPaidByBuyer(orderId, group.seller);
+      setBuyerMarkedPaidAt(new Date().toISOString());
+    } catch {
+      /* se falhar, o botão continua ali pra tentar de novo */
+    } finally {
+      setMarkingPaid(false);
+    }
+  };
 
   const pay = async () => {
     setBusy(true);
@@ -31,6 +147,18 @@ function PaymentGroupCard({ group, onPay }: { group: PaymentGroup; onPay: () => 
     }
   };
 
+  const payPix = async () => {
+    setBusyPix(true);
+    setError('');
+    try {
+      await onPayPix();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível gerar o Pix.');
+    } finally {
+      setBusyPix(false);
+    }
+  };
+
   const copy = async () => {
     if (!group.pixPayload) return;
     await navigator.clipboard.writeText(group.pixPayload).catch(() => undefined);
@@ -38,31 +166,91 @@ function PaymentGroupCard({ group, onPay }: { group: PaymentGroup; onPay: () => 
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const copyMp = async () => {
+    if (!group.mpPixQrCode) return;
+    await navigator.clipboard.writeText(group.mpPixQrCode).catch(() => undefined);
+    setCopiedMp(true);
+    setTimeout(() => setCopiedMp(false), 2000);
+  };
+
   return (
     <div className="card payment-group">
       <div className="payment-group-head">
-        <strong>{group.sellerName}</strong>
+        <span className="payment-group-seller">
+          <span className="store-icon">{group.sellerLogoUrl ? <img src={group.sellerLogoUrl} alt="" /> : <ShopIcon />}</span>
+          <strong>{group.sellerName}</strong>
+        </span>
         <span className={`pill order-${group.status === 'pago' ? 'entregue' : group.status === 'falhou' ? 'cancelado' : 'pendente'}`}>
           {PAYMENT_STATUS_LABEL[group.status]}
         </span>
       </div>
       <p className="muted small">{group.method === 'mercadopago' ? 'Pagamento via Mercado Pago' : 'Pix direto com o vendedor'} · {brl(group.amount)}</p>
 
-      {group.status === 'pago' ? null : group.method === 'mercadopago' ? (
+      <ul className="payment-group-items">
+        {items.map((i) => (
+          <li key={i.product}>{i.qty}× {i.name} <span className="muted">— {brl(i.price * i.qty)}</span></li>
+        ))}
+      </ul>
+
+      {group.status === 'pago' ? (
+        group.trackingCode && (
+          <p className="tracking-line">
+            <TruckIcon /> Código de rastreio: <strong>{group.trackingCode}</strong>{' '}
+            <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${group.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
+              acompanhar nos Correios →
+            </a>
+          </p>
+        )
+      ) : group.method === 'mercadopago' ? (
         <>
-          <button type="button" className="btn btn-blue" onClick={pay} disabled={busy}>
-            <CardPayIcon /> {busy ? 'Abrindo...' : 'Pagar com Mercado Pago'}
-          </button>
+          {group.mpPixQrDataUrl ? (
+            <div className="pix-block">
+              <img src={group.mpPixQrDataUrl} alt="QR Code Pix" width={160} height={160} />
+              <div className="pix-copy-col">
+                <textarea readOnly rows={3} className="pix-payload" value={group.mpPixQrCode} onFocus={(e) => e.target.select()} />
+                <button type="button" className={`btn btn-sm pix-copy-btn ${copiedMp ? 'btn-mint' : 'btn-blue'}`} onClick={copyMp}>
+                  {copiedMp ? <CheckIcon /> : <CopyIcon />} {copiedMp ? 'Copiado!' : 'Copiar código Pix'}
+                </button>
+                {group.mpPixExpiresAt && (
+                  <p className="muted small">Expira às {new Date(group.mpPixExpiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="payment-method-row">
+              <button type="button" className="btn btn-blue" onClick={pay} disabled={busy || busyPix}>
+                <CardPayIcon /> {busy ? 'Abrindo...' : 'Pagar com Mercado Pago'}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={payPix} disabled={busy || busyPix}>
+                {busyPix ? 'Gerando...' : 'Pagar com Pix'}
+              </button>
+            </div>
+          )}
           {error && <p className="error small">{error}</p>}
         </>
       ) : group.pixPayload ? (
         <div className="pix-block">
-          {group.pixQrDataUrl && <img src={group.pixQrDataUrl} alt="QR Code Pix" width={180} height={180} />}
-          <textarea readOnly rows={3} className="pix-payload" value={group.pixPayload} onFocus={(e) => e.target.select()} />
-          <button type="button" className="link plain" onClick={copy}>{copied ? 'Copiado!' : 'Copiar código Pix'}</button>
+          {group.pixQrDataUrl && <img src={group.pixQrDataUrl} alt="QR Code Pix" width={160} height={160} />}
+          <div className="pix-copy-col">
+            <textarea readOnly rows={3} className="pix-payload" value={group.pixPayload} onFocus={(e) => e.target.select()} />
+            <button type="button" className={`btn btn-sm pix-copy-btn ${copied ? 'btn-mint' : 'btn-blue'}`} onClick={copy}>
+              {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copiado!' : 'Copiar código Pix'}
+            </button>
+          </div>
+          {buyerMarkedPaidAt ? (
+            <p className="paid-wait"><ClockIcon /> Avisamos o vendedor que você pagou — aguardando a confirmação dele.</p>
+          ) : (
+            <button type="button" className="btn btn-ghost btn-sm mark-paid-btn" disabled={markingPaid} onClick={markPaid}>
+              {markingPaid ? 'Avisando...' : 'Já paguei, avisar vendedor'}
+            </button>
+          )}
         </div>
       ) : (
         <p className="muted small">Vendedor ainda não configurou uma chave Pix — combine o pagamento diretamente com ele.</p>
+      )}
+
+      {canReview && (
+        <ReviewBox orderId={orderId} sellerId={group.seller} sellerName={group.sellerName} existing={existingReview} onSubmitted={onReviewed} />
       )}
     </div>
   );
@@ -71,26 +259,77 @@ function PaymentGroupCard({ group, onPay }: { group: PaymentGroup; onPay: () => 
 // Protegida pelo <RequireAuth> em App.tsx: ao chegar aqui, já há sessão.
 export default function OrderDetail() {
   const { id = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [justPaid, setJustPaid] = useState<{ sellerName: string; amount: number } | null>(null);
+  const prevOrderRef = useRef<Order | null>(null);
+
+  // Troca o pedido guardando o anterior pra comparar — se algum grupo virou "pago" que não
+  // estava antes (confirmação do Pix chegando em segundo plano, ou o polling pegando o webhook
+  // do Mercado Pago), dispara o modal de sucesso. Usado em todo lugar que troca `order`, menos
+  // no redirect de volta do cartão (aí não existe "antes" — ver o useEffect de carga abaixo).
+  const applyOrder = (next: Order) => {
+    const prev = prevOrderRef.current;
+    if (prev) {
+      for (const g of next.paymentGroups) {
+        const before = prev.paymentGroups.find((p) => p.seller === g.seller);
+        if (before && before.status !== 'pago' && g.status === 'pago') {
+          setJustPaid({ sellerName: g.sellerName, amount: g.amount });
+          break;
+        }
+      }
+    }
+    prevOrderRef.current = next;
+    setOrder(next);
+  };
+
+  const confirmDelivery = async () => {
+    setConfirming(true);
+    try {
+      applyOrder(await api.confirmDelivery(id));
+    } catch {
+      /* se falhar, o botão continua ali pra tentar de novo */
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   useEffect(() => {
-    api.order(id).then(setOrder).catch((e: Error) => setError(e.message));
+    api.order(id).then((o) => {
+      applyOrder(o);
+      // Voltando do Checkout Pro (cartão), a 1ª busca já chega com o grupo pago — sem "antes" no
+      // front pra comparar. `external_reference` vem nos parâmetros do redirect (ver
+      // back_urls/auto_return em mercadopago.ts) no formato "<orderId>:<sellerId>".
+      const status = searchParams.get('status') ?? searchParams.get('collection_status');
+      const sellerId = searchParams.get('external_reference')?.split(':')[1];
+      if (status === 'approved' && sellerId) {
+        const g = o.paymentGroups.find((x) => x.seller === sellerId);
+        if (g) setJustPaid({ sellerName: g.sellerName, amount: g.amount });
+        setSearchParams({}, { replace: true });
+      }
+    }).catch((e: Error) => setError(e.message));
+    api.orderReviews(id).then(setReviews).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   // Depois do redirect de sucesso do Mercado Pago a gente já recarrega o pedido (useEffect acima),
   // mas o webhook pode demorar alguns segundos a mais pra confirmar — insiste um pouco sozinho.
-  // A dependência é só esse booleano (não o `order` inteiro): assim o intervalo não reinicia a
-  // cada poll, e some de verdade quando o grupo deixa de estar pendente.
+  // Pix precisa de mais tempo que cartão (a pessoa ainda vai abrir o banco e escanear), por isso
+  // 5 minutos, não 30s. A dependência é só esse booleano (não o `order` inteiro): assim o
+  // intervalo não reinicia a cada poll, e some de verdade quando o grupo deixa de estar pendente.
   const hasPendingMp = order?.paymentGroups.some((g) => g.method === 'mercadopago' && g.status === 'pendente') ?? false;
   useEffect(() => {
     if (!hasPendingMp) return;
-    const deadline = Date.now() + 30_000;
+    const deadline = Date.now() + 5 * 60_000;
     const timer = setInterval(() => {
       if (Date.now() > deadline) return clearInterval(timer);
-      api.order(id).then(setOrder).catch(() => undefined);
+      api.order(id).then(applyOrder).catch(() => undefined);
     }, 4000);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, hasPendingMp]);
 
   if (error) return <p className="error">{error}</p>;
@@ -100,7 +339,7 @@ export default function OrderDetail() {
 
   return (
     <section className="section">
-      <Link to="/pedidos" className="link">← Meus pedidos</Link>
+      <Link to="/pedidos" className="btn btn-ghost btn-sm order-back"><ArrowLeftIcon /> Meus pedidos</Link>
       <div className="card order-detail">
         <header className="order-detail-head">
           <div>
@@ -122,6 +361,15 @@ export default function OrderDetail() {
               </li>
             ))}
           </ol>
+        )}
+
+        {(order.status === 'confirmado' || order.status === 'a_caminho') && (
+          <div className="confirm-delivery-box">
+            <p className="muted small">Recebeu seu pedido? Confirme para liberar o pagamento ao(s) vendedor(es).</p>
+            <button type="button" className="btn btn-mint btn-sm" disabled={confirming} onClick={confirmDelivery}>
+              <CheckIcon /> {confirming ? 'Confirmando...' : 'Recebi o pedido, sem problemas'}
+            </button>
+          </div>
         )}
 
         <h3>Itens</h3>
@@ -154,15 +402,28 @@ export default function OrderDetail() {
               <PaymentGroupCard
                 key={group.seller}
                 group={group}
+                items={order.items.filter((i) => i.seller === group.seller)}
+                orderId={order.id}
+                canReview={order.status === 'entregue'}
+                existingReview={reviews.find((r) => r.seller === group.seller)}
+                onReviewed={(review) => setReviews((rs) => [...rs, review])}
                 onPay={async () => {
-                  const { initPoint } = await api.createMpPreference(order.id);
+                  const { initPoint } = await api.createMpPreference(order.id, group.seller);
                   window.location.href = initPoint;
+                }}
+                onPayPix={async () => {
+                  await api.createMpPix(order.id, group.seller);
+                  applyOrder(await api.order(order.id));
                 }}
               />
             ))}
           </div>
         )}
       </div>
+
+      {justPaid && (
+        <PaymentSuccessModal sellerName={justPaid.sellerName} amount={justPaid.amount} onClose={() => setJustPaid(null)} />
+      )}
     </section>
   );
 }

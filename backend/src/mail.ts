@@ -399,6 +399,24 @@ export const mails = {
       ),
     }),
 
+  paymentConfirmed: (
+    buyerEmail: string,
+    buyerName: string,
+    order: { id: string; sellerName: string; amount: number; items: { name: string; qty: number; price: number }[] },
+  ) =>
+    sendEmail({
+      to: { email: buyerEmail, name: buyerName },
+      subject: `Pagamento confirmado — pedido #${order.id.slice(-6).toUpperCase()}`,
+      html: layout(
+        `Recebemos seu pagamento de ${brl(order.amount)} para ${order.sellerName}.`,
+        heading('💳', COLORS.mint, COLORS.turq, 'Pagamento confirmado!'),
+        p(`Olá, ${escapeHtml(buyerName)}! O Mercado Pago confirmou seu pagamento para <strong>${escapeHtml(order.sellerName)}</strong>, do pedido <strong>#${order.id.slice(-6).toUpperCase()}</strong>.`) +
+          itemsTable(order.items, [{ label: 'Total pago', value: brl(order.amount) }]) +
+          centered(p('O vendedor já foi avisado e vai preparar o envio.')) +
+          centered(button('Acompanhar meu pedido', `${config.siteUrl}/pedido/${order.id}`)),
+      ),
+    }),
+
   newSale: (
     sellerEmail: string,
     sellerName: string,

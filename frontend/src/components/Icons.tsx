@@ -180,5 +180,37 @@ export const ArchiveIcon = () => line(<><rect x="3" y="4" width="18" height="4" 
 export const MenuIcon = () => line(<path d="M4 7h16M4 12h16M4 17h16" />, { strokeWidth: 2 });
 export const ScaleIcon = () =>
   line(<><path d="M12 3v18M7 21h10M5 7h14M5 7 2 13a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z" /></>);
+export const CopyIcon = () => line(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></>);
 export const CookieIcon = () =>
   line(<><path d="M20.500 13.200A8.500 8.500 0 1 1 10.800 3.500a3 3 0 0 0 4 4 3 3 0 0 0 4 4 3 3 0 0 0 1.700 1.700z" /><circle cx="9" cy="10" r="1" fill="currentColor" /><circle cx="13.500" cy="14.500" r="1" fill="currentColor" /><circle cx="9.500" cy="15.500" r="1" fill="currentColor" /></>);
+
+/** Círculo colorido genérico (mesmo visual do EnergyIcon) pra qualquer ícone de linha — usado nos
+ * símbolos decorativos que não têm relação com tipos de Pokémon. */
+export function DecorIcon({ icon: Icon, color, size = 34, label }: { icon: () => ReactNode; color: string; size?: number; label?: string }) {
+  return (
+    <span className="energy" style={{ width: size, height: size, background: color, fontSize: size * 0.55, color: '#fff' }} title={label}>
+      <Icon />
+    </span>
+  );
+}
+
+/** Símbolos decorativos variados (não ligados a um jogo específico) — só estilo, sem link/clique,
+ * pra não sugerir que o marketplace é só de Pokémon. */
+const TCG_SYMBOLS: { Icon: () => ReactNode; color: string; label: string }[] = [
+  { Icon: () => StarIcon({}), color: '#f2b705', label: 'Raridade' },
+  { Icon: ShieldIcon, color: '#1e88d5', label: 'Procedência' },
+  { Icon: SparkleIcon, color: '#a45fc4', label: 'Edição especial' },
+  { Icon: BoltIcon, color: '#ff7a2f', label: 'Poder de jogo' },
+  { Icon: HandshakeIcon, color: '#22c58b', label: 'Troca' },
+  { Icon: ScaleIcon, color: '#7d7d7d', label: 'Avaliação justa' },
+];
+
+export function TcgSymbolStrip() {
+  return (
+    <div className="type-strip" aria-hidden>
+      <span className="line" />
+      {TCG_SYMBOLS.map(({ Icon, color, label }, i) => <DecorIcon key={i} icon={Icon} color={color} size={40} label={label} />)}
+      <span className="line" />
+    </div>
+  );
+}

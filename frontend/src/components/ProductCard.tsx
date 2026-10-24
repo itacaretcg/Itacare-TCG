@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { brl, CONDITION_LABEL, RARITY_LABEL, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useCart } from '../lib/cart';
 import { useWishlist } from '../lib/wishlist';
 import ProductArt from './Art';
 import ImageZoom from './ImageZoom';
-import { HeartIcon, TYPE_META } from './Icons';
+import { HeartIcon, MinusIcon, PlusIcon, TYPE_META, UsersIcon } from './Icons';
 
 export function Thumb({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const art = product.imageUrl ? (
@@ -49,27 +51,99 @@ const RARITY_CLASS: Record<Product['rarity'], string> = {
   common: '', uncommon: '', rare: 'r-rare', holo: 'r-holo', ultra: 'r-ultra', secret: 'r-secret',
 };
 
-export default function ProductCard({ product }: { product: Product }) {
+/** "Mesma carta/produto, vários vendedores" (igual MyPcards) — só aparece quando o anúncio veio
+ * do buscador (tem catalogRef) e tem mais de um vendedor ativo vendendo a mesma coisa. */
+export function OffersBadge({ product }: { product: Product }) {
+  // Defensivo: se algum endpoint novo esquecer de rodar attachOffers (já aconteceu duas vezes),
+  // isso aqui não derruba a página inteira — só não mostra o selo.
+  if (!product.offersCount || product.offersCount <= 1 || !product.fromPrice) return null;
+  return (
+    <Link to={`/produtos/ofertas/${encodeURIComponent(product.catalogRef)}`} className="offers-link">
+      <UsersIcon /> {product.offersCount} vendedores · a partir de {brl(product.fromPrice)}
+    </Link>
+  );
+}
+
+/** Comprar direto da listagem, sem precisar abrir a ficha do produto primeiro (igual Liga
+ * Pokémon faz) — stepper de quantidade + botão, com um "Adicionado!" rápido de confirmação. */
+function AddToCart({ product, compact = false }: { product: Product; compact?: boolean }) {
+  const { add } = useCart();
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const outOfStock = product.stock === 0;
+
+  const onAdd = () => {
+    add(product, qty);
+    setQty(1);
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1500);
+  };
+
+  return (
+    <div className={`add-to-cart${compact ? ' compact' : ''}`}>
+      <div className="qty-stepper" role="group" aria-label={`Quantidade de ${product.name}`}>
+        <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} disabled={outOfStock || qty <= 1} aria-label="Diminuir quantidade">
+          <MinusIcon />
+        </button>
+        <span>{qty}</span>
+        <button type="button" onClick={() => setQty((n) => Math.min(product.stock, n + 1))} disabled={outOfStock || qty >= product.stock} aria-label="Aumentar quantidade">
+          <PlusIcon />
+        </button>
+      </div>
+      <button type="button" className="btn btn-blue btn-sm" disabled={outOfStock} onClick={onAdd}>
+        {outOfStock ? 'Esgotado' : added ? 'Adicionado!' : 'Adicionar'}
+      </button>
+    </div>
+  );
+}
+
+export default function ProductCard({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const lowStock = product.stock > 0 && product.stock <= 2;
   return (
     <article className="card product-card">
-      <div className="thumb-wrap">
-        <Thumb product={product} />
-        <WishlistButton product={product} className="on-thumb" />
-        {product.sellerIsOfficial ? (
-          <span className="official-badge">Oficial</span>
-        ) : (
-          product.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[product.rarity]}`}>{RARITY_LABEL[product.rarity]}</span>
-        )}
-      </div>
-      <h3 title={product.name}>{product.name}</h3>
+      <Link to={`/produtos/${product.id}`} className="product-card-media">
+        <div className="thumb-wrap">
+          <Thumb product={product} zoom={zoom} />
+          <WishlistButton product={product} className="on-thumb" />
+          {product.sellerIsOfficial ? (
+            <span className="official-badge">Oficial</span>
+          ) : (
+            product.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[product.rarity]}`}>{RARITY_LABEL[product.rarity]}</span>
+          )}
+        </div>
+        <h3 title={product.name}>{product.name}</h3>
+      </Link>
       <p className="meta-line">
         <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
         <span className="muted">{product.seller}</span>
       </p>
       <p className="price">{brl(product.price)}</p>
+      <OffersBadge product={product} />
       {lowStock && <p className="low-stock">Só {product.stock} em estoque</p>}
-      <Link to={`/produtos/${product.id}`} className="btn btn-blue btn-block">Ver Produto</Link>
+      <AddToCart product={product} />
+    </article>
+  );
+}
+
+/** Versão em linha do card, pro alternador grid/lista do catálogo — mesma ação de comprar
+ * direto, só que num formato mais denso/escaneável (igual "Últimas ofertas locais" na Home). */
+export function ProductRow({ product }: { product: Product }) {
+  return (
+    <article className="card row-card product-row">
+      <Link to={`/produtos/${product.id}`} className="row-thumb-link">
+        <Thumb product={product} />
+      </Link>
+      <div className="row-info">
+        <Link to={`/produtos/${product.id}`}><strong title={product.name}>{product.name}</strong></Link>
+        <span className="muted">
+          <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span> {product.seller}
+        </span>
+        <span className="price">{brl(product.price)}</span>
+        <OffersBadge product={product} />
+        {product.stock > 0 && product.stock <= 2 && <span className="low-stock">Só {product.stock} em estoque</span>}
+      </div>
+      <WishlistButton product={product} />
+      <AddToCart product={product} compact />
     </article>
   );
 }

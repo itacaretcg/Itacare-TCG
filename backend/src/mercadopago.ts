@@ -9,6 +9,10 @@ const client = mpEnabled ? new MercadoPagoConfig({ accessToken: config.mercadoPa
 
 export async function createOfficialPreference(order: {
   id: string;
+  // "<orderId>:<sellerId>" — um pedido pode ter mais de um grupo pago via Mercado Pago (loja
+  // oficial + produto lacrado de outro vendedor no mesmo carrinho), então só o id do pedido não
+  // basta pra identificar qual grupo esse pagamento específico cobre (ver webhook em payments.ts).
+  externalReference: string;
   items: { name: string; price: number; qty: number }[];
 }): Promise<{ preferenceId: string; initPoint: string }> {
   if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
@@ -22,7 +26,7 @@ export async function createOfficialPreference(order: {
         unit_price: item.price,
         currency_id: 'BRL',
       })),
-      external_reference: order.id,
+      external_reference: order.externalReference,
       back_urls: {
         success: `${config.siteUrl}/pedido/${order.id}`,
         pending: `${config.siteUrl}/pedido/${order.id}`,
@@ -34,6 +38,45 @@ export async function createOfficialPreference(order: {
   });
   if (!result.id || !result.init_point) throw new Error('Mercado Pago não devolveu uma preference válida.');
   return { preferenceId: result.id, initPoint: result.init_point };
+}
+
+/**
+ * Pix via Mercado Pago, "Checkout Transparente": chama a API de Payments direto com
+ * `payment_method_id: 'pix'` e devolve o QR Code pronto — o comprador nunca sai do nosso site
+ * (diferente de createOfficialPreference, que redireciona pra tela hospedada do Checkout Pro).
+ * Essa chamada direta sempre oferece Pix, independente do que a tela hospedada decidiria mostrar.
+ */
+export async function createPixPayment(order: {
+  externalReference: string;
+  amount: number;
+  description: string;
+  payerEmail: string;
+  payerFirstName: string;
+  payerLastName: string;
+  payerCpf: string;
+}): Promise<{ paymentId: string; qrCode: string; expiresAt: string }> {
+  if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
+  const payment = new Payment(client);
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  const result = await payment.create({
+    body: {
+      transaction_amount: Math.round(order.amount * 100) / 100,
+      description: order.description,
+      payment_method_id: 'pix',
+      date_of_expiration: expiresAt,
+      payer: {
+        email: order.payerEmail,
+        first_name: order.payerFirstName,
+        last_name: order.payerLastName,
+        identification: { type: 'CPF', number: order.payerCpf.replace(/\D/g, '') },
+      },
+      external_reference: order.externalReference,
+      notification_url: `${config.siteUrl}/api/payments/mp/webhook`,
+    },
+  });
+  const qrCode = result.point_of_interaction?.transaction_data?.qr_code;
+  if (!result.id || !qrCode) throw new Error('Mercado Pago não devolveu o QR Code do Pix.');
+  return { paymentId: String(result.id), qrCode, expiresAt };
 }
 
 export async function fetchPayment(paymentId: string): Promise<{ id: string; status: string; externalReference?: string }> {

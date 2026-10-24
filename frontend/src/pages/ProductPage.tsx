@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, brl, CONDITION_LABEL, RARITY_LABEL, type Product } from '../lib/api';
-import { Thumb, WishlistButton } from '../components/ProductCard';
+import { OffersBadge, Thumb, WishlistButton } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
-import { BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
+import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
 
 const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck' };
@@ -40,8 +40,10 @@ export default function ProductPage() {
   };
 
   return (
-    <section className="section">
-      <Link to={`/produtos?category=${product.category}`} className="link">← Voltar aos produtos</Link>
+    <section className="section product-page-head">
+      <Link to={`/produtos?category=${product.category}`} className="round-btn product-back-btn" aria-label="Voltar aos produtos">
+        <ArrowLeftIcon />
+      </Link>
       <div className="product-detail card">
         <div>
           <Thumb product={product} zoom />
@@ -51,7 +53,9 @@ export default function ProductPage() {
           <p className="kicker">{CATEGORY_LABEL[product.category]}{product.setName && ` · ${product.setName}`}</p>
           <h1>{product.name}</h1>
           <p className="type-line">
-            <EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type].label}
+            {product.category === 'single' && (
+              <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type].label}</>
+            )}
             <span className="badge-group">
               <span className="cond-tag lg" title="Condição">{product.condition} · {CONDITION_LABEL[product.condition]}</span>
               {product.rarity !== 'common' && <span className="rarity-tag lg">{RARITY_LABEL[product.rarity]}</span>}
@@ -59,6 +63,7 @@ export default function ProductPage() {
           </p>
           <p>{product.description || 'Sem descrição adicional.'}</p>
           <p className="price big">{brl(product.price)}</p>
+          <OffersBadge product={product} />
           <p className="muted">
             {product.stock > 0 ? `${product.stock} em estoque` : 'Sem estoque no momento'} · entrega em Itacaré e região
           </p>
@@ -81,7 +86,7 @@ export default function ProductPage() {
           <ul className="perks">
             <li><ShieldIcon /> Vendedor verificado</li>
             <li><BoltIcon /> Entrega rápida em Itacaré</li>
-            <li><HandshakeIcon /> Pagamento combinado direto</li>
+            <li><HandshakeIcon /> {product.sellerIsOfficial || product.category !== 'single' ? 'Pagamento protegido via Mercado Pago' : 'Pagamento combinado direto'}</li>
           </ul>
         </div>
       </div>
@@ -90,7 +95,7 @@ export default function ProductPage() {
         <div className="section">
           <h2 className="section-title">Você também pode gostar</h2>
           <div className="grid-4">
-            {related.map((p) => <ProductCard key={p.id} product={p} />)}
+            {related.map((p) => <ProductCard key={p.id} product={p} zoom />)}
           </div>
         </div>
       )}

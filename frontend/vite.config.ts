@@ -17,10 +17,13 @@ export default defineConfig({
   plugins: [react()],
   customLogger: logger,
   server: {
-    port: 5173,
+    port: 5180,
     // Expõe na rede local por padrão (sem precisar lembrar de passar --host toda vez) —
     // assim dá pra testar no celular acessando o IP do PC na mesma Wi-Fi/rede.
     host: true,
+    // Libera os domínios do túnel ngrok (usado pra testar webhooks reais, tipo o do Mercado
+    // Pago, que não alcançam localhost) — sem isso o Vite bloqueia qualquer Host desconhecido.
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app', '.ngrok.app', '.ngrok.io'],
     proxy: {
       '/api': {
         target: 'http://localhost:3333',

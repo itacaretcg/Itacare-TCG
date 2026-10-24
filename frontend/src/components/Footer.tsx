@@ -73,7 +73,7 @@ export default function Footer() {
             {delivery.map((d) => (
               <p key={d.id} className="delivery-line">
                 <strong>{d.region}</strong>
-                <span>{d.time} · {brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</span>
+                <span>{d.time} · {d.quotedByCep ? 'frete pelo CEP' : brl(d.fee)}{d.freeAbove != null && <> · grátis acima de {brl(d.freeAbove)}</>}</span>
               </p>
             ))}
             {delivery.length > 0 && <Link to="/entrega" className="more">Detalhes de entrega →</Link>}

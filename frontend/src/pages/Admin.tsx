@@ -14,20 +14,25 @@ import {
   type AdminUserDetail,
   type AdminUserInput,
   type CardHit,
+  type CatalogHit,
   type Category,
+  type CommissionLedgerEntry,
   type CardType,
   type Condition,
+  type DeliveryOption,
   type Order,
   type OrderStatus,
   type Product,
   type ProductStatus,
   type Rarity,
+  type WithdrawalRequest,
 } from '../lib/api';
 import { BellIcon, CheckIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
 import CardPicker from '../components/CardPicker';
+import CatalogPicker from '../components/CatalogPicker';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
 
@@ -217,12 +222,22 @@ function OrderTable({
   onToggle,
   onStatus,
   onDelete,
+  deliveryOptions = [],
+  onShip,
+  onRefreshTracking,
+  onMarkPosted,
+  onDownloadLabel,
 }: {
   rows: Order[];
   openId: string | null;
   onToggle: (id: string) => void;
   onStatus: (id: string, status: OrderStatus) => void;
   onDelete?: (o: Order) => void;
+  deliveryOptions?: DeliveryOption[];
+  onShip?: (orderId: string, sellerId: string) => void;
+  onRefreshTracking?: (orderId: string, sellerId: string) => void;
+  onMarkPosted?: (orderId: string, sellerId: string) => void;
+  onDownloadLabel?: (orderId: string, sellerId: string) => void;
 }) {
   return (
     <div className="table-wrap">
@@ -269,6 +284,37 @@ function OrderTable({
                           ? `Venda presencial${o.customerContact ? ` · ${o.customerContact}` : ''}${o.notes ? ` · ${o.notes}` : ''}`
                           : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}`}
                       </p>
+                      {o.channel !== 'manual' && deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep && (
+                        <div className="shipping-groups">
+                          {o.paymentGroups.map((g) => (
+                            <div key={g.seller} className="shipping-group-row">
+                              <span className="muted small">{g.sellerName}</span>
+                              {g.trackingCode ? (
+                                <span className="shipping-pending">
+                                  <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${g.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
+                                    Rastreio: {g.trackingCode}
+                                  </a>
+                                  <button type="button" className="table-btn" onClick={() => onDownloadLabel?.(o.id, g.seller)}>Baixar etiqueta</button>
+                                  {g.postedAt ? (
+                                    <span className="muted small">Postado em {new Date(g.postedAt).toLocaleDateString('pt-BR')}</span>
+                                  ) : (
+                                    <button type="button" className="table-btn ok" onClick={() => onMarkPosted?.(o.id, g.seller)}>Marcar como postado</button>
+                                  )}
+                                </span>
+                              ) : g.melhorEnvioId ? (
+                                <span className="shipping-pending">
+                                  <span className="muted small">Frete pago, etiqueta processando...</span>
+                                  <button type="button" className="table-btn" onClick={() => onRefreshTracking?.(o.id, g.seller)}>Verificar etiqueta</button>
+                                </span>
+                              ) : g.status === 'pago' ? (
+                                <button type="button" className="table-btn" onClick={() => onShip?.(o.id, g.seller)}>Gerar etiqueta</button>
+                              ) : (
+                                <span className="muted small">Aguardando pagamento pra gerar etiqueta</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )}
@@ -320,6 +366,7 @@ function ProductModal({
           cardNumber: product.cardNumber,
           imageUrl: product.imageUrl,
           imageZoomUrl: product.imageZoomUrl,
+          catalogRef: product.catalogRef,
           stock: product.stock,
           seller: product.sellerId,
           status: product.status,
@@ -336,6 +383,7 @@ function ProductModal({
           cardNumber: '',
           imageUrl: '',
           imageZoomUrl: '',
+          catalogRef: '',
           stock: 1,
           seller: sellers[0]?.id ?? '',
           status: 'ativo',
@@ -353,7 +401,18 @@ function ProductModal({
   };
 
   const pickCard = (c: CardHit) =>
-    setForm((f) => ({ ...f, name: c.name, setName: c.set, cardNumber: c.number, rarity: c.rarity, imageUrl: c.imageUrl, imageZoomUrl: c.imageLarge }));
+    setForm((f) => ({ ...f, name: c.name, setName: c.set, cardNumber: c.number, rarity: c.rarity, imageUrl: c.imageUrl, imageZoomUrl: c.imageLarge, catalogRef: `card:${c.id}` }));
+
+  const pickCatalog = (p: CatalogHit) =>
+    setForm((f) => ({
+      ...f,
+      name: p.name,
+      setName: p.setName,
+      imageUrl: p.imageUrl,
+      imageZoomUrl: p.imageZoomUrl || p.imageUrl,
+      catalogRef: `sealed:${p.id}`,
+      category: kind === 'produto' ? (/box/i.test(p.name) ? 'box' : /booster|pack/i.test(p.name) ? 'booster' : 'acessorio') : f.category,
+    }));
 
   const uploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -388,8 +447,8 @@ function ProductModal({
   const heroTitle = product ? 'Editar anúncio' : 'Novo anúncio';
   const heroSub = {
     single: 'Carta avulsa: busque a carta oficial ou preencha à mão.',
-    deck: 'Deck montado ou kit de cartas.',
-    produto: 'Booster, box ou acessório lacrado.',
+    deck: 'Busque o deck pelo nome ou preencha à mão.',
+    produto: 'Busque o booster, box ou acessório pelo nome ou preencha à mão.',
   }[kind];
 
   return (
@@ -409,6 +468,13 @@ function ProductModal({
           <div className="admin-field wide card-finder-box">
             <span>Buscar carta oficial</span>
             <CardPicker onPick={pickCard} />
+          </div>
+        )}
+
+        {(kind === 'deck' || kind === 'produto') && (
+          <div className="admin-field wide card-finder-box">
+            <span>Buscar produto</span>
+            <CatalogPicker onPick={pickCatalog} />
           </div>
         )}
 
@@ -443,11 +509,13 @@ function ProductModal({
               </label>
             </>
           )}
-          <label className="admin-field">Tipo (cor)
-            <select value={form.type} onChange={(e) => set('type', e.target.value as CardType)}>
-              {(Object.keys(TYPE_LABEL) as CardType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-            </select>
-          </label>
+          {kind === 'single' && (
+            <label className="admin-field">Tipo (cor)
+              <select value={form.type} onChange={(e) => set('type', e.target.value as CardType)}>
+                {(Object.keys(TYPE_LABEL) as CardType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+              </select>
+            </label>
+          )}
           <label className="admin-field">Preço (R$)
             <input type="number" required min={0.01} step="0.01" value={form.price} onChange={(e) => set('price', Number(e.target.value))} />
           </label>
@@ -691,7 +759,7 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
   );
 }
 
-type DeliveryDraft = { id: string; region: string; time: string; fee: string; freeAbove: string; description: string };
+type DeliveryDraft = { id: string; region: string; time: string; fee: string; freeAbove: string; description: string; quotedByCep: boolean };
 type SettingsDraft = {
   deliveryOptions: DeliveryDraft[];
   contactEmail: string;
@@ -699,12 +767,26 @@ type SettingsDraft = {
   city: string;
   instagramUrl: string;
   whatsappCommunityUrl: string;
+  melhorEnvioToken: string;
+  melhorEnvioSandbox: boolean;
+  originZip: string;
+  originName: string;
+  originDocument: string;
+  originPhone: string;
+  originEmail: string;
+  originStreet: string;
+  originNumber: string;
+  originComplement: string;
+  originNeighborhood: string;
+  originCity: string;
+  originState: string;
 };
 
 function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [cepLookup, setCepLookup] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
   useEffect(() => {
     api
@@ -718,12 +800,26 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             fee: String(d.fee),
             freeAbove: d.freeAbove != null ? String(d.freeAbove) : '',
             description: d.description ?? '',
+            quotedByCep: d.quotedByCep,
           })),
           contactEmail: s.contactEmail,
           contactWhatsapp: s.contactWhatsapp,
           city: s.city,
           instagramUrl: s.instagramUrl,
           whatsappCommunityUrl: s.whatsappCommunityUrl,
+          melhorEnvioToken: s.melhorEnvioToken,
+          melhorEnvioSandbox: s.melhorEnvioSandbox,
+          originZip: s.originZip,
+          originName: s.originName,
+          originDocument: s.originDocument,
+          originPhone: s.originPhone,
+          originEmail: s.originEmail,
+          originStreet: s.originStreet,
+          originNumber: s.originNumber,
+          originComplement: s.originComplement,
+          originNeighborhood: s.originNeighborhood,
+          originCity: s.originCity,
+          originState: s.originState,
         }),
       )
       .catch((e: Error) => onError(e.message));
@@ -737,11 +833,59 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
     setDraft((d) => d && { ...d, deliveryOptions: d.deliveryOptions.map((r, idx) => (idx === i ? { ...r, ...patch } : r)) });
   const addRow = () =>
     setDraft((d) =>
-      d && { ...d, deliveryOptions: [...d.deliveryOptions, { id: `regiao-${Date.now().toString(36)}`, region: '', time: '', fee: '0', freeAbove: '', description: '' }] },
+      d && { ...d, deliveryOptions: [...d.deliveryOptions, { id: `regiao-${Date.now().toString(36)}`, region: '', time: '', fee: '0', freeAbove: '', description: '', quotedByCep: false }] },
     );
   const removeRow = (i: number) => setDraft((d) => d && { ...d, deliveryOptions: d.deliveryOptions.filter((_, idx) => idx !== i) });
-  const setField = <K extends 'contactEmail' | 'contactWhatsapp' | 'city' | 'instagramUrl' | 'whatsappCommunityUrl'>(key: K, value: string) =>
-    setDraft((d) => d && { ...d, [key]: value });
+  const setField = <
+    K extends
+      | 'contactEmail'
+      | 'contactWhatsapp'
+      | 'city'
+      | 'instagramUrl'
+      | 'whatsappCommunityUrl'
+      | 'melhorEnvioToken'
+      | 'originZip'
+      | 'originName'
+      | 'originDocument'
+      | 'originPhone'
+      | 'originEmail'
+      | 'originStreet'
+      | 'originNumber'
+      | 'originComplement'
+      | 'originNeighborhood'
+      | 'originCity'
+      | 'originState',
+  >(
+    key: K,
+    value: string,
+  ) => setDraft((d) => d && { ...d, [key]: value });
+
+  // Busca automática por CEP (ViaCEP) — preenche rua/bairro/cidade/UF sozinho, só número e
+  // complemento continuam manuais (CEP não sabe disso). Dispara ao sair do campo de CEP.
+  const lookupOriginCep = async () => {
+    const digits = (draft?.originZip ?? '').replace(/\D/g, '');
+    if (digits.length !== 8) return;
+    setCepLookup('loading');
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        setCepLookup('error');
+        return;
+      }
+      setDraft((d) => d && {
+        ...d,
+        originStreet: data.logradouro || d.originStreet,
+        originNeighborhood: data.bairro || d.originNeighborhood,
+        originCity: data.localidade || d.originCity,
+        originState: data.uf || d.originState,
+      });
+      setCepLookup('success');
+      setTimeout(() => setCepLookup((s) => (s === 'success' ? 'idle' : s)), 2500);
+    } catch {
+      setCepLookup('error');
+    }
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -755,12 +899,26 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
           fee: Number(d.fee) || 0,
           freeAbove: d.freeAbove.trim() === '' ? null : Number(d.freeAbove),
           description: d.description.trim(),
+          quotedByCep: d.quotedByCep,
         })),
         contactEmail: draft.contactEmail.trim(),
         contactWhatsapp: draft.contactWhatsapp.trim(),
         city: draft.city.trim(),
         instagramUrl: draft.instagramUrl.trim(),
         whatsappCommunityUrl: draft.whatsappCommunityUrl.trim(),
+        melhorEnvioToken: draft.melhorEnvioToken.trim(),
+        melhorEnvioSandbox: draft.melhorEnvioSandbox,
+        originZip: draft.originZip.trim(),
+        originName: draft.originName.trim(),
+        originDocument: draft.originDocument.trim(),
+        originPhone: draft.originPhone.trim(),
+        originEmail: draft.originEmail.trim(),
+        originStreet: draft.originStreet.trim(),
+        originNumber: draft.originNumber.trim(),
+        originComplement: draft.originComplement.trim(),
+        originNeighborhood: draft.originNeighborhood.trim(),
+        originCity: draft.originCity.trim(),
+        originState: draft.originState.trim().toUpperCase(),
       });
       setSavedOpen(true);
     } catch (err) {
@@ -776,12 +934,12 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
         <div className="panel-head">
           <div>
             <h3>Entregas</h3>
-            <p className="muted config-lead">Regiões, taxas e frete grátis. Vale para o checkout e para as páginas de entrega.</p>
+            <p className="muted config-lead">Regiões, taxas e frete grátis. Vale para o checkout e para as páginas de entrega. Marque "Correios" pra região cotar o frete real pelo CEP no carrinho (precisa do Melhor Envio configurado abaixo) — a Taxa cadastrada vira só o valor de reserva caso a cotação falhe.</p>
           </div>
           <button type="button" className="table-btn" onClick={addRow}>+ Adicionar região</button>
         </div>
         <div className="config-head">
-          <span>Região</span><span>Prazo</span><span>Taxa (R$)</span><span>Grátis acima de (R$)</span><span>Descrição</span><span />
+          <span>Região</span><span>Prazo</span><span>Taxa (R$)</span><span>Grátis acima de (R$)</span><span>Descrição</span><span>Cota por CEP</span><span />
         </div>
         {draft.deliveryOptions.map((row, i) => (
           <div className="config-row" key={row.id}>
@@ -790,6 +948,10 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             <input required type="number" min={0} step="0.01" aria-label="Taxa" value={row.fee} onChange={(e) => setRow(i, { fee: e.target.value })} />
             <input type="number" min={0} step="0.01" aria-label="Frete grátis acima de" placeholder="sem frete grátis" value={row.freeAbove} onChange={(e) => setRow(i, { freeAbove: e.target.value })} />
             <input aria-label="Descrição" value={row.description} onChange={(e) => setRow(i, { description: e.target.value })} />
+            <label className="quoted-field">
+              <input type="checkbox" checked={row.quotedByCep} onChange={(e) => setRow(i, { quotedByCep: e.target.checked })} />
+              Correios
+            </label>
             <button type="button" className="table-btn danger" disabled={draft.deliveryOptions.length === 1} onClick={() => removeRow(i)}>Remover</button>
           </div>
         ))}
@@ -832,6 +994,69 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
         </div>
       </section>
 
+      <section className="panel config-section">
+        <div className="panel-head">
+          <div>
+            <h3>Frete via Correios (Melhor Envio)</h3>
+            <p className="muted config-lead">
+              Cota o frete real da região "{draft.deliveryOptions.find((d) => d.id === 'costa')?.region ?? 'costa'}" por CEP do comprador. Sem token, o valor fixo cadastrado em Entregas acima continua valendo.
+              Crie uma conta grátis em <a href="https://melhorenvio.com.br" target="_blank" rel="noreferrer">melhorenvio.com.br</a> e gere um token em Gerenciar Contas → Tokens.
+            </p>
+          </div>
+        </div>
+        <div className="admin-form-grid">
+          <label className="admin-field wide">Token de acesso (Melhor Envio)
+            <input type="password" autoComplete="off" placeholder="cole aqui o token gerado no painel do Melhor Envio" value={draft.melhorEnvioToken} onChange={(e) => setField('melhorEnvioToken', e.target.value)} />
+          </label>
+          <label className="admin-field checkbox-field wide">
+            <input type="checkbox" checked={draft.melhorEnvioSandbox} onChange={(e) => setDraft((d) => d && { ...d, melhorEnvioSandbox: e.target.checked })} />
+            Ambiente de testes (sandbox) — desmarque quando for cobrar frete de verdade
+          </label>
+        </div>
+
+        <p className="muted small" style={{ marginTop: 14 }}>
+          Endereço e identidade de quem envia — só a cotação usa o CEP sozinho; gerar a etiqueta de verdade (botão "Gerar etiqueta" nos pedidos) exige tudo isso preenchido.
+        </p>
+        <div className="admin-form-grid">
+          <label className="admin-field">Nome/razão social de quem envia
+            <input placeholder="Itacaré TCG" value={draft.originName} onChange={(e) => setField('originName', e.target.value)} />
+          </label>
+          <label className="admin-field">CPF ou CNPJ de quem envia
+            <input placeholder="somente números" value={draft.originDocument} onChange={(e) => setField('originDocument', e.target.value)} />
+          </label>
+          <label className="admin-field">Telefone de quem envia
+            <input placeholder="(73) 99999-9999" value={draft.originPhone} onChange={(e) => setField('originPhone', e.target.value)} />
+          </label>
+          <label className="admin-field">E-mail de quem envia
+            <input type="email" value={draft.originEmail} onChange={(e) => setField('originEmail', e.target.value)} />
+          </label>
+          <label className="admin-field">CEP de origem
+            <input placeholder="45530-000" value={draft.originZip} onChange={(e) => setField('originZip', e.target.value)} onBlur={lookupOriginCep} />
+            {cepLookup === 'loading' && <small className="muted">Buscando endereço...</small>}
+            {cepLookup === 'success' && <small className="success">✓ Endereço encontrado e preenchido abaixo.</small>}
+            {cepLookup === 'error' && <small className="error">CEP não encontrado — preencha o resto manualmente.</small>}
+          </label>
+          <label className="admin-field wide">Rua/avenida
+            <input value={draft.originStreet} onChange={(e) => setField('originStreet', e.target.value)} />
+          </label>
+          <label className="admin-field">Número
+            <input value={draft.originNumber} onChange={(e) => setField('originNumber', e.target.value)} />
+          </label>
+          <label className="admin-field">Complemento
+            <input value={draft.originComplement} onChange={(e) => setField('originComplement', e.target.value)} />
+          </label>
+          <label className="admin-field">Bairro
+            <input value={draft.originNeighborhood} onChange={(e) => setField('originNeighborhood', e.target.value)} />
+          </label>
+          <label className="admin-field">Cidade
+            <input value={draft.originCity} onChange={(e) => setField('originCity', e.target.value)} />
+          </label>
+          <label className="admin-field">UF
+            <input maxLength={2} placeholder="BA" value={draft.originState} onChange={(e) => setField('originState', e.target.value)} />
+          </label>
+        </div>
+      </section>
+
       <div className="modal-actions">
         <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar configurações'}</button>
       </div>
@@ -849,6 +1074,124 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
   );
 }
 
+const WITHDRAWAL_STATUS_LABEL: Record<WithdrawalRequest['status'], string> = { pendente: 'Pendente', pago: 'Pago', recusado: 'Recusado' };
+
+/** Saque é sempre manual: o vendedor pede, o admin manda o Pix por fora e só marca aqui como
+ * pago (ou recusa, o que devolve o valor pro saldo disponível do vendedor). */
+function WithdrawalsPanel() {
+  const [list, setList] = useState<WithdrawalRequest[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const load = () => { void api.adminWithdrawals().then(setList); };
+  useEffect(load, []);
+
+  const resolve = async (id: string, status: 'pago' | 'recusado') => {
+    setBusyId(id);
+    setError('');
+    try {
+      await api.resolveWithdrawal(id, { status });
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const pending = list.filter((w) => w.status === 'pendente');
+  const resolved = list.filter((w) => w.status !== 'pendente').slice(0, 20);
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Pedidos de saque</h3></div>
+      {error && <p className="error">{error}</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vendedor</th><th>Valor</th><th>Chave Pix</th><th>Pedido em</th><th>Ação</th></tr>
+          </thead>
+          <tbody>
+            {pending.map((w) => (
+              <tr key={w.id}>
+                <td>{w.seller}</td>
+                <td>{brl(w.amount)}</td>
+                <td>{w.pixKey}</td>
+                <td>{dateBR(w.createdAt)}</td>
+                <td className="row-actions">
+                  <button className="table-btn ok" disabled={busyId === w.id} onClick={() => resolve(w.id, 'pago')}>Marcar como pago</button>
+                  <button className="table-btn danger" disabled={busyId === w.id} onClick={() => resolve(w.id, 'recusado')}>Recusar</button>
+                </td>
+              </tr>
+            ))}
+            {pending.length === 0 && <tr><td colSpan={5} className="empty">Nenhum saque pendente.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {resolved.length > 0 && (
+        <>
+          <h4 className="table-foot">Últimos resolvidos</h4>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Vendedor</th><th>Valor</th><th>Status</th><th>Resolvido em</th></tr></thead>
+              <tbody>
+                {resolved.map((w) => (
+                  <tr key={w.id}>
+                    <td>{w.seller}</td>
+                    <td>{brl(w.amount)}</td>
+                    <td><span className={`pill ${w.status === 'pago' ? 'ativo' : 'inativo'}`}>{WITHDRAWAL_STATUS_LABEL[w.status]}</span></td>
+                    <td>{w.resolvedAt ? dateBR(w.resolvedAt) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const CATEGORY_LABEL_SHORT: Record<Category, string> = {
+  single: 'Carta', deck: 'Deck', booster: 'Booster', box: 'Box', acessorio: 'Acessório',
+};
+
+/** Extrato item a item de toda comissão já cobrada — o detalhe por trás dos números agregados
+ * (taxa atual, saldo) que aparecem na tabela de vendedores e no painel do vendedor. */
+function CommissionLedgerPanel() {
+  const [list, setList] = useState<CommissionLedgerEntry[]>([]);
+
+  useEffect(() => { void api.adminCommissionLedger().then(setList); }, []);
+
+  if (list.length === 0) return null;
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Extrato de comissão</h3></div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vendedor</th><th>Produto</th><th>Qtd</th><th>Valor bruto</th><th>Taxa</th><th>Comissão</th><th>Data</th></tr>
+          </thead>
+          <tbody>
+            {list.map((e) => (
+              <tr key={e.id}>
+                <td>{e.seller}</td>
+                <td>{e.productName} <small className="muted">({CATEGORY_LABEL_SHORT[e.category]})</small></td>
+                <td>{e.qty}</td>
+                <td>{brl(e.grossAmount)}</td>
+                <td>{(e.ratePercent * 100).toFixed(0)}%</td>
+                <td>{brl(e.commissionAmount)}</td>
+                <td>{dateBR(e.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function AdminPanel() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -860,6 +1203,7 @@ function AdminPanel() {
   const [products, setProducts] = useState<Product[]>([]);
   const [sellers, setSellers] = useState<AdminSeller[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [deliveryOptions, setDeliveryOptions] = useState<DeliveryOption[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
   const [productFilter, setProductFilter] = useState<ProductFilter>('todos');
@@ -891,12 +1235,13 @@ function AdminPanel() {
   const [notice, setNotice] = useState('');
 
   const reloadAll = async () => {
-    const [s, p, v, o, u] = await Promise.all([api.adminStats(), api.adminProducts(), api.adminSellers(), api.adminOrders(), api.adminUsers()]);
+    const [s, p, v, o, u, d] = await Promise.all([api.adminStats(), api.adminProducts(), api.adminSellers(), api.adminOrders(), api.adminUsers(), api.delivery()]);
     setStats(s);
     setProducts(p);
     setSellers(v);
     setOrders(o);
     setUsers(u);
+    setDeliveryOptions(d);
   };
 
   useEffect(() => {
@@ -938,6 +1283,30 @@ function AdminPanel() {
       const updated = await api.setOrderStatus(id, status);
       setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
       setStats(await api.adminStats());
+    });
+
+  const shipGroup = (orderId: string, sellerId: string) =>
+    run(async () => {
+      const updated = await api.adminGenerateLabel(orderId, sellerId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    });
+
+  const refreshTracking = (orderId: string, sellerId: string) =>
+    run(async () => {
+      const updated = await api.adminRefreshTracking(orderId, sellerId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    });
+
+  const markPosted = (orderId: string, sellerId: string) =>
+    run(async () => {
+      const updated = await api.adminMarkPosted(orderId, sellerId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    });
+
+  const downloadLabel = (orderId: string, sellerId: string) =>
+    run(async () => {
+      const { labelUrl } = await api.adminLabelUrl(orderId, sellerId);
+      window.open(labelUrl, '_blank');
     });
 
   const deleteSale = (o: Order) => {
@@ -1104,7 +1473,7 @@ function AdminPanel() {
                     <h3>Pedidos recentes</h3>
                     <button type="button" className="table-btn" onClick={() => setTab('pedidos')}>Ver todos</button>
                   </div>
-                  <OrderTable rows={orders.slice(0, 5)} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} />
+                  <OrderTable rows={orders.slice(0, 5)} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
                 </div>
               </>
             )}
@@ -1152,7 +1521,7 @@ function AdminPanel() {
                   value={orderFilter}
                   onChange={setOrderFilter}
                 />
-                <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={deleteSale} />
+                <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={deleteSale} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
                 <Pager page={ordersPage.page} pageCount={ordersPage.pageCount} onChange={ordersPage.setPage} total={orderRows.length} />
                 <p className="table-foot">Mostrando {ordersPage.items.length} de {orderRows.length} · {orders.length} no total</p>
               </div>
@@ -1167,22 +1536,23 @@ function AdminPanel() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Desde</th><th>Loja oficial</th></tr>
+                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Comissão</th><th>Desde</th><th>Loja oficial</th></tr>
                     </thead>
                     <tbody>
                       {sellersPage.items.map((s) => (
                         <tr key={s.id}>
-                          <td>{s.name}</td>
+                          <td className="user-cell"><Avatar name={s.name} src={s.logoUrl} size="sm" /><span>{s.name}</span></td>
                           <td>{s.email}</td>
                           <td>{s.city}</td>
                           <td>{s.products}</td>
+                          <td>{s.isOfficial ? '—' : `${(s.commissionRatePercent * 100).toFixed(0)}%`}</td>
                           <td>{dateBR(s.createdAt)}</td>
                           <td>
                             <input type="checkbox" checked={s.isOfficial} aria-label={`Loja oficial: ${s.name}`} onChange={(e) => toggleOfficial(s.id, e.target.checked)} />
                           </td>
                         </tr>
                       ))}
-                      {sellersPage.items.length === 0 && <tr><td colSpan={6} className="empty">Nenhum vendedor encontrado.</td></tr>}
+                      {sellersPage.items.length === 0 && <tr><td colSpan={7} className="empty">Nenhum vendedor encontrado.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1190,6 +1560,9 @@ function AdminPanel() {
                 <p className="table-foot">Mostrando {sellersPage.items.length} de {sellerRows.length} · {sellers.length} no total</p>
               </div>
             )}
+
+            {loaded && tab === 'vendedores' && <WithdrawalsPanel />}
+            {loaded && tab === 'vendedores' && <CommissionLedgerPanel />}
 
             {tab === 'config' && <ConfigPanel onError={setError} />}
 

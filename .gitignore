@@ -21,6 +21,9 @@ secrets/
 *.log
 npm-debug.log*
 
+# Saída de sessões do Playwright MCP (screenshots/logs de teste, não é código)
+.playwright-mcp/
+
 # Sistema / editor
 .DS_Store
 Thumbs.db

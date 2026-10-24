@@ -71,7 +71,14 @@ export default function Modal({
   }, [onClose]);
 
   return createPortal(
-    <div className={`modal-overlay${overlayClassName ? ` ${overlayClassName}` : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className={`modal-overlay${overlayClassName ? ` ${overlayClassName}` : ''}`}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      // O React propaga eventos pela árvore de componentes, não pela árvore visual do DOM — como
+      // isso é um portal, sem isso um clique aqui dentro (ex.: fechar) também acionaria o onClick
+      // de quem abriu o modal (ex.: o <Link> de um card de produto), navegando sem querer.
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className={`modal-panel${wide ? ' wide' : ''}${panelClassName ? ` ${panelClassName}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={panelRef}>
         <button type="button" className="modal-close" onClick={onClose} aria-label="Fechar">
           <CloseIcon />

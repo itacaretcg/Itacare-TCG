@@ -210,12 +210,14 @@ export default function Profile() {
             <div className="stat"><span className="stat-head">Favoritos</span><strong>{wishlistCount ?? '—'}</strong></div>
             <div className="stat"><span className="stat-head">Cliente desde</span><strong>{new Date(user.createdAt).getFullYear()}</strong></div>
           </div>
-          <div className="panel">
+          <div className="panel panel-highlight">
             <div className="panel-head">
-              <h3>Pedidos recentes</h3>
-              {orders && orders.length > 3 && <Link to="/pedidos" className="link plain">ver todos</Link>}
+              <h3><PackageIcon /> Pedidos recentes</h3>
             </div>
             {orders === null ? <p className="empty">Carregando...</p> : <OrderList orders={orders.slice(0, 3)} />}
+            {orders && orders.length > 3 && (
+              <p className="panel-foot-link"><Link to="/pedidos" className="link plain">ver todos os pedidos →</Link></p>
+            )}
           </div>
         </div>
       )}

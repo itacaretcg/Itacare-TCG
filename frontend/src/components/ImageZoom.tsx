@@ -20,7 +20,17 @@ export default function ImageZoom({
   const big = zoomSrc || src;
   return (
     <>
-      <button type="button" className={`image-zoom ${className}`} onClick={() => setOpen(true)} aria-label={`Ampliar ${alt}`}>
+      <button
+        type="button"
+        className={`image-zoom ${className}`}
+        onClick={(e) => {
+          // Previne a navegação quando isso está dentro de um <Link> (ex.: card de produto) —
+          // sem isso, o clique abriria o zoom E navegaria pra ficha do produto ao mesmo tempo.
+          e.preventDefault();
+          setOpen(true);
+        }}
+        aria-label={`Ampliar ${alt}`}
+      >
         <img src={src} alt={alt} loading="lazy" />
         {children}
         <span className="image-zoom-hint" aria-hidden>⤢</span>

@@ -34,6 +34,11 @@ export interface Product {
   soldCount: number;
   status: ProductStatus;
   createdAt: string;
+  // Preenchidos sempre que veio do buscador (CardPicker/CatalogPicker) — "mesma carta/produto,
+  // vários vendedores". catalogRef vazio (preenchido à mão) = offersCount sempre 1.
+  catalogRef: string;
+  offersCount: number;
+  fromPrice: number;
 }
 
 export interface ProductPage {
@@ -42,6 +47,7 @@ export interface ProductPage {
   page: number;
   pageSize: number;
   pages: number;
+  facets: { category: Record<string, number>; condition: Record<string, number> };
 }
 
 export type AccountType = 'fisica' | 'juridica';
@@ -90,6 +96,8 @@ export interface AdminSeller {
   createdAt: string;
   products: number;
   isOfficial: boolean;
+  commissionRatePercent: number;
+  logoUrl: string;
 }
 
 export interface Seller {
@@ -103,6 +111,67 @@ export interface Seller {
   pixKey: string;
   pixKeyType: PixKeyType;
   logoUrl: string;
+  balancePending: number;
+  balanceAvailable: number;
+  feeUnitsSold: number;
+  ratingAvg: number;
+  ratingCount: number;
+}
+
+export interface Review {
+  id: string;
+  seller: string;
+  order: string;
+  buyer: string;
+  buyerName: string;
+  stars: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface ReviewPage {
+  items: Review[];
+  total: number;
+  pages: number;
+}
+
+export interface SellerCommission {
+  ratePercent: number;
+  unitsSold: number;
+  nextTierAt: number | null;
+  nextRatePercent: number | null;
+  balancePending: number;
+  balanceAvailable: number;
+}
+
+export type WithdrawalStatus = 'pendente' | 'pago' | 'recusado';
+
+export interface CommissionLedgerEntry {
+  id: string;
+  seller: string;
+  sellerId: string;
+  order: string;
+  product: string | null;
+  productName: string;
+  category: Category;
+  qty: number;
+  grossAmount: number;
+  ratePercent: number;
+  commissionAmount: number;
+  createdAt: string;
+}
+
+export interface WithdrawalRequest {
+  id: string;
+  seller: string;
+  sellerId?: string;
+  amount: number;
+  pixKey: string;
+  pixKeyType: PixKeyType;
+  status: WithdrawalStatus;
+  note: string;
+  createdAt: string;
+  resolvedAt: string | null;
 }
 
 export interface SellerStorefront extends Seller {
@@ -117,6 +186,13 @@ export interface DeliveryOption {
   fee: number;
   freeAbove?: number | null;
   description: string;
+  quotedByCep: boolean;
+}
+
+export interface DeliveryQuote {
+  fee: number;
+  days: number | null;
+  estimated: boolean;
 }
 
 export interface AdminSettings {
@@ -126,6 +202,19 @@ export interface AdminSettings {
   city: string;
   instagramUrl: string;
   whatsappCommunityUrl: string;
+  melhorEnvioToken: string;
+  melhorEnvioSandbox: boolean;
+  originZip: string;
+  originName: string;
+  originDocument: string;
+  originPhone: string;
+  originEmail: string;
+  originStreet: string;
+  originNumber: string;
+  originComplement: string;
+  originNeighborhood: string;
+  originCity: string;
+  originState: string;
 }
 
 export interface AdminSettingsInput {
@@ -135,6 +224,19 @@ export interface AdminSettingsInput {
   city: string;
   instagramUrl: string;
   whatsappCommunityUrl: string;
+  melhorEnvioToken: string;
+  melhorEnvioSandbox: boolean;
+  originZip: string;
+  originName: string;
+  originDocument: string;
+  originPhone: string;
+  originEmail: string;
+  originStreet: string;
+  originNumber: string;
+  originComplement: string;
+  originNeighborhood: string;
+  originCity: string;
+  originState: string;
 }
 
 export interface AdminStats {
@@ -172,6 +274,7 @@ export type PaymentStatus = 'pendente' | 'pago' | 'falhou';
 export interface PaymentGroup {
   seller: string;
   sellerName: string;
+  sellerLogoUrl?: string;
   method: PaymentMethod;
   subtotal: number;
   deliveryShare: number;
@@ -180,7 +283,16 @@ export interface PaymentGroup {
   mpInitPoint?: string;
   pixPayload?: string;
   pixQrDataUrl?: string;
+  mpPixQrCode?: string;
+  mpPixQrDataUrl?: string;
+  mpPixExpiresAt?: string;
   paidAt?: string;
+  buyerMarkedPaidAt?: string;
+  trackingCode?: string;
+  labelUrl?: string;
+  melhorEnvioId?: string;
+  shippedAt?: string;
+  postedAt?: string;
 }
 
 export interface AdminUserInput {
@@ -217,9 +329,26 @@ export interface AdminProductInput {
   cardNumber: string;
   imageUrl: string;
   imageZoomUrl: string;
+  catalogRef: string;
   stock: number;
   seller: string;
   status: ProductStatus;
+}
+
+export interface SellerProductInput {
+  name: string;
+  description: string;
+  price: number;
+  category: Category;
+  type: CardType;
+  condition: Condition;
+  rarity: Rarity;
+  setName: string;
+  cardNumber: string;
+  imageUrl: string;
+  imageZoomUrl: string;
+  catalogRef: string;
+  stock: number;
 }
 
 export interface CardHit {
@@ -231,6 +360,15 @@ export interface CardHit {
   artist: string;
   imageUrl: string;
   imageLarge: string;
+}
+
+export interface CatalogHit {
+  id: string;
+  name: string;
+  setName: string;
+  imageUrl: string;
+  imageZoomUrl: string;
+  sourceUrl: string;
 }
 
 export interface Order {
@@ -249,6 +387,41 @@ export interface Order {
   notes: string;
   createdAt: string;
   paymentGroups: PaymentGroup[];
+}
+
+export interface SellerOrder {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  status: OrderStatus;
+  notes: string;
+  deliveryRegion: string;
+  buyer: {
+    name: string;
+    phone: string;
+    email: string;
+    address: {
+      street: string;
+      number: string;
+      complement: string;
+      neighborhood: string;
+      city: string;
+      state: string;
+      zip: string;
+    } | null;
+  } | null;
+  items: { name: string; qty: number; price: number }[];
+  group: {
+    method: PaymentMethod;
+    status: PaymentStatus;
+    amount: number;
+    paidAt: string | null;
+    buyerMarkedPaidAt: string | null;
+    trackingCode: string | null;
+    labelUrl: string | null;
+    melhorEnvioId: string | null;
+    postedAt: string | null;
+  };
 }
 
 export interface Meta {
@@ -347,6 +520,7 @@ export const api = {
   deleteAccount: (password: string) =>
     request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   cardSearch: (q: string) => request<CardHit[]>(`/cards/search?q=${encodeURIComponent(q)}`),
+  catalogSearch: (q: string) => request<CatalogHit[]>(`/catalog/search?q=${encodeURIComponent(q)}`),
   uploadImage: async (file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -380,16 +554,23 @@ export const api = {
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
+  productOffers: (catalogRef: string) => request<Product[]>(`/products/offers/${encodeURIComponent(catalogRef)}`),
   site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string }>('/site'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
+  deliveryQuote: (deliveryId: string, zip: string, items: { category: string; qty: number }[]) =>
+    request<DeliveryQuote>('/delivery/quote', { method: 'POST', body: JSON.stringify({ deliveryId, zip, items }) }),
 
   // Vendedores / loja
-  registerSeller: (data: { city: string; bio?: string }) =>
+  registerSeller: (data: { city: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),
   updateMySeller: (data: { city?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers/me', { method: 'PATCH', body: JSON.stringify(data) }),
   sellerStorefront: (id: string) => request<SellerStorefront>(`/sellers/${id}`),
+  sellerReviews: (id: string, page = 1) => request<ReviewPage>(`/sellers/${id}/reviews?page=${page}`),
+  orderReviews: (orderId: string) => request<Review[]>(`/orders/${orderId}/reviews`),
+  submitReview: (orderId: string, data: { seller: string; stars: number; comment?: string }) =>
+    request<Review>(`/orders/${orderId}/reviews`, { method: 'POST', body: JSON.stringify(data) }),
   uploadSellerLogo: async (file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -400,19 +581,22 @@ export const api = {
   },
   updateSellerLogo: (logoUrl: string) =>
     request<Seller>('/sellers/me/logo', { method: 'PATCH', body: JSON.stringify({ logoUrl }) }),
+  mySellerCommission: () => request<SellerCommission>('/sellers/me/commission'),
+  requestWithdrawal: (amount: number) =>
+    request<WithdrawalRequest>('/sellers/me/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) }),
+  myWithdrawals: () => request<WithdrawalRequest[]>('/sellers/me/withdrawals'),
+  mySales: () => request<SellerOrder[]>('/sellers/me/orders'),
+  confirmPixReceived: (orderId: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
+  confirmPosted: (orderId: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/posted`, { method: 'PATCH' }),
+  myLabelUrl: (orderId: string) =>
+    request<{ labelUrl: string }>(`/orders/${orderId}/payment-groups/label-url`, { method: 'POST' }),
+  markPaidByBuyer: (orderId: string, seller: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/mark-paid-by-buyer`, { method: 'PATCH', body: JSON.stringify({ seller }) }),
   myProducts: () => request<Product[]>('/products/mine/list'),
-  createProduct: (data: {
-    name: string;
-    description: string;
-    price: number;
-    category: Category;
-    type: CardType;
-    condition: Condition;
-    rarity: Rarity;
-    setName: string;
-    stock: number;
-  }) => request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
-  updateProduct: (id: string, data: Partial<{ name: string; description: string; price: number; stock: number; condition: Condition; rarity: Rarity; setName: string }>) =>
+  createProduct: (data: SellerProductInput) => request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
+  updateProduct: (id: string, data: Partial<SellerProductInput>) =>
     request<Product>(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteProduct: (id: string) => request<{ ok: true }>(`/products/${id}`, { method: 'DELETE' }),
 
@@ -422,12 +606,15 @@ export const api = {
   removeWishlist: (productId: string) => request<{ ok: true }>(`/wishlist/${productId}`, { method: 'DELETE' }),
 
   // Pedidos
-  checkout: (data: { items: { productId: string; qty: number }[]; deliveryId: string; notes?: string }) =>
+  checkout: (data: { items: { productId: string; qty: number }[]; deliveryId: string; notes?: string; zip?: string }) =>
     request<Order>('/orders', { method: 'POST', body: JSON.stringify(data) }),
   myOrders: () => request<Order[]>('/orders'),
   order: (id: string) => request<Order>(`/orders/${id}`),
-  createMpPreference: (orderId: string) =>
-    request<{ initPoint: string }>('/payments/mp/preference', { method: 'POST', body: JSON.stringify({ orderId }) }),
+  confirmDelivery: (id: string) => request<Order>(`/orders/${id}/confirm-delivery`, { method: 'PATCH' }),
+  createMpPreference: (orderId: string, sellerId: string) =>
+    request<{ initPoint: string }>('/payments/mp/preference', { method: 'POST', body: JSON.stringify({ orderId, sellerId }) }),
+  createMpPix: (orderId: string, sellerId: string) =>
+    request<{ ok: true }>('/payments/mp/pix', { method: 'POST', body: JSON.stringify({ orderId, sellerId }) }),
 
   // Notificações
   notifications: (status: NotificationStatus = 'ativa') => request<AppNotification[]>(`/notifications?status=${status}`),
@@ -461,8 +648,21 @@ export const api = {
     request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   setOrderStatus: (id: string, status: OrderStatus) =>
     request<Order>(`/admin/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  adminGenerateLabel: (orderId: string, sellerId: string) =>
+    request<Order>(`/admin/orders/${orderId}/payment-groups/${sellerId}/ship`, { method: 'POST' }),
+  adminRefreshTracking: (orderId: string, sellerId: string) =>
+    request<Order>(`/admin/orders/${orderId}/payment-groups/${sellerId}/refresh-tracking`, { method: 'POST' }),
+  adminMarkPosted: (orderId: string, sellerId: string) =>
+    request<Order>(`/admin/orders/${orderId}/payment-groups/${sellerId}/posted`, { method: 'POST' }),
+  adminLabelUrl: (orderId: string, sellerId: string) =>
+    request<{ labelUrl: string }>(`/admin/orders/${orderId}/payment-groups/${sellerId}/label-url`, { method: 'POST' }),
   setSellerOfficial: (id: string, isOfficial: boolean) =>
     request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ isOfficial }) }),
+  adminCommissionLedger: (sellerId?: string) =>
+    request<CommissionLedgerEntry[]>(`/admin/commission/ledger${sellerId ? `?sellerId=${sellerId}` : ''}`),
+  adminWithdrawals: () => request<WithdrawalRequest[]>('/admin/withdrawals'),
+  resolveWithdrawal: (id: string, data: { status: 'pago' | 'recusado'; note?: string }) =>
+    request<WithdrawalRequest>(`/admin/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 export const brl = (value: number) =>

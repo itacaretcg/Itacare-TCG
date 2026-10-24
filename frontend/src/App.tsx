@@ -13,6 +13,7 @@ import { MENU } from './lib/nav';
 import Home from './pages/Home';
 import Catalog from './pages/Catalog';
 import ProductPage from './pages/ProductPage';
+import ProductOffers from './pages/ProductOffers';
 import SellerSignup from './pages/SellerSignup';
 import SellerDashboard from './pages/SellerDashboard';
 import SellerStorefront from './pages/SellerStorefront';
@@ -44,6 +45,11 @@ export default function App() {
   const state = location.state as { backgroundLocation?: Location } | null;
   const bgLocation = state?.backgroundLocation;
   const bgKey = bgLocation ? bgLocation.pathname : location.pathname;
+  // Só pro reset de scroll abaixo: inclui a query string, senão trocar de filtro sem mudar de
+  // rota (ex.: os links "Explorar" do rodapé, todos /produtos?category=X) não contava como
+  // navegação nova e a página ficava onde você clicou (geralmente lá embaixo, no rodapé).
+  const bgSearch = bgLocation ? bgLocation.search : location.search;
+  const scrollKey = bgKey + bgSearch;
 
   // Rola para o topo quando a página de fundo muda — não quando só o modal abre/fecha por cima dela.
   // "auto" explícito: com o scroll suave global (styles.css), sem isso esse reset de navegação
@@ -59,7 +65,7 @@ export default function App() {
       }
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [bgKey, location.hash]);
+  }, [scrollKey, location.hash]);
 
   // As páginas do menu principal (Início, Produtos, Vender, Entrega) são "páginas do header" —
   // mantêm o header grande da Scene. As demais (carrinho, pedido, perfil, admin...) usam o
@@ -75,6 +81,7 @@ export default function App() {
         <Routes location={bgLocation ?? location}>
           <Route path="/" element={<Home />} />
           <Route path="/produtos" element={<Catalog />} />
+          <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
           <Route path="/produtos/:id" element={<ProductPage />} />
           <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />
           <Route path="/vender/painel" element={<RequireAuth next="/vender/painel"><SellerDashboard /></RequireAuth>} />

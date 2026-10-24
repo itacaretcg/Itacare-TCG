@@ -10,7 +10,7 @@ export default function Wishlist() {
 
   return (
     <section className="section">
-      <PageTitle icon={<HeartIcon filled />} title="Meus favoritos" subtitle="Os itens que você quer de olho." />
+      <PageTitle icon={<HeartIcon filled />} title="Meus favoritos" subtitle="Os itens que você quer de olho." backTo="/perfil" />
       {wishLoading ? (
         <p className="empty">Carregando...</p>
       ) : items.length === 0 ? (

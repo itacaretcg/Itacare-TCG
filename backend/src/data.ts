@@ -95,11 +95,12 @@ export const deliveryOptions = [
   },
   {
     id: 'costa',
-    region: 'Região & costa da Bahia',
-    time: '25 min a 2h (conforme cidade)',
-    fee: 16,
-    freeAbove: 250,
-    description: 'Ilhéus, Uruçuca, Serra Grande e demais cidades da costa.',
+    region: 'Região & costa da Bahia (Correios)',
+    time: '7 a 15 dias úteis (estimado pelos Correios)',
+    fee: 25,
+    freeAbove: 1000,
+    description: 'Ilhéus, Uruçuca, Serra Grande, demais cidades da costa e resto do Brasil — envio pelos Correios.',
+    quotedByCep: true,
   },
 ];
 

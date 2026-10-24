@@ -1,30 +1,60 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   api,
   ApiError,
   brl,
   CONDITION_LABEL,
+  ORDER_STATUS_LABEL,
   RARITY_LABEL,
+  type CardHit,
   type CardType,
   type Category,
+  type CatalogHit,
   type Condition,
+  type PaymentStatus,
   type PixKeyType,
   type Product,
   type Rarity,
   type Seller,
+  type SellerCommission,
+  type SellerOrder,
+  type SellerProductInput,
+  type WithdrawalRequest,
 } from '../lib/api';
 import ProductArt from '../components/Art';
-import { EditIcon, PackagePlusIcon, ShopIcon, TrashIcon } from '../components/Icons';
+import CardPicker from '../components/CardPicker';
+import CatalogPicker from '../components/CatalogPicker';
+import ImageZoom from '../components/ImageZoom';
+import Modal from '../components/Modal';
+import ModalHero from '../components/ModalHero';
+import { EditIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
-const CATEGORIES: Category[] = ['single', 'deck', 'booster', 'box', 'acessorio'];
-const TYPES: CardType[] = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'colorless'];
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
+const TYPE_LABEL: Record<CardType, string> = {
+  grass: 'Planta', fire: 'Fogo', water: 'Água', lightning: 'Elétrico', psychic: 'Psíquico',
+  fighting: 'Lutador', darkness: 'Sombrio', metal: 'Metal', colorless: 'Incolor',
+};
 const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
   cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', phone: 'Telefone', random: 'Chave aleatória',
 };
+
+// A mesma carta oficial existe em dezenas de coleções — "Carta avulsa" é o único tipo que
+// ganha a busca (CardPicker); os outros dois são produto lacrado, sem ficha de carta.
+type ProductKind = 'single' | 'deck' | 'produto';
+const KIND_TABS: { id: ProductKind; label: string }[] = [
+  { id: 'single', label: 'Carta avulsa' },
+  { id: 'deck', label: 'Deck' },
+  { id: 'produto', label: 'Produto lacrado' },
+];
+const SEALED_CATEGORIES: { id: Category; label: string }[] = [
+  { id: 'booster', label: 'Booster' },
+  { id: 'box', label: 'TCG Box' },
+  { id: 'acessorio', label: 'Acessório' },
+];
+const kindOf = (c: Category): ProductKind => (c === 'single' || c === 'deck' ? c : 'produto');
 
 /** Logo da loja — mesmo fluxo de upload do avatar do usuário (Profile.tsx), só que grava em
  * Seller.logoUrl em vez de User.avatarUrl. Sem logo, a vitrine mostra o ícone padrão de loja. */
@@ -67,6 +97,245 @@ function SellerLogoPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sel
   );
 }
 
+const WITHDRAWAL_STATUS_PILL: Record<WithdrawalRequest['status'], string> = { pendente: 'pendente', pago: 'ativo', recusado: 'inativo' };
+
+/** Comissão (só produto lacrado/deck — carta avulsa nunca paga) e saldo: a venda fica "a liberar"
+ * até o pedido ser marcado como entregue, aí vira saldo disponível já com a taxa descontada.
+ * Saque é manual (mesmo modelo da LigaSegura): o vendedor pede, o admin manda o Pix por fora. */
+function CommissionPanel({ seller }: { seller: Seller }) {
+  const [info, setInfo] = useState<SellerCommission | null>(null);
+  const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = () => {
+    api.mySellerCommission().then(setInfo).catch(() => undefined);
+    api.myWithdrawals().then(setWithdrawals).catch(() => undefined);
+  };
+  useEffect(load, []);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.requestWithdrawal(Number(amount));
+      setAmount('');
+      setNotice('Saque solicitado — você recebe o Pix assim que o admin aprovar.');
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível solicitar o saque.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!info) return null;
+  const progressPct = info.nextTierAt ? Math.min(100, (info.unitsSold / info.nextTierAt) * 100) : 100;
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Comissão e saldo</h3></div>
+      <p className="muted small">Taxa só em produto lacrado e deck — carta avulsa nunca paga comissão.</p>
+      <div className="stats">
+        <div className="stat"><span className="stat-head">Sua taxa atual</span><strong>{(info.ratePercent * 100).toFixed(0)}%</strong></div>
+        <div className="stat"><span className="stat-head">Vendidos (lacrado/deck)</span><strong>{info.unitsSold}</strong></div>
+        <div className="stat"><span className="stat-head">A liberar</span><strong>{brl(info.balancePending)}</strong></div>
+        <div className="stat"><span className="stat-head">Disponível pra saque</span><strong>{brl(info.balanceAvailable)}</strong></div>
+      </div>
+      {info.nextTierAt != null && (
+        <div className="commission-progress">
+          <div className="commission-progress-bar"><span style={{ width: `${progressPct}%` }} /></div>
+          <p className="muted small">Faltam {info.nextTierAt - info.unitsSold} vendas pra cair pra {(info.nextRatePercent! * 100).toFixed(0)}%</p>
+        </div>
+      )}
+      <form onSubmit={submit} className="form seller-form">
+        <div className="form-grid">
+          <label>
+            Solicitar saque (R$)
+            <input required type="number" min="0.01" max={info.balanceAvailable || undefined} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {notice && <p className="success">{notice}</p>}
+        <button className="btn btn-blue" disabled={busy || info.balanceAvailable <= 0}>{busy ? 'Enviando...' : 'Solicitar saque'}</button>
+      </form>
+      {withdrawals.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Valor</th><th>Status</th></tr></thead>
+            <tbody>
+              {withdrawals.map((w) => (
+                <tr key={w.id}>
+                  <td>{new Date(w.createdAt).toLocaleDateString('pt-BR')}</td>
+                  <td>{brl(w.amount)}</td>
+                  <td><span className={`pill ${WITHDRAWAL_STATUS_PILL[w.status]}`}>{w.status}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PAYMENT_STATUS_LABEL_SELLER: Record<PaymentStatus, string> = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou' };
+
+/** Uma venda precisa da atenção do vendedor em dois casos: Pix direto ainda não confirmado (não
+ * tem webhook — só ele mesmo, olhando o extrato, sabe se caiu) ou etiqueta dos Correios pronta
+ * mas ainda não levada na agência. Vira um selo "Precisa de ação" no card, sem mudar a ordem (mais
+ * recente primeiro continua previsível). */
+function needsSellerAction(o: SellerOrder) {
+  if (o.group.method === 'pix_direto' && o.group.status === 'pendente') return true;
+  if (o.group.trackingCode && !o.group.postedAt) return true;
+  return false;
+}
+
+/** Pix direto (carta avulsa) cai na própria conta do vendedor — sem webhook pra confirmar
+ * automaticamente, então ele mesmo marca como recebido assim que checar o extrato/notificação
+ * do banco. Pagamento via Mercado Pago não aparece aqui pra confirmar (isso é automático). */
+function SalesPanel() {
+  const [orders, setOrders] = useState<SellerOrder[] | null>(null);
+  const [busyId, setBusyId] = useState('');
+  const [error, setError] = useState('');
+
+  const load = () => { api.mySales().then(setOrders).catch(() => undefined); };
+  useEffect(load, []);
+
+  const confirm = async (orderId: string) => {
+    setBusyId(orderId);
+    setError('');
+    try {
+      await api.confirmPixReceived(orderId);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível confirmar.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const markPosted = async (orderId: string) => {
+    setBusyId(orderId);
+    setError('');
+    try {
+      await api.confirmPosted(orderId);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como postado.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const downloadLabel = async (orderId: string) => {
+    setBusyId(orderId);
+    setError('');
+    try {
+      const { labelUrl } = await api.myLabelUrl(orderId);
+      window.open(labelUrl, '_blank');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível baixar a etiqueta.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  if (!orders || orders.length === 0) return null;
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h3>Vendas</h3></div>
+      {error && <p className="error small">{error}</p>}
+      <div className="seller-order-list">
+        {orders.map((o) => {
+          const action = needsSellerAction(o);
+          return (
+            <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
+              <div className="seller-order-head">
+                <div>
+                  <strong>Pedido #{o.orderNumber}</strong>
+                  <span className="muted small"> · {new Date(o.createdAt).toLocaleDateString('pt-BR')}</span>
+                </div>
+                <div className="seller-order-badges">
+                  {action && <span className="pill pendente">Precisa de ação</span>}
+                  <span className={`pill order-${o.status}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+                </div>
+              </div>
+
+              <div className="seller-order-grid">
+                <div>
+                  <span className="seller-order-label">Comprador</span>
+                  <p>{o.buyer?.name ?? '—'}</p>
+                  {o.buyer?.phone && <p className="muted small">{o.buyer.phone}</p>}
+                </div>
+                <div>
+                  <span className="seller-order-label">Itens</span>
+                  <p>{o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</p>
+                </div>
+                <div>
+                  <span className="seller-order-label">Entrega</span>
+                  <p>{o.deliveryRegion}</p>
+                  {o.buyer?.address && (
+                    <p className="muted small">
+                      {o.buyer.address.street}, {o.buyer.address.number}
+                      {o.buyer.address.complement && ` – ${o.buyer.address.complement}`}<br />
+                      {o.buyer.address.neighborhood} · {o.buyer.address.city}/{o.buyer.address.state} · {o.buyer.address.zip}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <span className="seller-order-label">Pagamento</span>
+                  <p>{o.group.method === 'mercadopago' ? 'Mercado Pago' : 'Pix direto'} · {brl(o.group.amount)}</p>
+                  <span className={`pill ${o.group.status === 'pago' ? 'ativo' : o.group.status === 'falhou' ? 'inativo' : 'pendente'}`}>
+                    {PAYMENT_STATUS_LABEL_SELLER[o.group.status]}
+                  </span>
+                </div>
+              </div>
+
+              {o.notes && <p className="seller-order-notes"><strong>Observação do comprador:</strong> {o.notes}</p>}
+
+              {(o.group.method === 'pix_direto' || o.group.trackingCode || o.group.melhorEnvioId) && (
+                <div className="seller-order-actions">
+                  {o.group.method === 'pix_direto' && o.group.status === 'pendente' && (
+                    <>
+                      {o.group.buyerMarkedPaidAt && <span className="pill order-entregue">Comprador avisou que pagou</span>}
+                      <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
+                        {busyId === o.id ? 'Confirmando...' : 'Marcar Pix como recebido'}
+                      </button>
+                    </>
+                  )}
+                  {o.group.trackingCode ? (
+                    <>
+                      <span className="muted small">Rastreio: {o.group.trackingCode}</span>
+                      <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
+                        {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
+                      </button>
+                      {o.group.postedAt ? (
+                        <span className="muted small">Postado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
+                      ) : (
+                        <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
+                          {busyId === o.id ? 'Marcando...' : 'Marcar como postado'}
+                        </button>
+                      )}
+                    </>
+                  ) : o.group.melhorEnvioId ? (
+                    <span className="muted small">Etiqueta processando...</span>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Painel separado do resto do dashboard: é o que o checkout usa pra gerar o QR Pix do vendedor. */
 function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [pixKey, setPixKey] = useState(seller.pixKey);
@@ -95,7 +364,8 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
     <div className="panel">
       <div className="panel-head"><h3>Recebimento via Pix</h3></div>
       <p className="muted small">
-        Usamos essa chave só pra gerar o QR Code de cobrança no pagamento — o dinheiro cai direto na sua conta, a plataforma não participa.
+        Pra carta avulsa, usamos essa chave só pra gerar o QR Code de cobrança — o dinheiro cai direto na sua conta, a plataforma não participa.
+        Já em produto lacrado e deck, é também pra essa chave que mandamos o Pix quando você solicita um saque do saldo liberado.
       </p>
       <form onSubmit={submit} className="form seller-form">
         <div className="form-grid">
@@ -118,16 +388,206 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
   );
 }
 
-const emptyForm = {
-  name: '', description: '', price: '', category: 'single' as Category, type: 'colorless' as CardType,
-  condition: 'NM' as Condition, rarity: 'common' as Rarity, setName: '', stock: '1',
-};
+/** Modal de criar/editar anúncio: busca a carta oficial (nome, coleção, raridade e imagem vêm
+ * prontos, só falta preço/estoque/descrição) ou, pra produto lacrado, sobe uma foto própria. */
+function SellerProductModal({
+  product,
+  onSaved,
+  onClose,
+}: {
+  product: Product | null;
+  onSaved: (p: Product) => void;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState<SellerProductInput>(() =>
+    product
+      ? {
+          name: product.name, description: product.description, price: product.price, category: product.category,
+          type: product.type, condition: product.condition, rarity: product.rarity, setName: product.setName,
+          cardNumber: product.cardNumber, imageUrl: product.imageUrl, imageZoomUrl: product.imageZoomUrl,
+          catalogRef: product.catalogRef, stock: product.stock,
+        }
+      : {
+          name: '', description: '', price: 0, category: 'single', type: 'colorless', condition: 'NM', rarity: 'common',
+          setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', catalogRef: '', stock: 1,
+        },
+  );
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const kind = kindOf(form.category);
+  const set = <K extends keyof SellerProductInput>(key: K, value: SellerProductInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  const switchKind = (next: ProductKind) => {
+    if (next === 'single' || next === 'deck') set('category', next);
+    else if (kind !== 'produto') set('category', 'booster');
+  };
+
+  const pickCard = (c: CardHit) =>
+    setForm((f) => ({ ...f, name: c.name, setName: c.set, cardNumber: c.number, rarity: c.rarity, imageUrl: c.imageUrl, imageZoomUrl: c.imageLarge, catalogRef: `card:${c.id}` }));
+
+  // Nome do produto decide a categoria sozinho (o vendedor pode trocar depois): só se aplica
+  // em "produto lacrado" — em "deck" a categoria já é fixa.
+  const pickCatalog = (p: CatalogHit) =>
+    setForm((f) => ({
+      ...f,
+      name: p.name,
+      setName: p.setName,
+      imageUrl: p.imageUrl,
+      imageZoomUrl: p.imageZoomUrl || p.imageUrl,
+      catalogRef: `sealed:${p.id}`,
+      category: kind === 'produto' ? (/box/i.test(p.name) ? 'box' : /booster|pack/i.test(p.name) ? 'booster' : 'acessorio') : f.category,
+    }));
+
+  const uploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const { url } = await api.uploadImage(file);
+      setForm((f) => ({ ...f, imageUrl: url, imageZoomUrl: url }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível enviar a imagem.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const saved = product ? await api.updateProduct(product.id, form) : await api.createProduct(form);
+      onSaved(saved);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o anúncio.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const heroTitle = product ? 'Editar anúncio' : 'Novo anúncio';
+  const heroSub = {
+    single: 'Carta avulsa: busque a carta oficial ou preencha à mão.',
+    deck: 'Busque o deck pelo nome ou preencha à mão.',
+    produto: 'Busque o booster, box ou acessório pelo nome ou preencha à mão.',
+  }[kind];
+
+  return (
+    <Modal labelledBy="seller-product-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue">
+      <form className="admin-form" onSubmit={submit}>
+        <ModalHero titleId="seller-product-modal-title" tone="blue" title={heroTitle} subtitle={heroSub} icon={<TagIcon />} />
+
+        <div className="modal-tabs" role="tablist" aria-label="Tipo de anúncio">
+          {KIND_TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={kind === t.id} className={kind === t.id ? 'on' : ''} onClick={() => switchKind(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {kind === 'single' && (
+          <div className="admin-field wide card-finder-box">
+            <span>Buscar carta oficial</span>
+            <CardPicker onPick={pickCard} />
+          </div>
+        )}
+
+        {(kind === 'deck' || kind === 'produto') && (
+          <div className="admin-field wide card-finder-box">
+            <span>Buscar produto</span>
+            <CatalogPicker onPick={pickCatalog} />
+          </div>
+        )}
+
+        <div className="admin-form-grid">
+          {kind === 'produto' && (
+            <label className="admin-field">Tipo de produto
+              <select value={form.category} onChange={(e) => set('category', e.target.value as Category)}>
+                {SEALED_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </label>
+          )}
+          <label className={`admin-field${kind === 'produto' ? '' : ' wide'}`}>Nome
+            <input required minLength={2} maxLength={120} value={form.name} onChange={(e) => set('name', e.target.value)} />
+          </label>
+          <label className="admin-field">Coleção / set
+            <input maxLength={80} value={form.setName} onChange={(e) => set('setName', e.target.value)} />
+          </label>
+          {kind === 'single' && (
+            <>
+              <label className="admin-field">Número na coleção
+                <input maxLength={20} placeholder="ex.: 025/165" value={form.cardNumber} onChange={(e) => set('cardNumber', e.target.value)} />
+              </label>
+              <label className="admin-field">Condição
+                <select value={form.condition} onChange={(e) => set('condition', e.target.value as Condition)}>
+                  {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+                </select>
+              </label>
+              <label className="admin-field">Raridade
+                <select value={form.rarity} onChange={(e) => set('rarity', e.target.value as Rarity)}>
+                  {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+                </select>
+              </label>
+            </>
+          )}
+          {kind === 'single' && (
+            <label className="admin-field">Tipo (cor)
+              <select value={form.type} onChange={(e) => set('type', e.target.value as CardType)}>
+                {(Object.keys(TYPE_LABEL) as CardType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="admin-field">Preço (R$)
+            <input type="number" required min={0.01} step="0.01" value={form.price} onChange={(e) => set('price', Number(e.target.value))} />
+          </label>
+          <label className="admin-field">Estoque
+            <input type="number" required min={1} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
+          </label>
+
+          <div className="admin-field wide product-image-field">
+            <span>Imagem {kind === 'single' ? 'da carta' : 'do anúncio'}</span>
+            <div className="product-image-row">
+              {form.imageUrl ? (
+                <ImageZoom src={form.imageUrl} zoomSrc={form.imageZoomUrl || undefined} alt={form.name || 'Produto'} className="product-image-preview" />
+              ) : (
+                <div className="product-image-empty">Sem imagem</div>
+              )}
+              <div className="product-image-actions">
+                <label className="table-btn">
+                  {uploading ? 'Enviando…' : 'Enviar foto'}
+                  <input type="file" accept="image/*" hidden disabled={uploading} onChange={uploadFile} />
+                </label>
+                {form.imageUrl && (
+                  <button type="button" className="table-btn danger" onClick={() => setForm((f) => ({ ...f, imageUrl: '', imageZoomUrl: '' }))}>Remover</button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <label className="admin-field wide">Descrição
+            <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} />
+          </label>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : product ? 'Salvar alterações' : 'Publicar anúncio'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: () => void; onDelete: () => void }) {
   return (
     <tr>
       <td>
-        <span className="mini-thumb"><ProductArt category={product.category} type={product.type} /></span>
+        <span className="mini-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <ProductArt category={product.category} type={product.type} />}</span>
         {product.name}
       </td>
       <td>{brl(product.price)}</td>
@@ -146,10 +606,7 @@ function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: (
 export default function SellerDashboard() {
   const [seller, setSeller] = useState<Seller | null | 'none'>(null);
   const [products, setProducts] = useState<Product[]>([]);
-  const [form, setForm] = useState(emptyForm);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [notice, setNotice] = useState('');
 
   const load = () => {
@@ -163,62 +620,18 @@ export default function SellerDashboard() {
 
   if (seller === 'none') {
     return (
-      <section className="section center empty-state">
-        <span className="empty-icon"><ShopIcon /></span>
-        <h1>Você ainda não tem uma loja</h1>
-        <p className="muted">Abra sua loja para começar a anunciar cartas, boosters e boxes.</p>
-        <Link to="/vender" className="btn btn-gold">Abrir minha loja</Link>
+      <section className="section">
+        <PageTitle icon={<ShopIcon />} title="Minha loja" subtitle="Abra sua loja pra começar a vender." backTo="/perfil" />
+        <div className="center empty-state">
+          <span className="empty-icon"><ShopIcon /></span>
+          <h1>Você ainda não tem uma loja</h1>
+          <p className="muted">Abra sua loja para começar a anunciar cartas, boosters e boxes.</p>
+          <Link to="/vender" className="btn btn-gold">Abrir minha loja</Link>
+        </div>
       </section>
     );
   }
   if (seller === null) return <p className="empty">Carregando...</p>;
-
-  const startEdit = (p: Product) => {
-    setEditingId(p.id);
-    setForm({
-      name: p.name, description: p.description, price: String(p.price), category: p.category, type: p.type,
-      condition: p.condition, rarity: p.rarity, setName: p.setName, stock: String(p.stock),
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const cancelEdit = () => {
-    setEditingId(null);
-    setForm(emptyForm);
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    setNotice('');
-    const payload = {
-      name: form.name,
-      description: form.description,
-      price: Number(form.price),
-      category: form.category,
-      type: form.type,
-      condition: form.condition,
-      rarity: form.rarity,
-      setName: form.setName,
-      stock: Number(form.stock),
-    };
-    try {
-      if (editingId) {
-        await api.updateProduct(editingId, payload);
-        setNotice('Anúncio atualizado.');
-      } else {
-        await api.createProduct(payload);
-        setNotice('Anúncio enviado para aprovação.');
-      }
-      cancelEdit();
-      load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o anúncio.');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const deactivate = async (id: string) => {
     await api.deleteProduct(id).catch(() => undefined);
@@ -231,95 +644,63 @@ export default function SellerDashboard() {
 
   return (
     <section className="section">
-      <PageTitle icon={<ShopIcon />} title="Painel de Vendedor" subtitle={`Loja: ${seller.name} · ${seller.city}`} />
+      <PageTitle icon={<ShopIcon />} title="Painel de Vendedor" subtitle={`Loja: ${seller.name} · ${seller.city}`} backTo="/perfil" />
 
       <div className="stats seller-stats">
         <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{active}</strong></div>
         <div className="stat"><span className="stat-head">Aguardando aprovação</span><strong>{pending}</strong></div>
         <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
+        <div className="stat">
+          <span className="stat-head">Sua nota</span>
+          <strong>{seller.ratingCount > 0 ? seller.ratingAvg.toFixed(1) : '—'}</strong>
+          {seller.ratingCount > 0 && <small className="muted">{seller.ratingCount} avaliaç{seller.ratingCount === 1 ? 'ão' : 'ões'}</small>}
+        </div>
       </div>
 
-      <SellerLogoPanel seller={seller} onSaved={setSeller} />
+      <div className="seller-dash">
+        <SellerLogoPanel seller={seller} onSaved={setSeller} />
 
-      <PixSettingsPanel seller={seller} onSaved={setSeller} />
+        <SalesPanel />
 
-      <div className="panel">
-        <div className="panel-head">
-          <h3>{editingId ? 'Editar anúncio' : 'Novo anúncio'}</h3>
-          {editingId && <button className="link plain" onClick={cancelEdit}>cancelar edição</button>}
-        </div>
-        <form onSubmit={submit} className="form seller-form">
-          <div className="form-grid">
-            <label>
-              Nome
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </label>
-            <label>
-              Preço (R$)
-              <input required type="number" min="0.01" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-            </label>
-            <label>
-              Categoria
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as Category })}>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-            <label>
-              Tipo
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as CardType })}>
-                {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </label>
-            <label>
-              Condição
-              <select value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value as Condition })}>
-                {CONDITIONS.map((c) => <option key={c} value={c}>{c} · {CONDITION_LABEL[c]}</option>)}
-              </select>
-            </label>
-            <label>
-              Raridade
-              <select value={form.rarity} onChange={(e) => setForm({ ...form, rarity: e.target.value as Rarity })}>
-                {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
-              </select>
-            </label>
-            <label>
-              Coleção/Set
-              <input value={form.setName} onChange={(e) => setForm({ ...form, setName: e.target.value })} />
-              <small className="muted">(opcional)</small>
-            </label>
-            <label>
-              Estoque
-              <input required type="number" min="1" step="1" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-            </label>
+        {!seller.isOfficial && <CommissionPanel seller={seller} />}
+
+        <PixSettingsPanel seller={seller} onSaved={setSeller} />
+
+        <div className="panel">
+          <div className="panel-head">
+            <h3>Meus anúncios</h3>
+            <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
+              <PlusIcon /> Novo anúncio
+            </button>
           </div>
-          <label>
-            Descrição
-            <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </label>
-          {error && <p className="error">{error}</p>}
           {notice && <p className="success">{notice}</p>}
-          <button className="btn btn-blue" disabled={busy}>
-            <PackagePlusIcon /> {busy ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Publicar anúncio'}
-          </button>
-        </form>
-      </div>
-
-      <div className="panel">
-        <div className="panel-head"><h3>Meus anúncios</h3></div>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Produto</th><th>Preço</th><th>Estoque</th><th>Vendidos</th><th>Status</th><th>Ação</th></tr>
-            </thead>
-            <tbody>
-              {products.map((p) => (
-                <ProductRow key={p.id} product={p} onEdit={() => startEdit(p)} onDelete={() => deactivate(p.id)} />
-              ))}
-              {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Produto</th><th>Preço</th><th>Estoque</th><th>Vendidos</th><th>Status</th><th>Ação</th></tr>
+              </thead>
+              <tbody>
+                {products.map((p) => (
+                  <ProductRow key={p.id} product={p} onEdit={() => setEditing(p)} onDelete={() => deactivate(p.id)} />
+                ))}
+                {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      {editing && (
+        <SellerProductModal
+          product={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setEditing(null);
+            load();
+            setNotice(editing === 'new' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" atualizado.`);
+          }}
+        />
+      )}
     </section>
   );
 }

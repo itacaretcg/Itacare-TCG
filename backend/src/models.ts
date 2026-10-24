@@ -37,6 +37,18 @@ const sellerSchema = new Schema(
     pixKey: { type: String, default: '', trim: true },
     pixKeyType: { type: String, enum: PIX_KEY_TYPES, default: 'random' },
     logoUrl: { type: String, default: '' },
+    // Vendedor comum (não-oficial): venda de produto lacrado/deck passa pela conta Mercado Pago
+    // da plataforma (não mais Pix direto) e fica "a liberar" até o pedido ser marcado como
+    // entregue — aí vira saldo disponível, descontada a comissão. Ver commission.ts.
+    balancePending: { type: Number, default: 0, min: 0 },
+    balanceAvailable: { type: Number, default: 0, min: 0 },
+    // Soma vitalícia de unidades de produto lacrado/deck já entregues — é o que define o degrau
+    // de comissão atual do vendedor (commissionTierForUnits em commission.ts).
+    feeUnitsSold: { type: Number, default: 0, min: 0 },
+    // Média/contagem mantidas em cache (recalculadas a cada nova avaliação, ver Review abaixo) —
+    // evita reagregar todas as avaliações toda vez que a loja é exibida.
+    ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
+    ratingCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true, toJSON },
 );
@@ -58,12 +70,19 @@ const productSchema = new Schema(
     soldCount: { type: Number, default: 0, min: 0 },
     imageUrl: { type: String, default: '' },
     imageZoomUrl: { type: String, default: '' },
+    // Identidade da carta/produto oficial escolhida no buscador (CardPicker/CatalogPicker) —
+    // "card:<id da pokemontcg.io/tcgdex>" ou "sealed:<id do SealedProduct>". Vazio quando o
+    // anúncio foi preenchido à mão (sem busca), e nesse caso ele nunca agrupa com mais ninguém.
+    // É o que permite juntar "a mesma carta, vendida por vários lojistas" (ver GET /api/products
+    // e /api/products/offers/:catalogRef).
+    catalogRef: { type: String, default: '', trim: true },
   },
   { timestamps: true, toJSON },
 );
 productSchema.index({ status: 1, createdAt: -1 });
 productSchema.index({ status: 1, category: 1 });
 productSchema.index({ status: 1, price: 1 });
+productSchema.index({ status: 1, catalogRef: 1 });
 productSchema.index({ name: 'text', description: 'text' });
 
 const addressSchema = new Schema(
@@ -130,6 +149,9 @@ const orderItemSchema = new Schema(
     qty: { type: Number, required: true, min: 1 },
     seller: { type: Schema.Types.ObjectId, ref: 'Seller', required: true },
     sellerName: { type: String, required: true },
+    // Snapshot da categoria no momento da compra — decide se o item entra na conta de comissão
+    // (ver commission.ts); pedidos antigos sem esse campo são tratados como 'single' (sem taxa).
+    category: { type: String, enum: CATEGORIES, default: 'single' },
   },
   { _id: false },
 );
@@ -148,11 +170,40 @@ const orderPaymentGroupSchema = new Schema(
     mpPreferenceId: { type: String, default: '' },
     mpInitPoint: { type: String, default: '' },
     mpPaymentId: { type: String, default: '' },
+    // Pix via Mercado Pago (Checkout Transparente — API de Payments direto, não o Checkout Pro
+    // acima): ver createPixPayment em mercadopago.ts. `mpPixQrCode` é o código "copia e cola"
+    // (texto puro, padrão EMV) — o QR visual é sempre gerado na hora a partir dele (ver
+    // presentOrder em index.ts), igual já era feito pro `pixPayload` do Pix direto; não guarda a
+    // imagem em base64 no banco. Expira em `mpPixExpiresAt` — depois disso precisa gerar outro.
+    mpPixPaymentId: { type: String, default: '' },
+    mpPixQrCode: { type: String, default: '' },
+    mpPixExpiresAt: { type: Date },
     // Snapshot da chave do vendedor no momento do pedido (se ele trocar a chave depois, o QR
     // já gerado continua valendo pro pagamento em aberto).
     pixKey: { type: String, default: '' },
     pixPayload: { type: String, default: '' },
     paidAt: { type: Date },
+    // Comprador avisando "já paguei" num Pix direto — não confirma o pagamento sozinho (só o
+    // vendedor pode, ver PATCH .../payment-groups/paid), só avisa e dá ao comprador um estado de
+    // "aguardando" em vez de ficar travado sem nada pra fazer na tela do pedido.
+    buyerMarkedPaidAt: { type: Date },
+    // Marca se a comissão/saldo desse grupo já foi processada (ver commission.ts) — evita creditar
+    // duas vezes quando a confirmação do Mercado Pago e o "marcar como entregue" chegam em ordens
+    // diferentes (qualquer um dos dois pode acontecer primeiro).
+    released: { type: Boolean, default: false },
+    // Etiqueta dos Correios comprada via Melhor Envio (ver melhorEnvio.ts e POST
+    // /api/admin/orders/:id/payment-groups/:sellerId/ship) — só existe pra grupos com entrega
+    // quotedByCep. melhorEnvioId é o id do pedido lá no Melhor Envio (usado se precisar cancelar).
+    // `shippedAt` é só o momento em que a etiqueta foi COMPRADA (gasta o saldo do Melhor Envio) —
+    // o vendedor pode demorar dias pra realmente levar o pacote na agência. `postedAt` é o
+    // vendedor confirmando que postou de verdade (ver PATCH .../payment-groups/posted em
+    // index.ts) — é esse campo, não `shippedAt`, que faz o pedido avançar pra "a_caminho"
+    // (ver maybeShipOrder em commission.ts).
+    trackingCode: { type: String, default: '' },
+    labelUrl: { type: String, default: '' },
+    melhorEnvioId: { type: String, default: '' },
+    shippedAt: { type: Date },
+    postedAt: { type: Date },
   },
   { _id: false },
 );
@@ -200,6 +251,80 @@ const notificationSchema = new Schema(
 );
 notificationSchema.index({ user: 1, status: 1, createdAt: -1 });
 
+// Um registro por item vendido sujeito a comissão (produto lacrado/deck de vendedor comum),
+// gravado quando o pedido é marcado como entregue — dá ao admin um extrato auditável de quanto
+// cada vendedor deve/pagou, e é a fonte de verdade por trás do saldo do vendedor.
+const commissionLedgerEntrySchema = new Schema(
+  {
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller', required: true, index: true },
+    order: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
+    product: { type: Schema.Types.ObjectId, ref: 'Product' },
+    productName: { type: String, required: true },
+    category: { type: String, enum: CATEGORIES, required: true },
+    qty: { type: Number, required: true, min: 1 },
+    grossAmount: { type: Number, required: true, min: 0 },
+    ratePercent: { type: Number, required: true, min: 0 },
+    commissionAmount: { type: Number, required: true, min: 0 },
+  },
+  { timestamps: true, toJSON },
+);
+commissionLedgerEntrySchema.index({ order: 1, seller: 1 });
+export const CommissionLedgerEntry = model('CommissionLedgerEntry', commissionLedgerEntrySchema);
+
+// Pedido de saque: o vendedor solicita, o admin recebe notificação e manda o Pix manualmente
+// (mesmo modelo "saque manual" da LigaSegura) — ver POST/PATCH /api/sellers/me/withdrawals
+// e /api/admin/withdrawals em index.ts.
+const withdrawalRequestSchema = new Schema(
+  {
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller', required: true, index: true },
+    amount: { type: Number, required: true, min: 0.01 },
+    pixKey: { type: String, required: true },
+    pixKeyType: { type: String, enum: PIX_KEY_TYPES, required: true },
+    status: { type: String, enum: ['pendente', 'pago', 'recusado'], default: 'pendente', index: true },
+    resolvedAt: { type: Date },
+    note: { type: String, default: '', trim: true, maxlength: 300 },
+  },
+  { timestamps: true, toJSON },
+);
+export const WithdrawalRequest = model('WithdrawalRequest', withdrawalRequestSchema);
+
+// Avaliação de um comprador sobre um vendedor, feita depois que o pedido é marcado como
+// entregue — 1 a 5 estrelas + comentário, igual Mercado Livre/Shopee. Um registro por
+// (pedido, vendedor): o comprador avalia cada vendedor presente no pedido uma única vez.
+// Seller.ratingAvg/ratingCount ficam em cache a partir disso — ver recomputeSellerRating em
+// reviews.ts, chamado sempre que uma avaliação nova é criada.
+const reviewSchema = new Schema(
+  {
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller', required: true, index: true },
+    order: { type: Schema.Types.ObjectId, ref: 'Order', required: true },
+    buyer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    buyerName: { type: String, required: true },
+    stars: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, default: '', trim: true, maxlength: 500 },
+  },
+  { timestamps: true, toJSON },
+);
+reviewSchema.index({ order: 1, seller: 1 }, { unique: true });
+reviewSchema.index({ seller: 1, createdAt: -1 });
+export const Review = model('Review', reviewSchema);
+
+// Catálogo de produtos lacrados (boosters, boxes, acessórios) espelhado da TCGplayer via
+// tcgcsv.com — ver scripts/sync-sealed-products.ts. Permite ao vendedor buscar pelo nome e
+// preencher o anúncio com foto e coleção reais, igual a busca de carta avulsa já faz.
+const sealedProductSchema = new Schema(
+  {
+    tcgplayerId: { type: Number, required: true, unique: true },
+    name: { type: String, required: true, trim: true },
+    setName: { type: String, default: '', trim: true },
+    imageUrl: { type: String, default: '' },
+    imageZoomUrl: { type: String, default: '' },
+    sourceUrl: { type: String, default: '' },
+  },
+  { timestamps: true, toJSON },
+);
+sealedProductSchema.index({ name: 1 });
+export const SealedProduct = model('SealedProduct', sealedProductSchema);
+
 export const Seller = model('Seller', sellerSchema);
 export const Product = model('Product', productSchema);
 export const User = model('User', userSchema);
@@ -211,9 +336,14 @@ const deliveryOptionSchema = new Schema(
     id: { type: String, required: true },
     region: { type: String, required: true },
     time: { type: String, required: true },
+    // Valor de referência/reserva: mostrado como frete fixo quando quotedByCep é false, e usado
+    // como fallback quando quotedByCep é true mas a cotação real (Melhor Envio) não rolou.
     fee: { type: Number, required: true, min: 0 },
     freeAbove: { type: Number, min: 0 },
     description: { type: String, default: '' },
+    // true = frete real só se sabe cotando pelo CEP do comprador (ver POST /api/delivery/quote e
+    // melhorEnvio.ts) — o `fee` acima nunca é cobrado nesse caso, só serve de fallback.
+    quotedByCep: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -228,6 +358,24 @@ const settingsSchema = new Schema(
     city: { type: String, default: '', trim: true },
     instagramUrl: { type: String, default: '', trim: true },
     whatsappCommunityUrl: { type: String, default: '', trim: true },
+    // Melhor Envio (agregador que cota Correios sem precisar de contrato próprio) — ver
+    // melhorEnvio.ts. Sem token, o frete da região "costa" continua com o valor fixo cadastrado
+    // acima; com token, a cotação real (por CEP do comprador) substitui o valor fixo no checkout.
+    melhorEnvioToken: { type: String, default: '', trim: true },
+    melhorEnvioSandbox: { type: Boolean, default: true },
+    originZip: { type: String, default: '', trim: true },
+    // Endereço completo e identidade de quem envia — só a cotação usa o CEP sozinho; comprar o
+    // frete e gerar a etiqueta de verdade (ver melhorEnvio.ts) exige tudo isso.
+    originName: { type: String, default: '', trim: true },
+    originDocument: { type: String, default: '', trim: true },
+    originPhone: { type: String, default: '', trim: true },
+    originEmail: { type: String, default: '', trim: true },
+    originStreet: { type: String, default: '', trim: true },
+    originNumber: { type: String, default: '', trim: true },
+    originComplement: { type: String, default: '', trim: true },
+    originNeighborhood: { type: String, default: '', trim: true },
+    originCity: { type: String, default: '', trim: true },
+    originState: { type: String, default: '', trim: true },
   },
   { timestamps: true },
 );
@@ -235,6 +383,7 @@ export const Settings = model('Settings', settingsSchema);
 
 export type UserDoc = InstanceType<typeof User>;
 export type ProductDoc = InstanceType<typeof Product>;
+export type OrderDoc = InstanceType<typeof Order>;
 export type SellerDoc = HydratedDocument<InferSchemaType<typeof sellerSchema>>;
 export type OrderItem = InferSchemaType<typeof orderItemSchema>;
 export type OrderPaymentGroup = InferSchemaType<typeof orderPaymentGroupSchema>;

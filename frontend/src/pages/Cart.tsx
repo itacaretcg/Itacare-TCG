@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { api, ApiError, brl, type DeliveryOption } from '../lib/api';
+import { api, ApiError, brl, type DeliveryOption, type DeliveryQuote } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import CartRow from '../components/CartRow';
-import { CartIcon, MapIcon, TruckIcon } from '../components/Icons';
+import { CartIcon, MapIcon, TrashIcon, TruckIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 export default function Cart() {
@@ -17,6 +17,10 @@ export default function Cart() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [zip, setZip] = useState('');
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
 
   useEffect(() => {
     api
@@ -27,6 +31,9 @@ export default function Cart() {
       })
       .catch(() => undefined);
   }, []);
+
+  // Trocou de região (ou o CEP mudou): a cotação anterior não vale mais, tem que calcular de novo.
+  useEffect(() => { setQuote(null); setQuoteError(''); }, [deliveryId]);
 
   if (items.length === 0) {
     return (
@@ -40,9 +47,27 @@ export default function Cart() {
 
   const delivery = options.find((o) => o.id === deliveryId);
   const freeAbove = delivery?.freeAbove ?? null;
-  const fee = delivery ? (freeAbove != null && total >= freeAbove ? 0 : delivery.fee) : 0;
-  const missing = freeAbove != null && fee > 0 ? freeAbove - total : 0;
+  const isFree = freeAbove != null && total >= freeAbove;
+  // Região cotada por CEP (Correios): só sabe o frete depois de calcular — sem isso, "fee" fica
+  // null (mostra "a calcular" e trava o botão de finalizar) em vez de inventar um valor fixo.
+  const needsQuote = !!delivery?.quotedByCep && !isFree;
+  const fee = !delivery ? 0 : isFree ? 0 : delivery.quotedByCep ? (quote?.fee ?? null) : delivery.fee;
+  const missing = freeAbove != null && !isFree ? freeAbove - total : 0;
   const progress = freeAbove != null ? Math.min(100, (total / freeAbove) * 100) : 0;
+
+  const runQuote = async () => {
+    const digits = zip.replace(/\D/g, '');
+    if (digits.length !== 8) return setQuoteError('Informe um CEP válido (8 dígitos).');
+    setQuoting(true);
+    setQuoteError('');
+    try {
+      setQuote(await api.deliveryQuote(deliveryId, digits, items.map((i) => ({ category: i.product.category, qty: i.qty }))));
+    } catch (err) {
+      setQuoteError(err instanceof ApiError ? err.message : 'Não foi possível calcular o frete.');
+    } finally {
+      setQuoting(false);
+    }
+  };
 
   const checkout = async () => {
     if (!user) return navigate('/entrar?next=/carrinho', { state: { backgroundLocation: location } });
@@ -53,6 +78,7 @@ export default function Cart() {
         items: items.map((i) => ({ productId: i.product.id, qty: i.qty })),
         deliveryId,
         notes,
+        zip: zip.replace(/\D/g, '') || undefined,
       });
       clear();
       navigate(`/pedido/${order.id}`, { replace: true });
@@ -72,7 +98,9 @@ export default function Cart() {
           {items.map(({ product, qty }) => (
             <CartRow key={product.id} product={product} qty={qty} onQtyChange={(q) => setQty(product.id, q)} onRemove={() => remove(product.id)} />
           ))}
-          <button type="button" className="link plain clear" onClick={clear}>Esvaziar carrinho</button>
+          <button type="button" className="btn btn-ghost btn-danger btn-sm clear" onClick={clear}>
+            <TrashIcon /> Esvaziar carrinho
+          </button>
         </div>
 
         <aside className="card summary">
@@ -86,7 +114,7 @@ export default function Cart() {
                 <span className="pick-icon">{i === 0 ? <TruckIcon /> : <MapIcon />}</span>
                 <span>
                   <strong>{o.region}</strong>
-                  <small>{o.time} · frete {brl(o.fee)}</small>
+                  <small>{o.time} · {o.quotedByCep ? 'frete calculado pelo CEP' : `frete ${brl(o.fee)}`}</small>
                 </span>
               </label>
             ))}
@@ -103,6 +131,33 @@ export default function Cart() {
             </div>
           )}
 
+          {needsQuote && (
+            <div className="cep-quote">
+              <label>
+                CEP de entrega
+                <div className="cep-quote-row">
+                  <input
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder="00000-000"
+                    value={zip}
+                    onChange={(e) => setZip(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-blue btn-sm" onClick={runQuote} disabled={quoting}>
+                    {quoting ? 'Calculando...' : 'Calcular frete'}
+                  </button>
+                </div>
+              </label>
+              {quoteError && <p className="error small">{quoteError}</p>}
+              {quote && (
+                <p className="muted small cep-quote-result">
+                  {quote.estimated ? 'Frete estimado' : 'Frete pelos Correios'}: <strong>{brl(quote.fee)}</strong>
+                  {quote.days != null && ` · ${quote.days} dias úteis`}
+                </p>
+              )}
+            </div>
+          )}
+
           <label className="notes-field">
             Observações para o vendedor (opcional)
             <textarea rows={2} maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: retirar na praça, combinar horário..." />
@@ -110,13 +165,13 @@ export default function Cart() {
 
           <dl className="totals">
             <div><dt>Subtotal</dt><dd>{brl(total)}</dd></div>
-            <div><dt>Frete</dt><dd>{delivery ? (fee === 0 ? 'Grátis' : brl(fee)) : '—'}</dd></div>
-            <div className="grand"><dt>Total</dt><dd>{brl(total + fee)}</dd></div>
+            <div><dt>Frete</dt><dd>{!delivery ? '—' : fee === 0 ? 'Grátis' : fee != null ? brl(fee) : 'a calcular'}</dd></div>
+            <div className="grand"><dt>Total</dt><dd>{brl(total + (fee ?? 0))}</dd></div>
           </dl>
 
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn btn-gold btn-block" onClick={checkout} disabled={busy || !deliveryId}>
-            {busy ? 'Enviando pedido...' : user ? 'Finalizar compra' : 'Entrar para finalizar'}
+          <button className="btn btn-gold btn-block" onClick={checkout} disabled={busy || !deliveryId || fee === null}>
+            {busy ? 'Enviando pedido...' : !user ? 'Entrar para finalizar' : fee === null ? 'Calcule o frete pra continuar' : 'Finalizar compra'}
           </button>
           <p className="muted small center-link">O pagamento acontece na próxima etapa, depois de confirmar o pedido.</p>
           <Link to="/produtos" className="link small center-link">Continuar comprando</Link>

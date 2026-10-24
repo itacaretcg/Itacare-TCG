@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, type CardType, type Condition, type Product } from '../lib/api';
-import ProductCard from '../components/ProductCard';
-import { ChevronDown, TagIcon } from '../components/Icons';
+import { api, CONDITION_LABEL, type CardType, type Condition, type Product, type ProductPage } from '../lib/api';
+import ProductCard, { ProductRow } from '../components/ProductCard';
+import { ChevronDown, GridIcon, MenuIcon, SearchIcon, TagIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 import { TypeStrip } from './Home';
+
+const EMPTY_FACETS: ProductPage['facets'] = { category: {}, condition: {} };
+type View = 'grid' | 'list';
 
 const CATEGORIES = [
   { id: '', label: 'Todos' },
@@ -31,6 +34,9 @@ export default function Catalog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [priceDraft, setPriceDraft] = useState({ min: '', max: '' });
+  const [searchDraft, setSearchDraft] = useState('');
+  const [facets, setFacets] = useState(EMPTY_FACETS);
+  const [view, setView] = useState<View>('grid');
 
   const q = params.get('q') ?? '';
   const category = params.get('category') ?? '';
@@ -42,6 +48,17 @@ export default function Catalog() {
   const page = Number(params.get('page') ?? '1') || 1;
 
   useEffect(() => setPriceDraft({ min: minPrice, max: maxPrice }), [minPrice, maxPrice]);
+  // Filtro por tipo elemental só faz sentido pra Single Cards — some ele da URL ao sair dessa aba,
+  // senão o filtro ficava "preso" escondido ao navegar pra Boosters/Boxes/Decks/Acessórios.
+  useEffect(() => { if (category !== 'single' && type) setFilter({ type: '' }); }, [category]);
+  // Sincroniza com o "q" da URL (ex.: busca feita pelo header) sem brigar com o que o usuário
+  // está digitando agora — só quando o valor de fora muda de verdade.
+  useEffect(() => setSearchDraft(q), [q]);
+  useEffect(() => {
+    if (searchDraft === q) return;
+    const t = setTimeout(() => setFilter({ q: searchDraft }), 450);
+    return () => clearTimeout(t);
+  }, [searchDraft]);
 
   useEffect(() => {
     setLoading(true);
@@ -51,6 +68,7 @@ export default function Catalog() {
         setProducts(r.items);
         setTotal(r.total);
         setPages(r.pages);
+        setFacets(r.facets);
         setError('');
       })
       .catch((e: Error) => setError(e.message))
@@ -96,21 +114,35 @@ export default function Catalog() {
         subtitle="Cartas, boosters, boxes e acessórios de vendedores de Itacaré e região."
       />
       <div className="tabs">
-        {CATEGORIES.map((c) => (
-          <button key={c.id} className={category === c.id ? 'tab on' : 'tab'} onClick={() => setFilter({ category: c.id })}>
-            {c.label}
-          </button>
-        ))}
+        {CATEGORIES.map((c) => {
+          const count = c.id ? facets.category[c.id] ?? 0 : Object.values(facets.category).reduce((n, v) => n + v, 0);
+          return (
+            <button key={c.id} className={category === c.id ? 'tab on' : 'tab'} onClick={() => setFilter({ category: c.id })}>
+              {c.label} <span className="tab-count">({count})</span>
+            </button>
+          );
+        })}
       </div>
-      <TypeStrip active={type} onPick={(t: CardType) => setFilter({ type: type === t ? '' : t })} />
+      {category === 'single' && (
+        <TypeStrip active={type} onPick={(t: CardType) => setFilter({ type: type === t ? '' : t })} />
+      )}
 
       <div className="catalog-bar">
-        <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
+        <label className="card-picker-search catalog-search">
+          <SearchIcon />
+          <input
+            type="search"
+            placeholder="Buscar nesta lista por nome..."
+            value={searchDraft}
+            onChange={(e) => setSearchDraft(e.target.value)}
+            aria-label="Buscar nesta lista"
+          />
+        </label>
         <div className="catalog-controls">
           <label className="select-wrap">
             <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
               <option value="">Qualquer condição</option>
-              {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+              {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]} ({facets.condition[c] ?? 0})</option>)}
             </select>
             <ChevronDown />
           </label>
@@ -129,17 +161,28 @@ export default function Catalog() {
             </select>
             <ChevronDown />
           </label>
+          <div className="view-toggle" role="group" aria-label="Formato da lista">
+            <button type="button" className={view === 'grid' ? 'on' : ''} aria-pressed={view === 'grid'} aria-label="Ver em grade" onClick={() => setView('grid')}>
+              <GridIcon />
+            </button>
+            <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} aria-label="Ver em lista" onClick={() => setView('list')}>
+              <MenuIcon />
+            </button>
+          </div>
         </div>
       </div>
 
-      {activeFilters.length > 0 && (
-        <div className="chip-row">
-          {activeFilters.map((f) => (
-            <button key={f.key} className="chip" onClick={() => clearFilter(f.key)}>{f.label} ✕</button>
-          ))}
-          <button className="link plain" onClick={() => setParams({})}>limpar tudo</button>
-        </div>
-      )}
+      <div className="catalog-bar">
+        <span className="chip chip-static result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</span>
+        {activeFilters.length > 0 && (
+          <div className="chip-row">
+            {activeFilters.map((f) => (
+              <button key={f.key} className="chip" onClick={() => clearFilter(f.key)}>{f.label} ✕</button>
+            ))}
+            <button className="chip chip-clear" onClick={() => setParams({})}>Limpar tudo</button>
+          </div>
+        )}
+      </div>
 
       {error && <p className="error">{error}</p>}
       {loading ? (
@@ -148,9 +191,15 @@ export default function Catalog() {
         <p className="empty">Nenhum produto encontrado com esses filtros.</p>
       ) : (
         <>
-          <div className="grid-4">
-            {products.map((p) => <ProductCard key={p.id} product={p} />)}
-          </div>
+          {view === 'grid' ? (
+            <div className="grid-4">
+              {products.map((p) => <ProductCard key={p.id} product={p} />)}
+            </div>
+          ) : (
+            <div className="rows">
+              {products.map((p) => <ProductRow key={p.id} product={p} />)}
+            </div>
+          )}
           {pages > 1 && (
             <nav className="pager" aria-label="Paginação">
               <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>← Anterior</button>

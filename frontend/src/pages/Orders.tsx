@@ -16,7 +16,7 @@ export default function Orders() {
 
   return (
     <section className="section">
-      <PageTitle icon={<PackageIcon />} title="Meus pedidos" subtitle="Acompanhe cada compra, do pedido à entrega." />
+      <PageTitle icon={<PackageIcon />} title="Meus pedidos" subtitle="Acompanhe cada compra, do pedido à entrega." backTo="/perfil" />
       {error && <p className="error">{error}</p>}
       {busy ? <p className="empty">Carregando...</p> : <OrderList orders={orders} />}
     </section>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, RARITY_LABEL, type Condition, type Product, type Rarity, type SellerStorefront as Storefront } from '../lib/api';
+import { api, CONDITION_LABEL, RARITY_LABEL, type Condition, type Product, type Rarity, type Review, type SellerStorefront as Storefront } from '../lib/api';
 import ProductCard from '../components/ProductCard';
 import { ChevronDown, ShopIcon } from '../components/Icons';
+import { StarDisplay } from '../components/StarRating';
 
 const SORTS = [
   { id: 'newest', label: 'Mais recentes' },
@@ -26,6 +27,19 @@ export default function SellerStorefront() {
   const [listError, setListError] = useState('');
 
   const [shareLabel, setShareLabel] = useState('Compartilhar loja');
+
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [reviewsPages, setReviewsPages] = useState(1);
+
+  useEffect(() => {
+    api.sellerReviews(id, reviewsPage).then((r) => {
+      setReviews(r.items);
+      setReviewsTotal(r.total);
+      setReviewsPages(r.pages);
+    }).catch(() => undefined);
+  }, [id, reviewsPage]);
 
   const condition = params.get('condition') ?? '';
   const rarity = params.get('rarity') ?? '';
@@ -95,8 +109,14 @@ export default function SellerStorefront() {
             {store.isOfficial && <span className="official-badge lg">Oficial</span>}
           </div>
           <p className="muted">
-            {store.city} · vendedor no Itacaré TCG desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+            {store.city} · vendedor desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
           </p>
+          {store.ratingCount > 0 && (
+            <p className="store-rating">
+              <StarDisplay value={store.ratingAvg} />
+              <span className="muted">{store.ratingAvg.toFixed(1)} · {store.ratingCount} avaliaç{store.ratingCount === 1 ? 'ão' : 'ões'}</span>
+            </p>
+          )}
         </div>
         <button type="button" className="btn btn-ghost store-share" onClick={onShare}>{shareLabel}</button>
       </header>
@@ -108,9 +128,32 @@ export default function SellerStorefront() {
       </div>
 
       {store.bio && (
-        <div className="panel">
+        <div className="panel card store-bio">
           <div className="panel-head"><h3>Sobre a loja</h3></div>
           <p>{store.bio}</p>
+        </div>
+      )}
+
+      {reviewsTotal > 0 && (
+        <div className="panel card store-bio">
+          <div className="panel-head"><h3>Avaliações ({reviewsTotal})</h3></div>
+          {reviews.map((r) => (
+            <div key={r.id} className="card review-card">
+              <div className="review-head">
+                <strong>{r.buyerName}</strong>
+                <StarDisplay value={r.stars} size={15} />
+              </div>
+              {r.comment && <p>{r.comment}</p>}
+              <span className="review-date">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
+            </div>
+          ))}
+          {reviewsPages > 1 && (
+            <nav className="pager" aria-label="Paginação de avaliações">
+              <button className="btn btn-ghost btn-sm" disabled={reviewsPage <= 1} onClick={() => setReviewsPage((p) => p - 1)}>← Anterior</button>
+              <span className="muted">Página {reviewsPage} de {reviewsPages}</span>
+              <button className="btn btn-ghost btn-sm" disabled={reviewsPage >= reviewsPages} onClick={() => setReviewsPage((p) => p + 1)}>Próxima →</button>
+            </nav>
+          )}
         </div>
       )}
 

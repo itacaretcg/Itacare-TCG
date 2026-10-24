@@ -25,7 +25,7 @@ export default function Delivery() {
               <p className="muted">{d.description}</p>
               <dl>
                 <div><dt>Tempo</dt><dd>{d.time}</dd></div>
-                <div><dt>Frete</dt><dd>{brl(d.fee)}</dd></div>
+                <div><dt>Frete</dt><dd>{d.quotedByCep ? 'Calculado pelo CEP no carrinho' : brl(d.fee)}</dd></div>
                 {d.freeAbove != null && <div><dt>Frete grátis</dt><dd>acima de {brl(d.freeAbove)}</dd></div>}
               </dl>
             </article>

@@ -7,6 +7,16 @@ import QRCode from 'qrcode';
 import { authRouter, ensureAdmin, loadUser, requireAdmin, requireAuth } from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { searchCards } from './cardSearch.js';
+import { searchSealedCatalog } from './sealedCatalog.js';
+import {
+  autoConfirmOverdueDeliveries,
+  commissionTierForUnits,
+  isFeeCategory,
+  maybeConfirmOrder,
+  maybeShipOrder,
+  releaseDeliveredOrderGroups,
+  releaseOverdueOrders,
+} from './commission.js';
 import { config } from './config.js';
 import {
   CARD_TYPES,
@@ -17,13 +27,16 @@ import {
   PRODUCT_STATUSES,
   RARITIES,
   deliveryOptions,
+  type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { Order, Product, Seller, Settings, User } from './models.js';
+import { CommissionLedgerEntry, Order, Product, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
 import { buildPixPayload, isValidPixKey } from './pix.js';
+import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEnvio.js';
+import { recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 
 const app = express();
@@ -45,6 +58,7 @@ const wrap =
   };
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // Devolve o produto com `seller` como {id, name} (o que o frontend espera).
 const presentProduct = (doc: any) => {
@@ -58,15 +72,54 @@ const presentProduct = (doc: any) => {
   };
 };
 
+// Quantos anúncios ativos (de qualquer vendedor) têm o mesmo catalogRef — "mesma carta/produto,
+// vários vendedores" (MyPcards chama isso de "Ver ofertas"). Anúncio preenchido à mão
+// (catalogRef vazio) nunca agrupa: offersCount sempre 1, fromPrice é o próprio preço.
+async function attachOffers<T extends { catalogRef: string; price: number }>(items: T[]) {
+  const refs = [...new Set(items.map((i) => i.catalogRef).filter(Boolean))];
+  const byRef = refs.length
+    ? new Map(
+        (
+          await Product.aggregate<{ _id: string; n: number; minPrice: number }>([
+            { $match: { status: 'ativo', catalogRef: { $in: refs } } },
+            { $group: { _id: '$catalogRef', n: { $sum: 1 }, minPrice: { $min: '$price' } } },
+          ])
+        ).map((r) => [r._id, r]),
+      )
+    : new Map<string, { n: number; minPrice: number }>();
+  return items.map((i) => {
+    const agg = i.catalogRef ? byRef.get(i.catalogRef) : undefined;
+    return { ...i, offersCount: agg?.n ?? 1, fromPrice: agg?.minPrice ?? i.price };
+  });
+}
+
 // Calcula o QR do Pix na hora da leitura em vez de guardar a imagem no banco: o texto
 // "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
 const presentOrder = async (doc: InstanceType<typeof Order>) => {
-  const json = doc.toJSON() as ReturnType<typeof doc.toJSON> & { paymentGroups: { method: string; pixPayload?: string }[] };
+  const json = doc.toJSON() as unknown as ReturnType<typeof doc.toJSON> & {
+    paymentGroups: { seller: string; method: string; pixPayload?: string; mpPixQrCode?: string }[];
+  };
+  const sellerIds = [...new Set(json.paymentGroups.map((g) => g.seller))];
+  const sellers = sellerIds.length ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl') : [];
+  const logoBySeller = new Map(sellers.map((s) => [String(s._id), s.logoUrl]));
   const paymentGroups = await Promise.all(
     json.paymentGroups.map(async (g) => {
-      if (g.method !== 'pix_direto' || !g.pixPayload) return g;
-      const pixQrDataUrl = await QRCode.toDataURL(g.pixPayload).catch(() => undefined);
-      return { ...g, pixQrDataUrl };
+      let result: typeof g & { sellerLogoUrl: string; pixQrDataUrl?: string; mpPixQrDataUrl?: string } = {
+        ...g,
+        sellerLogoUrl: logoBySeller.get(g.seller) ?? '',
+      };
+      if (g.method === 'pix_direto' && g.pixPayload) {
+        const pixQrDataUrl = await QRCode.toDataURL(g.pixPayload).catch(() => undefined);
+        result = { ...result, pixQrDataUrl };
+      }
+      // Pix via Mercado Pago: o QR visual é sempre gerado na hora a partir do código "copia e
+      // cola" salvo (`mpPixQrCode`) — nunca guardamos a imagem em base64 no banco, igual o Pix
+      // direto acima (ver createPixPayment em mercadopago.ts).
+      if (g.mpPixQrCode) {
+        const mpPixQrDataUrl = await QRCode.toDataURL(g.mpPixQrCode).catch(() => undefined);
+        result = { ...result, mpPixQrDataUrl };
+      }
+      return result;
     }),
   );
   return { ...json, paymentGroups };
@@ -115,34 +168,59 @@ app.get(
     const pageSize = clampInt(q.limit, 24, 1, 60);
     const sort = SORTS[q.sort ?? ''] ?? SORTS.newest!;
 
-    const [items, total] = await Promise.all([
+    // Conta quantos produtos cada opção de um filtro traria, dado o resto dos filtros já ativos
+    // (mas sem contar esse mesmo filtro) — é o "Rara (30)" ao lado da opção, não precisa clicar
+    // pra descobrir que não tem nada lá.
+    const countBy = async (field: 'category' | 'condition') => {
+      const { [field]: _omit, ...rest } = filter;
+      const rows = await Product.aggregate<{ _id: string; n: number }>([{ $match: rest }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }]);
+      return Object.fromEntries(rows.map((r) => [r._id, r.n]));
+    };
+
+    const [items, total, categoryFacet, conditionFacet] = await Promise.all([
       Product.find(filter)
         .sort(sort)
         .skip((page - 1) * pageSize)
         .limit(pageSize)
         .populate('seller', 'name isOfficial'),
       Product.countDocuments(filter),
+      countBy('category'),
+      countBy('condition'),
     ]);
 
     res.json({
-      items: items.map(presentProduct),
+      items: await attachOffers(items.map(presentProduct)),
       total,
       page,
       pageSize,
       pages: Math.max(1, Math.ceil(total / pageSize)),
+      facets: { category: categoryFacet, condition: conditionFacet },
     });
   }),
 );
 
 app.get('/api/products/featured', wrap(async (_req, res) => {
   const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name isOfficial');
-  res.json(docs.map(presentProduct));
+  res.json(await attachOffers(docs.map(presentProduct)));
 }));
 
 app.get('/api/products/latest', wrap(async (_req, res) => {
   const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name isOfficial');
-  res.json(docs.map(presentProduct));
+  res.json(await attachOffers(docs.map(presentProduct)));
 }));
+
+// Todo anúncio ativo escolhido no buscador (CardPicker/CatalogPicker) pela mesma carta/produto
+// oficial — "mesma carta, vários vendedores" (ver attachOffers). Precisa vir antes de /:id pra
+// não ser engolida pela rota de id.
+app.get(
+  '/api/products/offers/:catalogRef',
+  wrap(async (req, res) => {
+    const ref = String(req.params.catalogRef);
+    if (!ref) return res.json([]);
+    const docs = await Product.find({ status: 'ativo', catalogRef: ref }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+    res.json(await attachOffers(docs.map(presentProduct)));
+  }),
+);
 
 app.get(
   '/api/products/:id',
@@ -151,7 +229,8 @@ app.get(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
     const doc = await Product.findById(id).populate('seller', 'name isOfficial');
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
-    res.json(presentProduct(doc));
+    const [withOffers] = await attachOffers([presentProduct(doc)]);
+    res.json(withOffers);
   }),
 );
 
@@ -230,7 +309,15 @@ app.post(
     if (await Seller.exists({ email: user.email })) {
       return res.status(409).json({ message: 'Já existe uma loja com este e-mail' });
     }
-    const seller = await Seller.create({ name: user.name, email: user.email, city: parsed.data.city, bio: parsed.data.bio, userId: user._id });
+    const seller = await Seller.create({
+      name: user.name,
+      email: user.email,
+      city: parsed.data.city,
+      bio: parsed.data.bio,
+      pixKey: parsed.data.pixKey,
+      pixKeyType: parsed.data.pixKeyType,
+      userId: user._id,
+    });
     void mails.sellerWelcome(seller.name, seller.email);
     void notify(user._id, { icon: '🏪', title: 'Sua loja está no ar!', body: 'Agora você já pode anunciar seus cards.', link: '/vender/painel' });
     res.status(201).json(seller);
@@ -278,6 +365,68 @@ app.patch(
     seller.logoUrl = parsed.data.logoUrl;
     await seller.save();
     res.json(seller);
+  }),
+);
+
+// Taxa atual do vendedor (degrau de comissão) e saldo — ver commission.ts.
+app.get(
+  '/api/sellers/me/commission',
+  requireAuth,
+  wrap(async (req, res) => {
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
+    const tier = commissionTierForUnits(seller.feeUnitsSold);
+    res.json({
+      ratePercent: tier.rate,
+      unitsSold: seller.feeUnitsSold,
+      nextTierAt: tier.nextTierAt,
+      nextRatePercent: tier.nextRate,
+      balancePending: seller.balancePending,
+      balanceAvailable: seller.balanceAvailable,
+    });
+  }),
+);
+
+const withdrawalSchema = z.object({ amount: z.number().positive().max(1_000_000) });
+
+// Saque manual (mesmo modelo da LigaSegura): reserva o valor na hora (sai do saldo disponível)
+// e cria um pedido pendente — o admin recebe notificação, manda o Pix por fora e marca como pago.
+app.post(
+  '/api/sellers/me/withdrawals',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = withdrawalSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Valor inválido' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
+    if (!seller.pixKey) return res.status(400).json({ message: 'Cadastre uma chave Pix antes de solicitar saque' });
+    const amount = round2(parsed.data.amount);
+    if (amount > seller.balanceAvailable) return res.status(400).json({ message: 'Valor maior que o saldo disponível' });
+    seller.balanceAvailable = round2(seller.balanceAvailable - amount);
+    await seller.save();
+    const withdrawal = await WithdrawalRequest.create({
+      seller: seller._id,
+      amount,
+      pixKey: seller.pixKey,
+      pixKeyType: seller.pixKeyType,
+    });
+    void User.find({ role: 'admin' }, '_id').then((admins) => {
+      for (const admin of admins) {
+        void notify(admin._id, { icon: '💸', title: 'Pedido de saque', body: `${seller.name} pediu ${brl(amount)}`, link: '/admin' });
+      }
+    });
+    res.status(201).json(withdrawal.toJSON());
+  }),
+);
+
+app.get(
+  '/api/sellers/me/withdrawals',
+  requireAuth,
+  wrap(async (req, res) => {
+    const seller = await ownSeller(req);
+    if (!seller) return res.json([]);
+    const list = await WithdrawalRequest.find({ seller: seller._id }).sort({ createdAt: -1 });
+    res.json(list.map((w) => w.toJSON()));
   }),
 );
 
@@ -354,7 +503,23 @@ app.get(
       ]),
     ]);
     const totalSold = soldAgg[0]?.total ?? 0;
-    res.json({ ...seller.toJSON(), products: products.map(presentProduct), totalSold });
+    res.json({ ...seller.toJSON(), products: await attachOffers(products.map(presentProduct)), totalSold });
+  }),
+);
+
+// Avaliações públicas de um vendedor (igual Mercado Livre/Shopee) — paginado, mais recentes primeiro.
+app.get(
+  '/api/sellers/:id/reviews',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    const page = clampInt(req.query.page, 1, 1, 10_000);
+    const limit = 10;
+    const [items, total] = await Promise.all([
+      Review.find({ seller: id }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+      Review.countDocuments({ seller: id }),
+    ]);
+    res.json({ items: items.map((r) => r.toJSON()), total, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 );
 
@@ -372,6 +537,7 @@ const productSchema = z.object({
   stock: z.number().int().min(1).max(9999).default(1),
   imageUrl: z.string().max(500).default(''),
   imageZoomUrl: z.string().max(500).default(''),
+  catalogRef: z.string().trim().max(120).default(''),
 });
 
 app.get(
@@ -381,6 +547,18 @@ app.get(
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
     if (!parsed.success) return res.json([]);
     res.json(await searchCards(parsed.data));
+  }),
+);
+
+// Catálogo de produto lacrado (boosters, boxes, acessórios) — ver sealedCatalog.ts e
+// scripts/sync-sealed-products.ts (precisa ter rodado ao menos uma vez pra ter o que buscar).
+app.get(
+  '/api/catalog/search',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
+    if (!parsed.success) return res.json([]);
+    res.json(await searchSealedCatalog(parsed.data));
   }),
 );
 
@@ -469,7 +647,7 @@ app.get(
       populate: { path: 'seller', select: 'name isOfficial' },
     });
     const items = ((user?.wishlist ?? []) as any[]).filter((p) => p && p.status === 'ativo').map(presentProduct);
-    res.json(items);
+    res.json(await attachOffers(items));
   }),
 );
 
@@ -501,7 +679,45 @@ const checkoutSchema = z.object({
     .min(1, 'Carrinho vazio'),
   deliveryId: z.enum(['itacare', 'costa']),
   notes: z.string().trim().max(300).default(''),
+  // CEP informado na calculadora de frete do carrinho (ver POST /api/delivery/quote) — usado
+  // pra recotar o frete real na hora de fechar o pedido. Sem isso, cai no CEP do perfil.
+  zip: z.string().trim().max(9).optional(),
 });
+
+const deliveryQuoteSchema = z.object({
+  deliveryId: z.string().trim().min(1).max(40),
+  zip: z.string().trim().min(8).max(9),
+  // Categorias do carrinho (não precisa do produto inteiro) — define o peso/tamanho do pacote
+  // cotado (ver packageForItems em melhorEnvio.ts). Sem isso, cota como se fosse 1 carta avulsa.
+  items: z.array(z.object({ category: z.string(), qty: z.number().int().min(1) })).default([]),
+});
+
+// Cotação de frete pra região servida por Correios — usada pela calculadora do carrinho antes
+// de fechar o pedido, pra o comprador ver o valor real (ou o estimado, se a cotação ao vivo não
+// rolar) antes de decidir continuar. O checkout (abaixo) recota do zero, nunca confia nesse valor.
+app.post(
+  '/api/delivery/quote',
+  requireAuth,
+  wrap(async (req, res) => {
+    const parsed = deliveryQuoteSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const settings = await getSettings();
+    const delivery = settings.deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
+    if (!delivery) return res.status(400).json({ message: 'Opção de entrega inválida' });
+    if (!delivery.quotedByCep) return res.json({ fee: delivery.fee, days: null, estimated: false });
+    const quote = settings.melhorEnvioToken
+      ? await quoteCorreios({
+          token: settings.melhorEnvioToken,
+          sandbox: settings.melhorEnvioSandbox,
+          fromZip: settings.originZip,
+          toZip: parsed.data.zip,
+          items: parsed.data.items,
+        })
+      : null;
+    if (quote) return res.json({ fee: quote.price, days: quote.days, estimated: false });
+    res.json({ fee: delivery.fee, days: null, estimated: true });
+  }),
+);
 
 app.post(
   '/api/orders',
@@ -509,7 +725,8 @@ app.post(
   wrap(async (req, res) => {
     const parsed = checkoutSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
-    const delivery = (await getSettings()).deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
+    const settings = await getSettings();
+    const delivery = settings.deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
     if (!delivery) return res.status(400).json({ message: 'Opção de entrega inválida' });
 
     // Uma linha por produto (o cliente pode ter mandado duplicatas por engano).
@@ -518,7 +735,7 @@ app.post(
 
     const decremented: { id: string; qty: number }[] = [];
     const resolvedItems: {
-      product: string; name: string; price: number; qty: number; seller: string; sellerName: string;
+      product: string; name: string; price: number; qty: number; category: Category; seller: string; sellerName: string;
       sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string;
     }[] = [];
 
@@ -542,6 +759,7 @@ app.post(
         name: updated.name,
         price: updated.price,
         qty,
+        category: updated.category,
         seller: String(seller._id),
         sellerName: seller.name,
         sellerEmail: seller.email,
@@ -553,13 +771,28 @@ app.post(
     }
 
     const subtotal = resolvedItems.reduce((n, i) => n + i.price * i.qty, 0);
-    const deliveryFee = delivery.freeAbove != null && subtotal >= delivery.freeAbove ? 0 : delivery.fee;
+    // Regiões cotadas por CEP (ver docs/entrega-correios.md): com Melhor Envio configurado e um
+    // CEP em mãos (o que veio da calculadora do carrinho, ou o do perfil como reserva), cota o
+    // frete real na hora; sem isso (ou se a cotação falhar), cai pro valor fixo cadastrado em
+    // Settings.deliveryOptions — nunca bloqueia o checkout por causa disso.
+    let deliveryFeeBase = delivery.fee;
+    const quoteZip = parsed.data.zip || req.currentUser!.address?.zip;
+    if (delivery.quotedByCep && settings.melhorEnvioToken && quoteZip) {
+      const quote = await quoteCorreios({
+        token: settings.melhorEnvioToken,
+        sandbox: settings.melhorEnvioSandbox,
+        fromZip: settings.originZip,
+        toZip: quoteZip,
+        items: resolvedItems.map((i) => ({ category: i.category, qty: i.qty })),
+      });
+      if (quote) deliveryFeeBase = quote.price;
+    }
+    const deliveryFee = delivery.freeAbove != null && subtotal >= delivery.freeAbove ? 0 : deliveryFeeBase;
     const total = subtotal + deliveryFee;
 
     // Um grupo de pagamento por vendedor: o dinheiro de cada um vai pra um lugar diferente
     // (Mercado Pago da plataforma, ou Pix direto do próprio vendedor), então cada grupo carrega
     // sua fatia proporcional do frete e, se for o caso, já sai com o BR Code Pix pronto.
-    const round2 = (n: number) => Math.round(n * 100) / 100;
     const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; items: typeof resolvedItems }>();
     for (const i of resolvedItems) {
       const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, pixKey: i.sellerPixKey, items: [] };
@@ -580,11 +813,15 @@ app.post(
       for (let k = 1; k < groupsRaw.length; k++) if (groupsRaw[k]!.groupSubtotal > groupsRaw[biggest]!.groupSubtotal) biggest = k;
       shares[biggest] = round2(shares[biggest]! + roundingGap);
     }
+    // Grupo com qualquer item de produto lacrado/deck (não-oficial) passa pelo Mercado Pago da
+    // plataforma em vez de Pix direto — é o que torna possível reter a comissão depois (ver
+    // PATCH /api/admin/orders/:id). Carta avulsa sozinha continua Pix direto, sem intermediação.
     const paymentGroups = groupsRaw.map((g, idx) => {
       const deliveryShare = shares[idx]!;
       const amount = round2(g.groupSubtotal + deliveryShare);
       const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, amount };
-      if (g.info.isOfficial) return { ...base, method: 'mercadopago' as const };
+      const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category));
+      if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
       const pixPayload = g.info.pixKey
         ? buildPixPayload({ pixKey: g.info.pixKey, merchantName: g.info.name, merchantCity: g.info.city, amount })
         : '';
@@ -602,6 +839,10 @@ app.post(
       notes: parsed.data.notes,
       paymentGroups,
     });
+
+    // O saldo "a liberar" só é creditado quando o Mercado Pago confirmar o pagamento de verdade
+    // (ver webhook em payments.ts) — não aqui, que é só a criação do pedido (o comprador pode
+    // nunca concluir o pagamento).
 
     void mails.orderConfirmation(req.currentUser!.email, req.currentUser!.name, {
       id: String(order._id),
@@ -651,6 +892,267 @@ app.get(
     const isOwner = String(order.buyer) === String(req.currentUser!._id);
     if (!isOwner && req.currentUser!.role !== 'admin') return res.status(404).json({ message: 'Pedido não encontrado' });
     res.json(await presentOrder(order));
+  }),
+);
+
+// Vendas do vendedor logado (pedidos com ao menos um item dele) — antes só trazia itens/pagamento/
+// status, sem NADA sobre quem comprou nem pra onde entregar; impossível de verdade combinar uma
+// entrega local ou confirmar um Pix direto sem isso. Agora traz comprador (nome/contato) e, só
+// quando a entrega é local (sem Correios — ver quotedByCep), o endereço completo pra ele entregar.
+app.get(
+  '/api/sellers/me/orders',
+  requireAuth,
+  wrap(async (req, res) => {
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const orders = await Order.find({ 'paymentGroups.seller': seller._id, status: { $ne: 'cancelado' } })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    const settings = await getSettings();
+    const buyerIds = [...new Set(orders.map((o) => String(o.buyer)))];
+    const buyers = buyerIds.length ? await User.find({ _id: { $in: buyerIds } }, 'name email phone city address') : [];
+    const buyerById = new Map(buyers.map((b) => [String(b._id), b]));
+    res.json(
+      orders.map((o) => {
+        const group = o.paymentGroups.find((g) => String(g.seller) === String(seller._id))!;
+        const buyer = buyerById.get(String(o.buyer));
+        const isLocal = !settings.deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep;
+        return {
+          id: String(o._id),
+          orderNumber: String(o._id).slice(-6).toUpperCase(),
+          createdAt: o.createdAt,
+          status: o.status,
+          notes: o.notes || '',
+          deliveryRegion: o.deliveryRegion,
+          buyer: buyer
+            ? {
+                name: buyer.name,
+                phone: buyer.phone,
+                email: buyer.email,
+                address:
+                  isLocal
+                    ? {
+                        street: buyer.address?.street || '',
+                        number: buyer.address?.number || '',
+                        complement: buyer.address?.complement || '',
+                        neighborhood: buyer.address?.neighborhood || '',
+                        city: buyer.city || '',
+                        state: buyer.address?.state || '',
+                        zip: buyer.address?.zip || '',
+                      }
+                    : null,
+              }
+            : null,
+          items: o.items
+            .filter((i) => String(i.seller) === String(seller._id))
+            .map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+          group: {
+            method: group.method,
+            status: group.status,
+            amount: group.amount,
+            paidAt: group.paidAt ?? null,
+            buyerMarkedPaidAt: group.buyerMarkedPaidAt ?? null,
+            trackingCode: group.trackingCode || null,
+            labelUrl: group.labelUrl || null,
+            melhorEnvioId: group.melhorEnvioId || null,
+            postedAt: group.postedAt ?? null,
+          },
+        };
+      }),
+    );
+  }),
+);
+
+// Vendedor confirma que recebeu o Pix direto de um grupo seu — único jeito hoje de um pagamento
+// Pix direto sair de "pendente" (não existe webhook pra chave Pix pessoal, ver
+// docs/entrega-correios.md pro equivalente do lado de frete). Não mexe em comissão/saldo: esse
+// dinheiro já caiu direto na conta do próprio vendedor, nunca passou pela plataforma.
+app.patch(
+  '/api/orders/:id/payment-groups/paid',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (group.method !== 'pix_direto') return res.status(400).json({ message: 'Só pagamentos via Pix direto podem ser confirmados manualmente' });
+    if (group.status !== 'pendente') return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
+    group.status = 'pago';
+    group.paidAt = new Date();
+    maybeConfirmOrder(order);
+    await order.save();
+    res.json({ ok: true });
+  }),
+);
+
+// Vendedor confirma que levou o pacote na agência dos Correios de verdade — ver o comentário
+// em POST /api/admin/orders/:id/payment-groups/:sellerId/posted (mesma lógica, aqui escopado pro
+// próprio vendedor logado em vez de um :sellerId arbitrário).
+app.patch(
+  '/api/orders/:id/payment-groups/posted',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (!group.trackingCode) return res.status(400).json({ message: 'Essa etiqueta ainda não está pronta' });
+    if (group.postedAt) return res.status(400).json({ message: 'Esse envio já foi marcado como postado' });
+    group.postedAt = new Date();
+    maybeShipOrder(order);
+    await order.save();
+    res.json({ ok: true });
+  }),
+);
+
+// Pega um link de download da etiqueta sempre fresco, escopado pro próprio vendedor — ver o
+// comentário em POST /api/admin/orders/:id/payment-groups/:sellerId/label-url (mesma lógica, sem
+// isso o link salvo no banco expira em ~30min e o vendedor não consegue mais baixar a etiqueta
+// pra imprimir e postar).
+app.post(
+  '/api/orders/:id/payment-groups/label-url',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (!group.melhorEnvioId) return res.status(400).json({ message: 'Esse grupo ainda não teve frete comprado' });
+    const settings = await getSettings();
+    if (!settings.melhorEnvioToken) return res.status(400).json({ message: 'Frete via Correios não está configurado' });
+    const status = await checkShipmentStatus({ token: settings.melhorEnvioToken, sandbox: settings.melhorEnvioSandbox, melhorEnvioId: group.melhorEnvioId });
+    if (!status.labelUrl) return res.status(400).json({ message: 'A etiqueta ainda não está pronta pra download' });
+    group.trackingCode = status.trackingCode;
+    group.labelUrl = status.labelUrl;
+    await order.save();
+    res.json({ labelUrl: status.labelUrl });
+  }),
+);
+
+// Comprador avisa "já paguei" num grupo Pix direto — não confirma o pagamento sozinho (só o
+// vendedor faz isso, acima), só tira o comprador do limbo "paguei e agora?" na tela do pedido e
+// avisa o vendedor pra ele checar a conta.
+app.patch(
+  '/api/orders/:id/payment-groups/mark-paid-by-buyer',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const parsed = z.object({ seller: z.string().refine((v) => mongoose.isValidObjectId(v)) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === parsed.data.seller);
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (group.method !== 'pix_direto' || group.status !== 'pendente') {
+      return res.status(400).json({ message: 'Esse pagamento não está mais aguardando confirmação' });
+    }
+    group.buyerMarkedPaidAt = new Date();
+    await order.save();
+    const sellerDoc = await Seller.findById(group.seller, 'userId');
+    if (sellerDoc?.userId) {
+      void notify(sellerDoc.userId, {
+        icon: '💸',
+        title: 'Um comprador avisou que já pagou!',
+        body: `Pedido #${id.slice(-6).toUpperCase()} — ${brl(group.amount)}. Confira sua conta e confirme no painel.`,
+        link: '/vender/painel',
+      });
+    }
+    res.json({ ok: true });
+  }),
+);
+
+// Comprador confirma "recebi, sem problemas" — o jeito normal do pedido chegar em "entregue"
+// (ver autoConfirmOverdueDeliveries em commission.ts pra quando ele nunca confirma). Libera na
+// hora o saldo dos grupos já pagos, igual o PATCH de admin faz.
+app.patch(
+  '/api/orders/:id/confirm-delivery',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (order.status !== 'confirmado' && order.status !== 'a_caminho') {
+      return res.status(400).json({ message: 'Esse pedido ainda não está pronto para ser confirmado como entregue' });
+    }
+    order.status = 'entregue';
+    await releaseDeliveredOrderGroups(order);
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Avaliações já feitas pelo comprador neste pedido — usado pra saber quais vendedores do
+// pedido ainda podem ser avaliados (ver POST abaixo).
+app.get(
+  '/api/orders/:id/reviews',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id) && req.currentUser!.role !== 'admin') {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const reviews = await Review.find({ order: id });
+    res.json(reviews.map((r) => r.toJSON()));
+  }),
+);
+
+const reviewInput = z.object({
+  seller: z.string().refine((v) => mongoose.isValidObjectId(v)),
+  stars: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(500).default(''),
+});
+
+// Avalia um vendedor do pedido (1 a 5 estrelas + comentário) — só depois de entregue, e uma
+// única vez por (pedido, vendedor); a média/contagem do vendedor (Seller.ratingAvg/ratingCount)
+// é recalculada na hora, pra já aparecer atualizada na vitrine dele.
+app.post(
+  '/api/orders/:id/reviews',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const parsed = reviewInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (order.status !== 'entregue') return res.status(400).json({ message: 'Só é possível avaliar depois que o pedido for entregue' });
+    if (!order.items.some((it) => String(it.seller) === parsed.data.seller)) {
+      return res.status(400).json({ message: 'Esse vendedor não faz parte deste pedido' });
+    }
+    try {
+      const review = await Review.create({
+        seller: parsed.data.seller,
+        order: order._id,
+        buyer: req.currentUser!._id,
+        buyerName: req.currentUser!.name,
+        stars: parsed.data.stars,
+        comment: parsed.data.comment,
+      });
+      await recomputeSellerRating(parsed.data.seller);
+      res.status(201).json(review.toJSON());
+    } catch (err) {
+      if ((err as { code?: number }).code === 11000) return res.status(409).json({ message: 'Você já avaliou este vendedor para este pedido' });
+      throw err;
+    }
   }),
 );
 
@@ -749,7 +1251,79 @@ app.get(
       Product.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: '$seller', n: { $sum: 1 } } }]),
     ]);
     const byId = new Map(counts.map((c) => [String(c._id), c.n]));
-    res.json(sellers.map((s) => ({ ...s.toJSON(), products: byId.get(String(s._id)) ?? 0 })));
+    res.json(
+      sellers.map((s) => ({
+        ...s.toJSON(),
+        products: byId.get(String(s._id)) ?? 0,
+        commissionRatePercent: commissionTierForUnits(s.feeUnitsSold).rate,
+      })),
+    );
+  }),
+);
+
+// Extrato item a item de toda comissão já cobrada — o que sustenta os números agregados que o
+// admin vê na tabela de vendedores e o vendedor vê no próprio painel. `?sellerId=` filtra um só.
+app.get(
+  '/api/admin/commission/ledger',
+  wrap(async (req, res) => {
+    const sellerId = typeof req.query.sellerId === 'string' && mongoose.isValidObjectId(req.query.sellerId) ? req.query.sellerId : undefined;
+    const filter = sellerId ? { seller: sellerId } : {};
+    const list = await CommissionLedgerEntry.find(filter).sort({ createdAt: -1 }).limit(500).populate('seller', 'name');
+    res.json(
+      list.map((entry) => {
+        const { seller, ...rest } = entry.toJSON() as any;
+        const isPopulated = seller && typeof seller === 'object';
+        return { ...rest, seller: isPopulated ? seller.name : 'Vendedor', sellerId: isPopulated ? String(seller.id ?? seller._id) : String(seller) };
+      }),
+    );
+  }),
+);
+
+app.get(
+  '/api/admin/withdrawals',
+  wrap(async (_req, res) => {
+    const list = await WithdrawalRequest.find().sort({ createdAt: -1 }).populate('seller', 'name email');
+    res.json(
+      list.map((w) => {
+        const { seller, ...rest } = w.toJSON() as any;
+        const isPopulated = seller && typeof seller === 'object';
+        return { ...rest, seller: isPopulated ? seller.name : 'Vendedor', sellerId: isPopulated ? String(seller.id ?? seller._id) : String(seller) };
+      }),
+    );
+  }),
+);
+
+const withdrawalResolveSchema = z.object({ status: z.enum(['pago', 'recusado']), note: z.string().trim().max(300).default('') });
+
+// "Pago" = o admin já mandou o Pix por fora (manual) e só registra aqui. "Recusado" devolve o
+// valor pro saldo disponível do vendedor (ex.: chave Pix errada, precisa corrigir e pedir de novo).
+app.patch(
+  '/api/admin/withdrawals/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const parsed = withdrawalResolveSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido de saque não encontrado' });
+    const withdrawal = await WithdrawalRequest.findById(id);
+    if (!withdrawal) return res.status(404).json({ message: 'Pedido de saque não encontrado' });
+    if (withdrawal.status !== 'pendente') return res.status(400).json({ message: 'Esse pedido já foi resolvido' });
+    withdrawal.status = parsed.data.status;
+    withdrawal.note = parsed.data.note;
+    withdrawal.resolvedAt = new Date();
+    await withdrawal.save();
+    if (parsed.data.status === 'recusado') {
+      await Seller.updateOne({ _id: withdrawal.seller }, { $inc: { balanceAvailable: withdrawal.amount } });
+    }
+    const seller = await Seller.findById(withdrawal.seller);
+    if (seller?.userId) {
+      void notify(seller.userId, {
+        icon: parsed.data.status === 'pago' ? '✅' : '⚠️',
+        title: parsed.data.status === 'pago' ? 'Saque pago' : 'Saque recusado',
+        body: parsed.data.status === 'pago' ? `${brl(withdrawal.amount)} enviado via Pix.` : parsed.data.note || 'Fale com o suporte para mais detalhes.',
+        link: '/vender/painel',
+      });
+    }
+    res.json(withdrawal.toJSON());
   }),
 );
 
@@ -870,9 +1444,231 @@ app.patch(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const wasDelivered = order.status === 'entregue';
     order.status = status.data;
     await order.save();
+    // "released" por grupo garante que isso é seguro mesmo se o PATCH repetir — só processa de
+    // novo o que ainda não foi liberado (ex.: um grupo cujo pagamento confirmou só depois).
+    if (status.data === 'entregue' && !wasDelivered && order.channel !== 'manual') {
+      await releaseDeliveredOrderGroups(order);
+    }
     res.json(order.toJSON());
+  }),
+);
+
+// Gera a etiqueta dos Correios de verdade pra um grupo de pagamento (ver docs/entrega-correios.md
+// pro fluxo completo explicado) — compra o frete usando o saldo da carteira do Melhor Envio e
+// devolve código de rastreio + link da etiqueta. Só faz sentido pra entrega quotedByCep, com o
+// grupo já pago, e uma vez só (não deixa comprar de novo se já tem rastreio).
+app.post(
+  '/api/admin/orders/:id/payment-groups/:sellerId/ship',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Grupo de pagamento não encontrado' });
+    if (group.status !== 'pago') return res.status(400).json({ message: 'Só é possível gerar etiqueta depois do pagamento confirmado' });
+    // Checa melhorEnvioId, não só trackingCode: o frete já foi pago mesmo se a etiqueta ainda
+    // estiver processando (ver "pending" em buyShippingLabel) — sem isso, clicar de novo compraria
+    // o frete uma segunda vez. Pra esses casos existe o botão "Verificar etiqueta" (endpoint abaixo).
+    if (group.melhorEnvioId) return res.status(400).json({ message: 'O frete desse grupo já foi comprado — use "Verificar etiqueta" pra ver se já ficou pronta' });
+
+    const settings = await getSettings();
+    if (!settings.melhorEnvioToken) return res.status(400).json({ message: 'Configure o token do Melhor Envio em Configurações antes' });
+    const delivery = settings.deliveryOptions.find((d) => d.id === order.deliveryId);
+    if (!delivery?.quotedByCep) return res.status(400).json({ message: 'Essa entrega não usa Correios/Melhor Envio' });
+
+    const buyer = await User.findById(order.buyer);
+    if (!buyer) return res.status(404).json({ message: 'Comprador não encontrado' });
+    if (!buyer.address?.zip || !buyer.address?.street) {
+      return res.status(400).json({ message: 'Comprador não tem endereço completo cadastrado — peça pra ele completar o endereço no perfil' });
+    }
+
+    // O pacote sai fisicamente de onde o vendedor está, não de um endereço fixo — pra loja
+    // oficial é o endereço da operação (Settings.origin*); pra vendedor avulso, a encomenda está
+    // na casa/loja dele, então usa o endereço do próprio perfil (User.address), não o da loja.
+    const seller = await Seller.findById(sellerId);
+    if (!seller) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    let from: { name: string; document: string; phone: string; email: string; zip: string; street: string; number: string; complement: string; neighborhood: string; city: string; state: string };
+    if (seller.isOfficial) {
+      if (!settings.originZip || !settings.originStreet) {
+        return res.status(400).json({ message: 'Endereço de origem da loja não está completo em Admin → Configurações' });
+      }
+      from = {
+        name: settings.originName,
+        document: settings.originDocument,
+        phone: settings.originPhone,
+        email: settings.originEmail,
+        zip: settings.originZip,
+        street: settings.originStreet,
+        number: settings.originNumber,
+        complement: settings.originComplement,
+        neighborhood: settings.originNeighborhood,
+        city: settings.originCity,
+        state: settings.originState,
+      };
+    } else {
+      const sellerUser = seller.userId ? await User.findById(seller.userId) : null;
+      if (!sellerUser || !sellerUser.address?.zip || !sellerUser.address?.street) {
+        return res.status(400).json({ message: 'Esse vendedor não tem endereço completo no perfil — peça pra ele preencher o endereço antes de gerar a etiqueta' });
+      }
+      from = {
+        name: sellerUser.name,
+        document: sellerUser.cpf || sellerUser.cnpj,
+        phone: sellerUser.phone,
+        email: sellerUser.email,
+        zip: sellerUser.address.zip,
+        street: sellerUser.address.street,
+        number: sellerUser.address.number,
+        complement: sellerUser.address.complement,
+        neighborhood: sellerUser.address.neighborhood,
+        city: sellerUser.city,
+        state: sellerUser.address.state,
+      };
+    }
+
+    const items = order.items.filter((it) => String(it.seller) === sellerId);
+    const insuranceValue = round2(items.reduce((n, it) => n + it.price * it.qty, 0));
+
+    try {
+      const label = await buyShippingLabel({
+        token: settings.melhorEnvioToken,
+        sandbox: settings.melhorEnvioSandbox,
+        from,
+        to: {
+          name: buyer.name,
+          document: buyer.cpf || buyer.cnpj,
+          phone: buyer.phone,
+          email: buyer.email,
+          zip: buyer.address.zip,
+          street: buyer.address.street,
+          number: buyer.address.number,
+          complement: buyer.address.complement,
+          neighborhood: buyer.address.neighborhood,
+          city: buyer.city,
+          state: buyer.address.state,
+        },
+        items: items.map((it) => ({ name: it.name, category: it.category, qty: it.qty, unitValue: it.price })),
+        insuranceValue,
+      });
+      group.melhorEnvioId = label.melhorEnvioId;
+      group.shippedAt = new Date();
+      if (!label.pending) {
+        group.trackingCode = label.trackingCode;
+        group.labelUrl = label.labelUrl;
+      }
+      await order.save();
+      if (seller.userId) {
+        void notify(
+          seller.userId,
+          label.pending
+            ? {
+                icon: '📦',
+                title: 'Frete pago — etiqueta sendo gerada',
+                body: `Pedido #${id.slice(-6).toUpperCase()} — o Melhor Envio está processando, confira seu painel em alguns minutos.`,
+                link: '/vender/painel',
+              }
+            : {
+                icon: '📦',
+                title: 'Etiqueta de envio pronta!',
+                body: `Pedido #${id.slice(-6).toUpperCase()} — imprima a etiqueta e poste nos Correios.`,
+                link: '/vender/painel',
+              },
+        );
+      }
+      res.json(await presentOrder(order));
+    } catch (err) {
+      res.status(502).json({ message: err instanceof Error ? err.message : 'Falha ao gerar etiqueta' });
+    }
+  }),
+);
+
+// Reconsulta um frete já comprado (melhorEnvioId existe, mas a etiqueta ainda não tinha ficado
+// pronta da última vez — ver "pending" em buyShippingLabel/checkShipmentStatus). Não compra de
+// novo, só pergunta pro Melhor Envio se já terminou de processar.
+app.post(
+  '/api/admin/orders/:id/payment-groups/:sellerId/refresh-tracking',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Grupo de pagamento não encontrado' });
+    if (!group.melhorEnvioId) return res.status(400).json({ message: 'Esse grupo ainda não teve frete comprado' });
+    if (group.trackingCode) return res.json(await presentOrder(order));
+
+    const settings = await getSettings();
+    if (!settings.melhorEnvioToken) return res.status(400).json({ message: 'Configure o token do Melhor Envio em Configurações antes' });
+    const status = await checkShipmentStatus({ token: settings.melhorEnvioToken, sandbox: settings.melhorEnvioSandbox, melhorEnvioId: group.melhorEnvioId });
+    if (status.ready) {
+      group.trackingCode = status.trackingCode;
+      group.labelUrl = status.labelUrl;
+      await order.save();
+    }
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Pega um link de download da etiqueta sempre fresco — o link que o Melhor Envio devolve é um S3
+// pré-assinado que expira em ~30min, então nunca dá pra confiar no `labelUrl` já salvo no banco
+// se o admin voltar pra olhar o pedido horas/dias depois. Sempre reconsulta na hora do clique
+// (nunca compra de novo — só pergunta o status de um frete que já existe).
+app.post(
+  '/api/admin/orders/:id/payment-groups/:sellerId/label-url',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Grupo de pagamento não encontrado' });
+    if (!group.melhorEnvioId) return res.status(400).json({ message: 'Esse grupo ainda não teve frete comprado' });
+    const settings = await getSettings();
+    if (!settings.melhorEnvioToken) return res.status(400).json({ message: 'Configure o token do Melhor Envio em Configurações antes' });
+    const status = await checkShipmentStatus({ token: settings.melhorEnvioToken, sandbox: settings.melhorEnvioSandbox, melhorEnvioId: group.melhorEnvioId });
+    if (!status.labelUrl) return res.status(400).json({ message: 'A etiqueta ainda não está pronta pra download' });
+    group.trackingCode = status.trackingCode;
+    group.labelUrl = status.labelUrl;
+    await order.save();
+    res.json({ labelUrl: status.labelUrl });
+  }),
+);
+
+// Marca que o vendedor REALMENTE levou o pacote na agência dos Correios — diferente de
+// comprar a etiqueta (isso só gasta o saldo do Melhor Envio, pode ter acontecido dias antes).
+// É esse campo (postedAt), não o da compra da etiqueta, que faz o pedido avançar pra "a_caminho"
+// (ver maybeShipOrder em commission.ts). O admin pode marcar aqui no lugar de qualquer vendedor;
+// o próprio vendedor também pode marcar pelo painel dele (ver PATCH /api/orders/:id/payment-groups/posted abaixo).
+app.post(
+  '/api/admin/orders/:id/payment-groups/:sellerId/posted',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Grupo de pagamento não encontrado' });
+    if (!group.trackingCode) return res.status(400).json({ message: 'Esse grupo ainda não tem etiqueta pronta' });
+    if (group.postedAt) return res.json(await presentOrder(order));
+    group.postedAt = new Date();
+    maybeShipOrder(order);
+    await order.save();
+    res.json(await presentOrder(order));
   }),
 );
 
@@ -900,6 +1696,7 @@ const deliveryOptionInput = z.object({
   fee: z.number().min(0).max(10_000),
   freeAbove: z.number().min(0).max(100_000).nullable().optional(),
   description: z.string().trim().max(200).default(''),
+  quotedByCep: z.boolean().default(false),
 });
 
 const settingsInput = z.object({
@@ -909,6 +1706,19 @@ const settingsInput = z.object({
   city: z.string().trim().max(80),
   instagramUrl: z.string().trim().max(200),
   whatsappCommunityUrl: z.string().trim().max(200),
+  melhorEnvioToken: z.string().trim().max(2000).default(''),
+  melhorEnvioSandbox: z.boolean().default(true),
+  originZip: z.string().trim().max(9).default(''),
+  originName: z.string().trim().max(120).default(''),
+  originDocument: z.string().trim().max(20).default(''),
+  originPhone: z.string().trim().max(20).default(''),
+  originEmail: z.string().trim().max(120).default(''),
+  originStreet: z.string().trim().max(120).default(''),
+  originNumber: z.string().trim().max(20).default(''),
+  originComplement: z.string().trim().max(80).default(''),
+  originNeighborhood: z.string().trim().max(80).default(''),
+  originCity: z.string().trim().max(80).default(''),
+  originState: z.string().trim().max(2).default(''),
 });
 
 app.get(
@@ -1044,12 +1854,37 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ message: 'Erro interno do servidor' });
 });
 
+// Rede de segurança do saldo de comissão: se ninguém marcar o pedido como entregue (comprador
+// sumiu, admin esqueceu), o vendedor não fica preso pra sempre — libera sozinho depois de alguns
+// dias (ver SAFETY_NET_DAYS em commission.ts). Roda no próprio processo (sem infra de cron nova):
+// uma vez no boot e depois a cada 6h: suficiente pra um prazo medido em dias, não minutos.
+// Junto dela roda a rede de segurança da ENTREGA: pedido "a caminho" que o comprador nunca
+// confirmou vira "entregue" sozinho depois do mesmo prazo, contado da postagem (ver
+// autoConfirmOverdueDeliveries).
+function scheduleCommissionSafetyNet() {
+  const run = () => {
+    releaseOverdueOrders()
+      .then(({ ordersChecked, groupsReleased }) => {
+        if (groupsReleased > 0) console.log(`[commission] rede de segurança: ${groupsReleased} grupo(s) liberado(s) em ${ordersChecked} pedido(s) vencido(s).`);
+      })
+      .catch((err) => console.error('[commission] falha na rede de segurança:', err.message ?? err));
+    autoConfirmOverdueDeliveries()
+      .then(({ ordersConfirmed }) => {
+        if (ordersConfirmed > 0) console.log(`[commission] rede de segurança: ${ordersConfirmed} pedido(s) marcado(s) como entregue sem confirmação do comprador.`);
+      })
+      .catch((err) => console.error('[commission] falha na rede de segurança de entrega:', err.message ?? err));
+  };
+  run();
+  setInterval(run, 6 * 60 * 60 * 1000);
+}
+
 async function main() {
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
   console.log('[db] MongoDB conectado');
   await seedIfEmpty();
   await backfillProductDefaults();
   await ensureAdmin();
+  scheduleCommissionSafetyNet();
   app.listen(config.port, () => {
     console.log(`API Itacaré TCG rodando em http://localhost:${config.port}`);
   });

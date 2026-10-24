@@ -10,7 +10,7 @@ interface CartValue {
   items: CartItem[];
   count: number;
   total: number;
-  add: (product: Product) => void;
+  add: (product: Product, qty?: number) => void;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
   clear: () => void;
@@ -41,13 +41,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       count: items.reduce((n, i) => n + i.qty, 0),
       total: items.reduce((n, i) => n + i.qty * i.product.price, 0),
-      add: (product) =>
+      add: (product, qty = 1) =>
         setItems((prev) => {
           const found = prev.find((i) => i.product.id === product.id);
           const max = Math.max(1, product.stock);
           return found
-            ? prev.map((i) => (i.product.id === product.id ? { ...i, qty: Math.min(max, i.qty + 1) } : i))
-            : [...prev, { product, qty: 1 }];
+            ? prev.map((i) => (i.product.id === product.id ? { ...i, qty: Math.min(max, i.qty + qty) } : i))
+            : [...prev, { product, qty: Math.min(max, qty) }];
         }),
       setQty: (id, qty) =>
         setItems((prev) =>
