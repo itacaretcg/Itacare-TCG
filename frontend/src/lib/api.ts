@@ -728,6 +728,15 @@ export const VARIANT_LABEL: Record<CardVariant, string> = {
   master_ball: 'Master Ball', dusk_ball: 'Dusk Ball', friend_ball: 'Friend Ball', energy_symbol: 'Energy Symbol',
 };
 
+/** Nome do produto decide a categoria de selado sozinho (o vendedor pode trocar depois) —
+ * mesmo heurístico usado tanto no "Novo anúncio" (SellerDashboard.pickCatalog) quanto no
+ * "Adicionar à minha loja" (AddToStoreModal), pra não duplicar o regex nos dois lugares. */
+export function guessSealedCategory(name: string): Category {
+  if (/box/i.test(name)) return 'box';
+  if (/booster|pack/i.test(name)) return 'booster';
+  return 'acessorio';
+}
+
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   pendente: 'Pendente',
   confirmado: 'Confirmado',

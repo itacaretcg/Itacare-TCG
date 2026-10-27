@@ -1,42 +1,106 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { api, type Product } from '../lib/api';
+import { Link, useParams } from 'react-router-dom';
+import { api, RARITY_LABEL, type Product, type ReferenceData } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { ProductRow } from '../components/ProductCard';
+import AddToStoreModal from '../components/AddToStoreModal';
 import PageTitle from '../components/PageTitle';
 import { UsersIcon } from '../components/Icons';
 
+type SellerCheck = 'checking' | 'none' | 'has-seller';
+
 /** "Mesma carta/produto, vários vendedores" — comparação de ofertas pelo catalogRef (igual
- * "Ver ofertas" do MyPcards), ordenada do menor pro maior preço (o backend já devolve assim). */
+ * "Ver ofertas" do MyPcards), ordenada do menor pro maior preço (o backend já devolve assim).
+ * Funciona mesmo quando ninguém vende ainda (busca global): nesse caso o backend resolve a
+ * referência direto na fonte externa, e aqui aparece só o botão "Adicionar à minha loja". */
 export default function ProductOffers() {
   const { catalogRef = '' } = useParams();
-  const [offers, setOffers] = useState<Product[] | null>(null);
+  const { user } = useAuth();
+  const [reference, setReference] = useState<ReferenceData | null | undefined>(undefined);
+  const [offers, setOffers] = useState<Product[]>([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [sellerCheck, setSellerCheck] = useState<SellerCheck>('checking');
+  const [addOpen, setAddOpen] = useState(false);
+
+  const load = () => {
+    setError('');
+    api.productOffers(catalogRef)
+      .then((r) => { setReference(r.reference); setOffers(r.offers); })
+      .catch((e: Error) => setError(e.message));
+  };
 
   useEffect(() => {
-    setOffers(null);
-    setError('');
-    api.productOffers(catalogRef).then(setOffers).catch((e: Error) => setError(e.message));
+    setReference(undefined);
+    setOffers([]);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogRef]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (!offers) return <p className="empty">Carregando...</p>;
+  useEffect(() => {
+    if (!user) { setSellerCheck('none'); return; }
+    setSellerCheck('checking');
+    api.mySeller().then(() => setSellerCheck('has-seller')).catch(() => setSellerCheck('none'));
+  }, [user]);
 
-  const name = offers[0]?.name ?? 'Produto';
+  if (error) return <p className="error">{error}</p>;
+  if (reference === undefined) return <p className="empty">Carregando...</p>;
 
   return (
     <section className="section">
       <PageTitle
         icon={<UsersIcon />}
-        title={name}
+        title={reference ? reference.name : 'Carta não encontrada'}
         subtitle={offers.length > 0 ? `${offers.length} vendedor${offers.length === 1 ? '' : 'es'} · do menor pro maior preço` : 'Nenhum vendedor ativo no momento'}
         backTo="/produtos"
       />
+
+      {!reference ? (
+        <p className="empty">Essa carta/produto não foi encontrado — o link pode estar errado ou desatualizado.</p>
+      ) : (
+        <div className="product-detail card">
+          <div className="thumb">
+            <img src={reference.imageUrl} alt={reference.name} />
+          </div>
+          <div>
+            <p className="kicker">{reference.setName}</p>
+            <h1>{reference.name}</h1>
+            {reference.number && <p className="muted">{reference.number}</p>}
+            {reference.rarity && reference.rarity !== 'common' && (
+              <span className="rarity-tag lg">{RARITY_LABEL[reference.rarity as keyof typeof RARITY_LABEL] ?? reference.rarity}</span>
+            )}
+
+            {notice && <p className="success">{notice}</p>}
+
+            {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
+              <Link to="/entrar" className="btn btn-blue">Entrar pra vender essa carta</Link>
+            ) : sellerCheck === 'none' ? (
+              <Link to="/vender" className="btn btn-blue">Abra sua loja pra vender essa carta</Link>
+            ) : (
+              <button type="button" className="btn btn-blue" onClick={() => setAddOpen(true)}>Adicionar à minha loja</button>
+            )}
+          </div>
+        </div>
+      )}
+
       {offers.length === 0 ? (
-        <p className="empty">Não há mais ofertas ativas pra esse produto.</p>
+        reference && <p className="empty">Não há nenhum vendedor ativo pra essa carta/produto ainda.</p>
       ) : (
         <div className="rows">
           {offers.map((p) => <ProductRow key={p.id} product={p} />)}
         </div>
+      )}
+
+      {addOpen && reference && (
+        <AddToStoreModal
+          reference={{ ...reference, catalogRef }}
+          onClose={() => setAddOpen(false)}
+          onDone={(saved) => {
+            setAddOpen(false);
+            setNotice(`"${saved.name}" adicionado à sua loja.`);
+            load();
+          }}
+        />
       )}
     </section>
   );

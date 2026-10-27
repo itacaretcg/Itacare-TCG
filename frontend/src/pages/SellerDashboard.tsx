@@ -5,8 +5,10 @@ import {
   ApiError,
   brl,
   CONDITION_LABEL,
+  guessSealedCategory,
   ORDER_STATUS_LABEL,
   RARITY_LABEL,
+  type BulkCreateResult,
   type CardHit,
   type CardType,
   type Category,
@@ -28,7 +30,7 @@ import CatalogPicker from '../components/CatalogPicker';
 import ImageZoom from '../components/ImageZoom';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
-import { EditIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { EditIcon, GridIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -57,8 +59,11 @@ const SEALED_CATEGORIES: { id: Category; label: string }[] = [
 const kindOf = (c: Category): ProductKind => (c === 'single' || c === 'deck' ? c : 'produto');
 
 /** Logo da loja — mesmo fluxo de upload do avatar do usuário (Profile.tsx), só que grava em
- * Seller.logoUrl em vez de User.avatarUrl. Sem logo, a vitrine mostra o ícone padrão de loja. */
-function SellerLogoPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
+ * Seller.logoUrl em vez de User.avatarUrl. Sem logo, a vitrine mostra o ícone padrão de loja.
+ * Vive dentro do banner "Painel de Vendedor" (PageTitle, slot `right`) — não é mais um painel
+ * próprio: era um painel inteiro só pra um círculo pequeno, ocupando uma linha inteira do
+ * painel sozinho logo abaixo dos cards de estatística. */
+function SellerLogo({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -79,20 +84,15 @@ function SellerLogoPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sel
   };
 
   return (
-    <div className="panel">
-      <div className="panel-head"><h3>Logo da loja</h3></div>
-      <p className="muted small">Aparece na sua vitrine pública e nos seus anúncios no catálogo.</p>
-      <div className="avatar-wrap">
-        <span className="avatar-big">
-          {seller.logoUrl ? <img src={seller.logoUrl} alt="" /> : <ShopIcon />}
-        </span>
-        <label className="avatar-edit-btn" aria-label="Trocar logo da loja">
-          <EditIcon />
-          <input type="file" accept="image/*" onChange={onLogoChange} disabled={busy} />
-        </label>
-      </div>
-      {busy && <p className="muted small">Enviando logo...</p>}
-      {error && <p className="error small" role="alert">{error}</p>}
+    <div className={`avatar-wrap${busy ? ' busy' : ''}`} title="Logo da loja — aparece na sua vitrine pública e nos seus anúncios">
+      <span className="avatar-big">
+        {seller.logoUrl ? <img src={seller.logoUrl} alt="" /> : <ShopIcon />}
+      </span>
+      <label className="avatar-edit-btn" aria-label="Trocar logo da loja">
+        <EditIcon />
+        <input type="file" accept="image/*" onChange={onLogoChange} disabled={busy} />
+      </label>
+      {error && <p className="error small seller-logo-error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -138,7 +138,7 @@ function CommissionPanel({ seller }: { seller: Seller }) {
 
   return (
     <div className="panel">
-      <div className="panel-head"><h3>Comissão e saldo</h3></div>
+      <div className="panel-head centered"><h3>Comissão e saldo</h3></div>
       <p className="muted small">Taxa só em produto lacrado e deck — carta avulsa nunca paga comissão.</p>
       <div className="stats">
         <div className="stat"><span className="stat-head">Sua taxa atual</span><strong>{(info.ratePercent * 100).toFixed(0)}%</strong></div>
@@ -171,8 +171,8 @@ function CommissionPanel({ seller }: { seller: Seller }) {
               {withdrawals.map((w) => (
                 <tr key={w.id}>
                   <td>{new Date(w.createdAt).toLocaleDateString('pt-BR')}</td>
-                  <td>{brl(w.amount)}</td>
-                  <td><span className={`pill ${WITHDRAWAL_STATUS_PILL[w.status]}`}>{w.status}</span></td>
+                  <td data-label="Valor">{brl(w.amount)}</td>
+                  <td data-label="Status"><span className={`pill ${WITHDRAWAL_STATUS_PILL[w.status]}`}>{w.status}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -249,7 +249,7 @@ function SalesPanel() {
 
   return (
     <div className="panel">
-      <div className="panel-head"><h3>Vendas</h3></div>
+      <div className="panel-head centered"><h3>Vendas</h3></div>
       {error && <p className="error small">{error}</p>}
       <div className="seller-order-list">
         {orders.map((o) => {
@@ -362,7 +362,7 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
 
   return (
     <div className="panel">
-      <div className="panel-head"><h3>Recebimento via Pix</h3></div>
+      <div className="panel-head centered"><h3>Recebimento via Pix</h3></div>
       <p className="muted small">
         Pra carta avulsa, usamos essa chave só pra gerar o QR Code de cobrança — o dinheiro cai direto na sua conta, a plataforma não participa.
         Já em produto lacrado e deck, é também pra essa chave que mandamos o Pix quando você solicita um saque do saldo liberado.
@@ -436,7 +436,7 @@ function SellerProductModal({
       imageUrl: p.imageUrl,
       imageZoomUrl: p.imageZoomUrl || p.imageUrl,
       catalogRef: `sealed:${p.id}`,
-      category: kind === 'produto' ? (/box/i.test(p.name) ? 'box' : /booster|pack/i.test(p.name) ? 'booster' : 'acessorio') : f.category,
+      category: kind === 'produto' ? guessSealedCategory(p.name) : f.category,
     }));
 
   const uploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -583,6 +583,110 @@ function SellerProductModal({
   );
 }
 
+type BulkRow = { uid: string; hit: CardHit; price: number; stock: number; condition: Condition };
+
+/** Cadastro em lote: só carta avulsa (nasce "ativa" direto, sem aprovação — ver backend).
+ * Busca uma carta por vez no mesmo CardPicker do anúncio normal, mas em vez de preencher um
+ * formulário só, cada escolha entra numa lista; o preço padrão só serve pra pré-preencher
+ * linhas novas, cada linha continua editável. Publica tudo de uma vez num POST só. */
+function BulkSingleModal({ onClose, onDone }: { onClose: () => void; onDone: (result: BulkCreateResult) => void }) {
+  const [defaultPrice, setDefaultPrice] = useState(0);
+  const [rows, setRows] = useState<BulkRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const addCard = (hit: CardHit) =>
+    setRows((list) => [...list, { uid: `${hit.id}-${Date.now()}-${Math.random()}`, hit, price: defaultPrice, stock: 1, condition: 'NM' }]);
+
+  const updateRow = <K extends keyof BulkRow>(uid: string, key: K, value: BulkRow[K]) =>
+    setRows((list) => list.map((r) => (r.uid === uid ? { ...r, [key]: value } : r)));
+
+  const removeRow = (uid: string) => setRows((list) => list.filter((r) => r.uid !== uid));
+
+  const submit = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const items = rows.map((r) => ({
+        name: r.hit.name, description: '', price: r.price, type: 'colorless' as CardType, condition: r.condition,
+        rarity: r.hit.rarity, setName: r.hit.set, cardNumber: r.hit.number, stock: r.stock,
+        imageUrl: r.hit.imageUrl, imageZoomUrl: r.hit.imageLarge, catalogRef: `card:${r.hit.id}`,
+      }));
+      const result = await api.bulkCreateProducts(items);
+      const failedUids = new Set(result.errors.map((e) => rows[e.index]?.uid));
+      setRows((list) => list.filter((r) => failedUids.has(r.uid)));
+      onDone(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível publicar o lote.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal labelledBy="bulk-single-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue">
+      <ModalHero titleId="bulk-single-modal-title" tone="blue" title="Cadastro em lote" subtitle="Carta avulsa: busque, ajuste preço/estoque e publique tudo de uma vez." icon={<GridIcon />} />
+
+      <div className="bulk-toolbar">
+        <label className="admin-field">
+          <span>Preço padrão (R$)</span>
+          <input type="number" min={0.01} step="0.01" value={defaultPrice} onChange={(e) => setDefaultPrice(Number(e.target.value))} />
+        </label>
+        <p className="muted small">Aplicado só às próximas cartas que você adicionar — cada uma continua editável depois de entrar na lista.</p>
+      </div>
+
+      <div className="admin-field wide card-finder-box">
+        <span>Buscar carta oficial</span>
+        <CardPicker onPick={addCard} />
+      </div>
+
+      <div className="bulk-list-section">
+        <h4 className="bulk-list-head">{rows.length > 0 ? `${rows.length} carta${rows.length === 1 ? '' : 's'} no lote` : 'Lote vazio'}</h4>
+        {rows.length === 0 ? (
+          <p className="muted small bulk-empty">Busque uma carta acima e clique nela pra começar a montar o lote.</p>
+        ) : (
+          <ul className="bulk-list">
+            {rows.map((r) => (
+              <li key={r.uid} className="bulk-row">
+                <span className="bulk-thumb"><img src={r.hit.imageUrl} alt="" /></span>
+                <div className="bulk-row-info">
+                  <strong>{r.hit.name}</strong>
+                  <span className="muted small">{r.hit.set} · {r.hit.number}</span>
+                </div>
+                <div className="bulk-row-fields">
+                  <label className="bulk-row-field">
+                    <span>Condição</span>
+                    <select value={r.condition} onChange={(e) => updateRow(r.uid, 'condition', e.target.value as Condition)}>
+                      {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+                    </select>
+                  </label>
+                  <label className="bulk-row-field narrow">
+                    <span>Preço</span>
+                    <input type="number" min={0.01} step="0.01" value={r.price} onChange={(e) => updateRow(r.uid, 'price', Number(e.target.value))} />
+                  </label>
+                  <label className="bulk-row-field narrow">
+                    <span>Qtd</span>
+                    <input type="number" min={1} max={9999} step={1} value={r.stock} onChange={(e) => updateRow(r.uid, 'stock', Number(e.target.value))} />
+                  </label>
+                </div>
+                <button type="button" className="icon-btn" onClick={() => removeRow(r.uid)} aria-label={`Remover ${r.hit.name}`}><TrashIcon /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {error && <p className="error">{error}</p>}
+      <div className="modal-actions">
+        <button type="button" className="btn btn-outline" onClick={onClose}>Fechar</button>
+        <button type="button" className="btn btn-blue" disabled={busy || rows.length === 0} onClick={submit}>
+          {busy ? 'Publicando…' : `Publicar ${rows.length || ''} anúncio${rows.length === 1 ? '' : 's'}`}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: () => void; onDelete: () => void }) {
   return (
     <tr>
@@ -590,10 +694,10 @@ function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: (
         <span className="mini-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <ProductArt category={product.category} type={product.type} />}</span>
         {product.name}
       </td>
-      <td>{brl(product.price)}</td>
-      <td>{product.stock}</td>
-      <td>{product.soldCount}</td>
-      <td><span className={`pill ${product.status}`}>{product.status}</span></td>
+      <td data-label="Preço">{brl(product.price)}</td>
+      <td data-label="Estoque">{product.stock}</td>
+      <td data-label="Vendidos">{product.soldCount}</td>
+      <td data-label="Status"><span className={`pill ${product.status}`}>{product.status}</span></td>
       <td className="row-actions">
         <button className="icon-btn" onClick={onEdit} aria-label={`Editar ${product.name}`}><EditIcon /></button>
         <button className="icon-btn" onClick={onDelete} aria-label={`Desativar ${product.name}`}><TrashIcon /></button>
@@ -607,6 +711,7 @@ export default function SellerDashboard() {
   const [seller, setSeller] = useState<Seller | null | 'none'>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
   const load = () => {
@@ -644,7 +749,13 @@ export default function SellerDashboard() {
 
   return (
     <section className="section">
-      <PageTitle icon={<ShopIcon />} title="Painel de Vendedor" subtitle={`Loja: ${seller.name} · ${seller.city}`} backTo="/perfil" />
+      <PageTitle
+        icon={<ShopIcon />}
+        title="Painel de Vendedor"
+        subtitle={`Loja: ${seller.name} · ${seller.city}`}
+        backTo="/perfil"
+        right={<SellerLogo seller={seller} onSaved={setSeller} />}
+      />
 
       <div className="stats seller-stats">
         <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{active}</strong></div>
@@ -658,8 +769,6 @@ export default function SellerDashboard() {
       </div>
 
       <div className="seller-dash">
-        <SellerLogoPanel seller={seller} onSaved={setSeller} />
-
         <SalesPanel />
 
         {!seller.isOfficial && <CommissionPanel seller={seller} />}
@@ -669,9 +778,14 @@ export default function SellerDashboard() {
         <div className="panel">
           <div className="panel-head">
             <h3>Meus anúncios</h3>
-            <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
-              <PlusIcon /> Novo anúncio
-            </button>
+            <div className="panel-head-actions">
+              <button type="button" className="btn btn-outline admin-add" onClick={() => setBulkOpen(true)}>
+                <GridIcon /> Cadastrar em lote
+              </button>
+              <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
+                <PlusIcon /> Novo anúncio
+              </button>
+            </div>
           </div>
           {notice && <p className="success">{notice}</p>}
           <div className="table-wrap">
@@ -695,9 +809,28 @@ export default function SellerDashboard() {
           product={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
+            const isNew = editing === 'new';
             setEditing(null);
             load();
-            setNotice(editing === 'new' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" atualizado.`);
+            if (!isNew) setNotice(`"${saved.name}" atualizado.`);
+            else setNotice(saved.status === 'pendente' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" publicado.`);
+          }}
+        />
+      )}
+
+      {bulkOpen && (
+        <BulkSingleModal
+          onClose={() => setBulkOpen(false)}
+          onDone={(result) => {
+            load();
+            if (result.errors.length === 0) setBulkOpen(false);
+            setNotice(
+              result.created.length === 0
+                ? 'Nenhuma carta foi publicada — confira os erros no lote.'
+                : result.errors.length === 0
+                  ? `${result.created.length} carta${result.created.length === 1 ? '' : 's'} publicada${result.created.length === 1 ? '' : 's'}.`
+                  : `${result.created.length} publicada${result.created.length === 1 ? '' : 's'}, ${result.errors.length} com erro — corrija e envie de novo.`,
+            );
           }}
         />
       )}
