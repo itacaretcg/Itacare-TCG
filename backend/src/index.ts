@@ -587,7 +587,7 @@ const productSchema = z.object({
 
 app.get(
   '/api/cards/search',
-  requireAuth,
+  limiter(100, 60_000),
   wrap(async (req, res) => {
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
     if (!parsed.success) return res.json([]);
@@ -599,7 +599,7 @@ app.get(
 // scripts/sync-sealed-products.ts (precisa ter rodado ao menos uma vez pra ter o que buscar).
 app.get(
   '/api/catalog/search',
-  requireAuth,
+  limiter(100, 60_000),
   wrap(async (req, res) => {
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
     if (!parsed.success) return res.json([]);
