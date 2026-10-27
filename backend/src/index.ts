@@ -239,23 +239,29 @@ app.get(
       };
     } else {
       // Ninguém vende ainda: resolve a referência direto na fonte (só o primeiro ":" separa o
-      // tipo do id — ids de ptcg:/tcgdex: têm ":" dentro deles).
-      const sep = ref.indexOf(':');
-      const prefix = sep === -1 ? '' : ref.slice(0, sep);
-      const rawId = sep === -1 ? '' : ref.slice(sep + 1);
-      if (prefix === 'card') {
-        const hit = await resolveCardById(rawId);
-        if (hit) {
-          reference = {
-            name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageLarge, setName: hit.set,
-            number: hit.number, rarity: hit.rarity, refType: 'card',
-          };
+      // tipo do id — ids de ptcg:/tcgdex: têm ":" dentro deles). try/catch como última rede: se
+      // a fonte externa devolver algo com formato inesperado que nem o guard de resolveCardById
+      // previu, vira "não encontrado" em vez de 500 — Review Focus explícito do plano.
+      try {
+        const sep = ref.indexOf(':');
+        const prefix = sep === -1 ? '' : ref.slice(0, sep);
+        const rawId = sep === -1 ? '' : ref.slice(sep + 1);
+        if (prefix === 'card') {
+          const hit = await resolveCardById(rawId);
+          if (hit) {
+            reference = {
+              name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageLarge, setName: hit.set,
+              number: hit.number, rarity: hit.rarity, refType: 'card',
+            };
+          }
+        } else if (prefix === 'sealed') {
+          const hit = await resolveSealedById(rawId);
+          if (hit) {
+            reference = { name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageZoomUrl, setName: hit.setName, refType: 'sealed' };
+          }
         }
-      } else if (prefix === 'sealed') {
-        const hit = await resolveSealedById(rawId);
-        if (hit) {
-          reference = { name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageZoomUrl, setName: hit.setName, refType: 'sealed' };
-        }
+      } catch {
+        reference = null;
       }
     }
 

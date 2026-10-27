@@ -44,6 +44,10 @@ type TcgdexFull = {
 };
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
+// Rota anônima desde a Task 3 (busca pública) — sem teto, cada termo de busca único vira uma
+// entrada que nunca sai (expirada ou não) até o processo reiniciar. Teto simples: estoura o
+// mais velho (Map preserva ordem de inserção) quando passa de MAX_CACHE_ENTRIES.
+const MAX_CACHE_ENTRIES = 1000;
 const cache = new Map<string, { at: number; value: CardSearchResult[] }>();
 
 const __filename = fileURLToPath(import.meta.url);
@@ -299,6 +303,7 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     .slice(0, 40)
     .map((card) => ({ ...card, rarity: mapRarity(card.rarity) }));
 
+  if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
   cache.set(key, { at: Date.now(), value });
   return value;
 }
@@ -313,10 +318,13 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
 export async function resolveCardById(id: string): Promise<CardSearchResult | null> {
   if (id.startsWith('ptcg:')) {
     const raw = id.slice('ptcg:'.length);
+    if (!raw) return null;
     const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
+    // A API devolve uma LISTA (não um erro) pra um id que não bate com nenhuma carta, em vez de
+    // 404 — por isso o formato da resposta precisa ser conferido, não só se ela veio.
     const res = await getJson<{ data: PokemonTcgCard }>(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(raw)}`, headers);
-    if (!res?.data) return null;
-    const c = res.data;
+    const c = res?.data;
+    if (!c || Array.isArray(c) || !c.set || !c.images) return null;
     return {
       id,
       name: c.name,
@@ -331,6 +339,7 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
 
   if (id.startsWith('tcgdex:')) {
     const raw = id.slice('tcgdex:'.length);
+    if (!raw) return null;
     const d = await getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(raw)}`);
     if (!d || !d.image) return null;
     const mapped = mapTcgdexFull(d);

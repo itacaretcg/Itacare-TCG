@@ -134,11 +134,13 @@ roda em `api.catalogSearch` + `api.cardSearch` em paralelo e cada resultado é s
 
 Quem tem loja vê o botão na ficha (`ProductOffers.tsx`) e abre um modal com
 preço/estoque/condição (só carta)/idioma/versão — o mesmo `POST /api/products` de sempre,
-só que pré-preenchido com os dados da referência (nome, imagem, coleção, `catalogRef`). Depois de
-publicar, a lista de ofertas da própria página recarrega (sem reload manual) e o item passa a
-aparecer em "Meus anúncios" no painel. Duplicidade é permitida de propósito — o mesmo vendedor
-pode ter mais de um anúncio pro mesmo `catalogRef` (por exemplo, lotes com condição/preço
-diferentes); a lista de ofertas simplesmente mostra os dois, ordenados por preço.
+só que pré-preenchido com os dados da referência (nome, imagem, coleção, `catalogRef`). A lista
+de ofertas da própria página recarrega sem reload manual, mas o item só aparece nela e em "Meus
+anúncios" se nasceu `ativo` — carta avulsa (`single`) sempre nasce assim, produto lacrado/deck
+(categoria de comissão, `isFeeCategory`) nasce `pendente` até o admin aprovar, e o aviso muda de
+acordo ("enviado para aprovação" em vez de "adicionado"). Duplicidade é permitida de propósito —
+o mesmo vendedor pode ter mais de um anúncio pro mesmo `catalogRef` (por exemplo, lotes com
+condição/preço diferentes); a lista de ofertas simplesmente mostra os dois, ordenados por preço.
 
 ### `cardLanguage` / `variant`
 

@@ -97,7 +97,14 @@ export default function ProductOffers() {
           onClose={() => setAddOpen(false)}
           onDone={(saved) => {
             setAddOpen(false);
-            setNotice(`"${saved.name}" adicionado à sua loja.`);
+            // Produto lacrado/deck entra "pendente" até o admin aprovar (ver isFeeCategory no
+            // backend) — não aparece na lista de ofertas abaixo até lá, então o aviso precisa
+            // dizer isso, senão parece que sumiu.
+            setNotice(
+              saved.status === 'pendente'
+                ? `"${saved.name}" enviado para aprovação — aparece nas ofertas assim que for aprovado.`
+                : `"${saved.name}" adicionado à sua loja.`,
+            );
             load();
           }}
         />

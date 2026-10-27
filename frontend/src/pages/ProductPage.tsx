@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, brl, CONDITION_LABEL, RARITY_LABEL, type Product } from '../lib/api';
-import { OffersBadge, Thumb, WishlistButton } from '../components/ProductCard';
+import { OffersBadge, Thumb, WishlistButton, langVariantLabel } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
 import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
@@ -59,6 +59,7 @@ export default function ProductPage() {
             <span className="badge-group">
               <span className="cond-tag lg" title="Condição">{product.condition} · {CONDITION_LABEL[product.condition]}</span>
               {product.rarity !== 'common' && <span className="rarity-tag lg">{RARITY_LABEL[product.rarity]}</span>}
+              {langVariantLabel(product) && <span className="cond-tag lg">{langVariantLabel(product)}</span>}
             </span>
           </p>
           <p>{product.description || 'Sem descrição adicional.'}</p>

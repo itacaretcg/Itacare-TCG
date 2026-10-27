@@ -93,6 +93,10 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
 };
 
 /** Limite simples em memória por IP (suficiente para uma instância só). */
+// Teto por instância de limiter — rotas públicas (busca, sem login) recebem IP de qualquer
+// visitante, então o Map de hits cresceria sem limite com IPs que passaram só uma vez.
+const MAX_LIMITER_ENTRIES = 5000;
+
 export const limiter = (max: number, windowMs: number): RequestHandler => {
   const hits = new Map<string, { n: number; reset: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
@@ -100,6 +104,7 @@ export const limiter = (max: number, windowMs: number): RequestHandler => {
     const key = req.ip ?? 'unknown';
     const entry = hits.get(key);
     if (!entry || entry.reset < now) {
+      if (hits.size >= MAX_LIMITER_ENTRIES) hits.delete(hits.keys().next().value!);
       hits.set(key, { n: 1, reset: now + windowMs });
       return next();
     }

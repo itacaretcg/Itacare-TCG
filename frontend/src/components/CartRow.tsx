@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { brl, type Product } from '../lib/api';
-import ProductArt from './Art';
+import { Thumb } from './ProductCard';
 import { MinusIcon, PlusIcon, TrashIcon } from './Icons';
 
 /** Linha de item do carrinho — usada na página /carrinho e na sidebar (CartDrawer). */
@@ -17,8 +17,8 @@ export default function CartRow({
 }) {
   return (
     <article className="card row-card cart-row">
-      <Link to={`/produtos/${product.id}`} className="thumb" aria-label={product.name}>
-        <ProductArt category={product.category} type={product.type} />
+      <Link to={`/produtos/${product.id}`} aria-label={product.name}>
+        <Thumb product={product} />
       </Link>
       <div className="row-info">
         <Link to={`/produtos/${product.id}`}><strong>{product.name}</strong></Link>

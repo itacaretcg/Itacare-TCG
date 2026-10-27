@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { brl, CONDITION_LABEL, RARITY_LABEL, type Product } from '../lib/api';
+import { brl, CONDITION_LABEL, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { useWishlist } from '../lib/wishlist';
@@ -25,6 +25,16 @@ export function Thumb({ product, zoom = false }: { product: Product; zoom?: bool
   );
 }
 
+/** Idioma/versão só valem a pena mostrar quando saem do padrão — senão toda carta ganhava um
+ * rótulo "Normal" sem informar nada. É o que diferencia duas ofertas da mesma carta além do
+ * preço (ex.: a mesma carta em JP + Reverse Holo vs. EN + Normal). */
+export function langVariantLabel(product: Product): string {
+  const parts: string[] = [];
+  if (product.cardLanguage) parts.push(LANGUAGE_LABEL[product.cardLanguage as Language] ?? product.cardLanguage);
+  if (product.variant && product.variant !== 'normal') parts.push(VARIANT_LABEL[product.variant as CardVariant] ?? product.variant);
+  return parts.join(' · ');
+}
+
 /** Botão de coração: fica escondido para visitantes (favoritar exige conta). */
 export function WishlistButton({ product, className = '' }: { product: Product; className?: string }) {
   const { user } = useAuth();
@@ -46,10 +56,6 @@ export function WishlistButton({ product, className = '' }: { product: Product; 
     </button>
   );
 }
-
-const RARITY_CLASS: Record<Product['rarity'], string> = {
-  common: '', uncommon: '', rare: 'r-rare', holo: 'r-holo', ultra: 'r-ultra', secret: 'r-secret',
-};
 
 /** "Mesma carta/produto, vários vendedores" (igual MyPcards) — só aparece quando o anúncio veio
  * do buscador (tem catalogRef) e tem mais de um vendedor ativo vendendo a mesma coisa. */
@@ -99,6 +105,7 @@ function AddToCart({ product, compact = false }: { product: Product; compact?: b
 
 export default function ProductCard({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const lowStock = product.stock > 0 && product.stock <= 2;
+  const langVariant = langVariantLabel(product);
   return (
     <article className="card product-card">
       <Link to={`/produtos/${product.id}`} className="product-card-media">
@@ -115,6 +122,7 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
       </Link>
       <p className="meta-line">
         <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
+        {langVariant && <span className="muted small">{langVariant}</span>}
         <span className="muted">{product.seller}</span>
       </p>
       <p className="price">{brl(product.price)}</p>
@@ -128,6 +136,7 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
 /** Versão em linha do card, pro alternador grid/lista do catálogo — mesma ação de comprar
  * direto, só que num formato mais denso/escaneável (igual "Últimas ofertas locais" na Home). */
 export function ProductRow({ product }: { product: Product }) {
+  const langVariant = langVariantLabel(product);
   return (
     <article className="card row-card product-row">
       <Link to={`/produtos/${product.id}`} className="row-thumb-link">
@@ -136,7 +145,8 @@ export function ProductRow({ product }: { product: Product }) {
       <div className="row-info">
         <Link to={`/produtos/${product.id}`}><strong title={product.name}>{product.name}</strong></Link>
         <span className="muted">
-          <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span> {product.seller}
+          <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
+          {langVariant && <> · {langVariant}</>} · {product.seller}
         </span>
         <span className="price">{brl(product.price)}</span>
         <OffersBadge product={product} />

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError, type PixKeyType } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -21,6 +21,11 @@ const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
 /**
  * Abrir loja exige conta (protegida pelo <RequireAuth> em App.tsx): a loja fica vinculada
  * ao usuário logado e vira o dono do painel de vendedor.
+ *
+ * Quem já tem loja não vê esse formulário de novo: o botão "Vender" do menu sempre aponta
+ * pra cá (ele não sabe se o usuário já é vendedor), então essa página checa sozinha e manda
+ * quem já tem loja direto pro painel — sem isso, clicar em "Vender" de novo caía num
+ * "abra sua loja" sem sentido pra quem já vende.
  */
 export default function SellerSignup() {
   const { user } = useAuth();
@@ -28,8 +33,16 @@ export default function SellerSignup() {
   const [form, setForm] = useState({ city: 'Itacaré', bio: '', pixKey: '', pixKeyType: 'random' as PixKeyType });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checkingSeller, setCheckingSeller] = useState(true);
 
-  if (!user) return null;
+  useEffect(() => {
+    if (!user) return;
+    api.mySeller()
+      .then(() => navigate('/vender/painel', { replace: true }))
+      .catch(() => setCheckingSeller(false));
+  }, [user, navigate]);
+
+  if (!user || checkingSeller) return null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
