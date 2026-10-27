@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { api, type CardHit } from '../lib/api';
+import { api, RARITY_CLASS, RARITY_LABEL, type CardHit } from '../lib/api';
+import { groupBySet } from '../lib/groupBySet';
 import ImageZoom from './ImageZoom';
 import { SearchIcon } from './Icons';
 
 /**
  * Busca de carta oficial: número (ex.: 025/165), nome (inglês ou português), ilustrador ou
  * nome + promo. Quem vende escolhe a carta e o nome, coleção, raridade e imagem vêm prontos.
+ * Agrupado por coleção (igual um álbum) e com a mesma cor de raridade usada no catálogo —
+ * pra reconhecer o valor da carta de relance, em vez de uma lista branca sem hierarquia.
  */
 export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void }) {
   const [q, setQ] = useState('');
@@ -60,18 +63,28 @@ export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void
       {error && <p className="error card-picker-status">{error}</p>}
       {!busy && searched && results.length === 0 && <p className="muted card-picker-status">Nenhuma carta encontrada para "{searched}".</p>}
       {results.length > 0 && (
-        <ul className="card-picker-grid">
-          {results.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="card-pick" onClick={() => onPick(c)}>
-                <img src={c.imageUrl} alt="" loading="lazy" />
-                <span className="card-pick-name">{c.name}</span>
-                <span className="card-pick-meta">{c.set} · {c.number}</span>
-              </button>
-              <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
-            </li>
+        <div className="card-picker-results">
+          {groupBySet(results, (h) => h.set, 'Outras edições').map(([set, hits]) => (
+            <section key={set} className="card-picker-group">
+              <h4 className="card-picker-group-label">{set}</h4>
+              <ul className="card-picker-grid">
+                {hits.map((c) => (
+                  <li key={c.id} className={RARITY_CLASS[c.rarity]}>
+                    <button type="button" className="card-pick" onClick={() => onPick(c)}>
+                      <span className="card-pick-art">
+                        <img src={c.imageUrl} alt="" loading="lazy" />
+                        {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
+                      </span>
+                      <span className="card-pick-name">{c.name}</span>
+                      <span className="card-pick-meta">{c.number}</span>
+                    </button>
+                    <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

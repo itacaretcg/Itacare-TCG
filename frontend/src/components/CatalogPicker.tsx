@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type CatalogHit } from '../lib/api';
+import { groupBySet } from '../lib/groupBySet';
 import ImageZoom from './ImageZoom';
 import { SearchIcon } from './Icons';
 
@@ -7,6 +8,7 @@ import { SearchIcon } from './Icons';
  * Busca de produto lacrado (booster, box, acessório) no catálogo da TCGplayer espelhado em
  * nosso banco (ver backend/scripts/sync-sealed-products.ts). Nome e coleção vêm em inglês —
  * o vendedor pode ajustar o nome depois de escolher, se preferir um título em português.
+ * Agrupado por coleção, no mesmo visual do buscador de carta avulsa (CardPicker).
  */
 export default function CatalogPicker({ onPick }: { onPick: (hit: CatalogHit) => void }) {
   const [q, setQ] = useState('');
@@ -63,18 +65,26 @@ export default function CatalogPicker({ onPick }: { onPick: (hit: CatalogHit) =>
         <p className="muted card-picker-status">Nenhum produto encontrado para "{searched}" — tente um termo mais curto ou em inglês.</p>
       )}
       {results.length > 0 && (
-        <ul className="card-picker-grid">
-          {results.map((p) => (
-            <li key={p.id}>
-              <button type="button" className="card-pick" onClick={() => onPick(p)}>
-                <img src={p.imageUrl} alt="" loading="lazy" />
-                <span className="card-pick-name">{p.name}</span>
-                <span className="card-pick-meta">{p.setName}</span>
-              </button>
-              <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || undefined} alt={`${p.name} · ${p.setName}`} className="card-pick-zoom" />
-            </li>
+        <div className="card-picker-results">
+          {groupBySet(results, (h) => h.setName, 'Outros produtos').map(([set, hits]) => (
+            <section key={set} className="card-picker-group">
+              <h4 className="card-picker-group-label">{set}</h4>
+              <ul className="card-picker-grid">
+                {hits.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="card-pick" onClick={() => onPick(p)}>
+                      <span className="card-pick-art">
+                        <img src={p.imageUrl} alt="" loading="lazy" />
+                      </span>
+                      <span className="card-pick-name">{p.name}</span>
+                    </button>
+                    <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || undefined} alt={`${p.name} · ${p.setName}`} className="card-pick-zoom" />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
