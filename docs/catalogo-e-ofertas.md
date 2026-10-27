@@ -59,6 +59,18 @@ mudar o nome manualmente sem buscar de novo — ele continua "vinculado" à cart
 originalmente. Não constrói validação pra isso de propósito (edge case raro, não vale a
 complexidade agora).
 
+**Atenção antes de produção — formato de `card:<id>` mudou:** até a feat(ofertas)/resolve carta
+por id exato (prefixo `card:ptcg:...`/`card:tcgdex:...`), `CardPicker` gravava `card:<id cru>`,
+sem prefixo — necessário porque ids do pokemontcg.io e do Tcgdex podem colidir (ex.: `base1-1`
+em ambas as fontes). Hoje (banco de dev) não existe nenhum `Product` real com o formato antigo —
+só havia 2 fixtures de teste (`card:test-charizard-xyz`, já removidos). Mas se este app já tiver
+ido a produção com vendedores reais antes dessa mudança, rode uma migração (`Product.updateMany`
+reescrevendo `catalogRef` que bate em `^card:` mas não em `^card:(ptcg:|tcgdex:)` nem é um id do
+catálogo local JP, pro prefixo certo) antes do primeiro deploy — sem isso, a mesma carta vendida
+antes e depois da mudança vira dois grupos de oferta diferentes, e a ficha de referência
+(`/produtos/ofertas/:catalogRef`) não acha a carta quando ninguém mais vende o `catalogRef`
+antigo.
+
 ### Como a contagem é calculada
 
 `attachOffers()` em `index.ts`: dado uma lista de produtos já apresentados (`presentProduct`),
