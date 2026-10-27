@@ -6,14 +6,18 @@ import {
   brl,
   CONDITION_LABEL,
   guessSealedCategory,
+  LANGUAGE_LABEL,
   ORDER_STATUS_LABEL,
   RARITY_LABEL,
+  VARIANT_LABEL,
   type BulkCreateResult,
   type CardHit,
   type CardType,
+  type CardVariant,
   type Category,
   type CatalogHit,
   type Condition,
+  type Language,
   type PaymentStatus,
   type PixKeyType,
   type Product,
@@ -35,6 +39,8 @@ import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
+const LANGUAGES: Language[] = ['pt', 'en', 'jp'];
+const VARIANTS: CardVariant[] = ['normal', 'reverse_holo', 'foil', 'poke_ball', 'master_ball', 'dusk_ball', 'friend_ball', 'energy_symbol'];
 const TYPE_LABEL: Record<CardType, string> = {
   grass: 'Planta', fire: 'Fogo', water: 'Água', lightning: 'Elétrico', psychic: 'Psíquico',
   fighting: 'Lutador', darkness: 'Sombrio', metal: 'Metal', colorless: 'Incolor',
@@ -406,10 +412,12 @@ function SellerProductModal({
           type: product.type, condition: product.condition, rarity: product.rarity, setName: product.setName,
           cardNumber: product.cardNumber, imageUrl: product.imageUrl, imageZoomUrl: product.imageZoomUrl,
           catalogRef: product.catalogRef, stock: product.stock,
+          cardLanguage: product.cardLanguage, variant: product.variant || 'normal',
         }
       : {
           name: '', description: '', price: 0, category: 'single', type: 'colorless', condition: 'NM', rarity: 'common',
           setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', catalogRef: '', stock: 1,
+          cardLanguage: '', variant: 'normal',
         },
   );
   const [busy, setBusy] = useState(false);
@@ -517,6 +525,11 @@ function SellerProductModal({
           <label className="admin-field">Coleção / set
             <input maxLength={80} value={form.setName} onChange={(e) => set('setName', e.target.value)} />
           </label>
+          <label className="admin-field">Idioma
+            <select value={form.cardLanguage ?? ''} onChange={(e) => set('cardLanguage', e.target.value)}>
+              {(['', ...LANGUAGES] as (Language | '')[]).map((l) => <option key={l} value={l}>{LANGUAGE_LABEL[l]}</option>)}
+            </select>
+          </label>
           {kind === 'single' && (
             <>
               <label className="admin-field">Número na coleção
@@ -530,6 +543,11 @@ function SellerProductModal({
               <label className="admin-field">Raridade
                 <select value={form.rarity} onChange={(e) => set('rarity', e.target.value as Rarity)}>
                   {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+                </select>
+              </label>
+              <label className="admin-field">Versão
+                <select value={form.variant ?? 'normal'} onChange={(e) => set('variant', e.target.value)}>
+                  {VARIANTS.map((v) => <option key={v} value={v}>{VARIANT_LABEL[v]}</option>)}
                 </select>
               </label>
             </>
