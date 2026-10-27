@@ -79,8 +79,7 @@ a cada salvamento.
 
 - `OffersBadge` (`ProductCard.tsx`, exportado) — selo "N vendedores · a partir de R$X", só
   quando `offersCount > 1`. Usado em `ProductCard`, `ProductRow` e `ProductPage.tsx`.
-- `GET /api/products/offers/:catalogRef` — lista todos os anúncios ativos daquele catalogRef,
-  ordenados por preço crescente.
+- `GET /api/products/offers/:catalogRef` — ver seção 6 abaixo, o contrato mudou.
 - `/produtos/ofertas/:catalogRef` (`ProductOffers.tsx`) — página de comparação, reaproveita
   `ProductRow` (cada linha já é "comprar direto", então a comparação já sai com ação).
 
@@ -92,3 +91,61 @@ a cada salvamento.
   arriscado — ambiguidade de qual imagem priorizar, quebra a navegação atual — e não foi feito.
   Se for fazer depois, pensar em: qual anúncio "representa" o grupo na grade (o mais barato? o
   mais recente?), e o que acontece quando o representante é desativado.
+
+## 6. Busca global e "Adicionar à minha loja" direto da ficha
+
+Antes, `/produtos/ofertas/:catalogRef` só existia pra cartas/produtos que **já tinham** vendedor
+— sem oferta nenhuma, a página não tinha o que mostrar. Agora a ficha existe mesmo sem vendedor
+nenhum, igual o "Ver detalhes" do MyPcards: a referência (nome, imagem, coleção) é resolvida
+direto na fonte externa, e quem tem loja pode ser o primeiro a anunciar ali mesmo.
+
+### Contrato novo de `GET /api/products/offers/:catalogRef`
+
+Deixou de devolver só `Product[]` — agora é `{ reference: ReferenceData | null, offers:
+Product[] }`. `reference` traz o que a ficha precisa pra desenhar o cabeçalho (nome, imagem,
+coleção, número, raridade, `refType: 'card' | 'sealed'`) **mesmo com `offers` vazio**:
+
+- Se já existe pelo menos uma oferta ativa, `reference` é montado a partir da primeira (mais
+  barata) — nenhuma chamada extra.
+- Se `offers` está vazio, o backend separa o prefixo do `catalogRef` (`card:` ou `sealed:`) e
+  resolve direto na fonte: `resolveCardById` (`cardSearch.ts`, entende os três formatos de id —
+  `ptcg:`, `tcgdex:` e o catálogo local JP) ou `resolveSealedById` (`sealedCatalog.ts`, busca por
+  `_id` do `SealedProduct`). `reference: null` só acontece quando nem isso resolve (id inválido
+  ou já removido da fonte) — a página mostra "não encontrado".
+- Falha da API externa durante a resolução (fora do ar, timeout) é absorvida como `null`
+  silencioso, igual o resto de `cardSearch.ts` — a ficha cai pra "não encontrado" em vez de 500.
+
+### Busca pública
+
+`GET /api/cards/search` e `GET /api/catalog/search` deixaram de exigir login — são a base da
+busca global (seção abaixo) e da ficha sem vendedor. Ganharam rate limit por IP (`limiter` de
+`auth.ts`): 100 buscas/min cada. O endpoint de resolução de referência
+(`/products/offers/:catalogRef`) também ganhou limite próprio, 30/min — mais apertado porque cada
+chamada pode disparar uma consulta à API externa.
+
+### Busca global (`/busca`, `GlobalSearch.tsx`)
+
+Seletor "Itacaré TCG" / "Catálogo global" ao lado da busca da Home (`Scene.tsx`, estado local
+`searchMode`, default `'local'` — quem não mexe não percebe diferença). No modo global, a busca
+roda em `api.catalogSearch` + `api.cardSearch` em paralelo e cada resultado é só um link pra
+`/produtos/ofertas/:catalogRef` — não cadastra nada, só navega pra ficha.
+
+### "Adicionar à minha loja" (`AddToStoreModal.tsx`)
+
+Quem tem loja vê o botão na ficha (`ProductOffers.tsx`) e abre um modal com
+preço/estoque/condição (só carta)/idioma/versão — o mesmo `POST /api/products` de sempre,
+só que pré-preenchido com os dados da referência (nome, imagem, coleção, `catalogRef`). Depois de
+publicar, a lista de ofertas da própria página recarrega (sem reload manual) e o item passa a
+aparecer em "Meus anúncios" no painel. Duplicidade é permitida de propósito — o mesmo vendedor
+pode ter mais de um anúncio pro mesmo `catalogRef` (por exemplo, lotes com condição/preço
+diferentes); a lista de ofertas simplesmente mostra os dois, ordenados por preço.
+
+### `cardLanguage` / `variant`
+
+Dois campos novos em `Product` (schema + zod), ambos opcionais com default: `cardLanguage` (`''`
+| `'pt'` | `'en'` | `'jp'`) e `variant` (`'normal'` | `'reverse_holo'` | `'foil'` | `'poke_ball'`
+| `'master_ball'` | `'dusk_ball'` | `'friend_ball'` | `'energy_symbol'`, default `'normal'`).
+`variant` só faz sentido pra carta avulsa — o form (`SellerProductModal`) esconde o select
+quando a categoria não é `single`. **Cuidado ao adicionar campo novo em `Product`:** `language` é
+nome reservado pelo MongoDB pra override de índice de texto (o schema já tem `.index({name:
+'text', description: 'text'})`) — por isso o campo se chama `cardLanguage`, não `language`.
