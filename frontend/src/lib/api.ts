@@ -12,6 +12,9 @@ export type CardType =
 export type ProductStatus = 'ativo' | 'pendente' | 'inativo';
 export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'ultra' | 'secret';
+export type Language = 'pt' | 'en' | 'jp';
+export type CardVariant =
+  'normal' | 'reverse_holo' | 'foil' | 'poke_ball' | 'master_ball' | 'dusk_ball' | 'friend_ball' | 'energy_symbol';
 export type OrderStatus = 'pendente' | 'confirmado' | 'a_caminho' | 'entregue' | 'cancelado';
 
 export interface Product {
@@ -23,6 +26,8 @@ export interface Product {
   type: CardType;
   condition: Condition;
   rarity: Rarity;
+  cardLanguage: string;
+  variant: string;
   setName: string;
   cardNumber: string;
   imageUrl: string;
@@ -343,12 +348,33 @@ export interface SellerProductInput {
   type: CardType;
   condition: Condition;
   rarity: Rarity;
+  // Opcionais de verdade: o backend já tem default pra quem não manda (ver zod em index.ts) —
+  // exigir aqui quebraria todo formulário que ainda não foi atualizado pra escolher os dois.
+  cardLanguage?: string;
+  variant?: string;
   setName: string;
   cardNumber: string;
   imageUrl: string;
   imageZoomUrl: string;
   catalogRef: string;
   stock: number;
+}
+
+export interface BulkCreateResult {
+  created: Product[];
+  errors: { index: number; message: string }[];
+}
+
+// Ficha de "mesma carta, vários vendedores" (GET /api/products/offers/:catalogRef) — number e
+// rarity só existem quando refType é 'card' (produto lacrado não tem número/raridade).
+export interface ReferenceData {
+  name: string;
+  imageUrl: string;
+  imageZoomUrl: string;
+  setName: string;
+  number?: string;
+  rarity?: string;
+  refType: 'card' | 'sealed';
 }
 
 export interface CardHit {
@@ -554,7 +580,8 @@ export const api = {
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
-  productOffers: (catalogRef: string) => request<Product[]>(`/products/offers/${encodeURIComponent(catalogRef)}`),
+  productOffers: (catalogRef: string) =>
+    request<{ reference: ReferenceData | null; offers: Product[] }>(`/products/offers/${encodeURIComponent(catalogRef)}`),
   site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string }>('/site'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
   deliveryQuote: (deliveryId: string, zip: string, items: { category: string; qty: number }[]) =>
@@ -596,6 +623,8 @@ export const api = {
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/mark-paid-by-buyer`, { method: 'PATCH', body: JSON.stringify({ seller }) }),
   myProducts: () => request<Product[]>('/products/mine/list'),
   createProduct: (data: SellerProductInput) => request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
+  bulkCreateProducts: (items: Omit<SellerProductInput, 'category'>[]) =>
+    request<BulkCreateResult>('/products/bulk', { method: 'POST', body: JSON.stringify({ items }) }),
   updateProduct: (id: string, data: Partial<SellerProductInput>) =>
     request<Product>(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteProduct: (id: string) => request<{ ok: true }>(`/products/${id}`, { method: 'DELETE' }),
@@ -683,6 +712,20 @@ export const RARITY_LABEL: Record<Rarity, string> = {
   holo: 'Holo Rara',
   ultra: 'Ultra Rara',
   secret: 'Secreta',
+};
+
+// Mesma paleta usada no selo de raridade dos cards de produto (.rarity-tag) — reaproveitada
+// no buscador de carta oficial pra sinalizar raridade visualmente, igual numa carta de verdade.
+export const RARITY_CLASS: Record<Rarity, string> = {
+  common: '', uncommon: '', rare: 'r-rare', holo: 'r-holo', ultra: 'r-ultra', secret: 'r-secret',
+};
+
+export const LANGUAGE_LABEL: Record<Language | '', string> = {
+  '': 'Não informado', pt: 'Português', en: 'Inglês', jp: 'Japonês',
+};
+export const VARIANT_LABEL: Record<CardVariant, string> = {
+  normal: 'Normal', reverse_holo: 'Reverse Holo', foil: 'Foil', poke_ball: 'Poké Ball',
+  master_ball: 'Master Ball', dusk_ball: 'Dusk Ball', friend_ball: 'Friend Ball', energy_symbol: 'Energy Symbol',
 };
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
