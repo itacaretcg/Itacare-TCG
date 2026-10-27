@@ -29,6 +29,12 @@ export const CARD_RARITY_MAP: [string, string][] = [
 ];
 
 export const RARITIES = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'] as const;
+// Idioma de impressão da carta — '' = não informado (produtos criados antes desse campo existir).
+export const LANGUAGES = ['pt', 'en', 'jp'] as const;
+// Variante de arte/acabamento — independe de raridade (uma "rara" pode ser normal ou foil).
+export const CARD_VARIANTS = [
+  'normal', 'reverse_holo', 'foil', 'poke_ball', 'master_ball', 'dusk_ball', 'friend_ball', 'energy_symbol',
+] as const;
 export const ORDER_STATUSES = ['pendente', 'confirmado', 'a_caminho', 'entregue', 'cancelado'] as const;
 // Chave Pix do vendedor: só muda o rótulo/máscara mostrado no formulário, a geração do BR Code
 // usa a chave crua igual pra qualquer tipo.
@@ -43,6 +49,8 @@ export type CardType = (typeof CARD_TYPES)[number];
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export type Condition = (typeof CONDITIONS)[number];
 export type Rarity = (typeof RARITIES)[number];
+export type Language = (typeof LANGUAGES)[number];
+export type CardVariant = (typeof CARD_VARIANTS)[number];
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type PixKeyType = (typeof PIX_KEY_TYPES)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

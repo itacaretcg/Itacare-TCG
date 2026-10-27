@@ -1,8 +1,10 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 import {
   CARD_TYPES,
+  CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  LANGUAGES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -76,6 +78,14 @@ const productSchema = new Schema(
     // É o que permite juntar "a mesma carta, vendida por vários lojistas" (ver GET /api/products
     // e /api/products/offers/:catalogRef).
     catalogRef: { type: String, default: '', trim: true },
+    // Idioma de impressão ('' = não informado) e variante de arte/acabamento (só relevante pra
+    // carta avulsa — produto lacrado/deck ignora no formulário, mas o campo existe em todos).
+    // Nome do campo é "cardLanguage", não "language": o Mongo reserva "language" pra controlar
+    // o idioma do índice de texto (`name`/`description` logo abaixo) — um documento com campo
+    // "language" vira uma tentativa de "language override" e o insert falha com
+    // "language override unsupported" (confirmado rodando contra o Mongo real nesta task).
+    cardLanguage: { type: String, enum: ['', ...LANGUAGES], default: '' },
+    variant: { type: String, enum: CARD_VARIANTS, default: 'normal' },
   },
   { timestamps: true, toJSON },
 );

@@ -20,8 +20,10 @@ import {
 import { config } from './config.js';
 import {
   CARD_TYPES,
+  CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  LANGUAGES,
   ORDER_STATUSES,
   PIX_KEY_TYPES,
   PRODUCT_STATUSES,
@@ -30,7 +32,7 @@ import {
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { CommissionLedgerEntry, Order, Product, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { CommissionLedgerEntry, Order, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
@@ -538,6 +540,10 @@ const productSchema = z.object({
   imageUrl: z.string().max(500).default(''),
   imageZoomUrl: z.string().max(500).default(''),
   catalogRef: z.string().trim().max(120).default(''),
+  // "cardLanguage", não "language" — nome reservado pelo Mongo pra índice de texto (ver
+  // comentário em models.ts).
+  cardLanguage: z.enum(['', ...LANGUAGES]).default(''),
+  variant: z.enum(CARD_VARIANTS).default('normal'),
 });
 
 app.get(
@@ -564,7 +570,22 @@ app.get(
 
 const ownSeller = async (req: Request) => Seller.findOne({ userId: req.currentUser!._id });
 
-// Novos anúncios entram como "pendente" até o admin aprovar.
+// Carta avulsa (categoria "single") entra direto como "ativa" — não é categoria de comissão
+// (isFeeCategory), então não tem risco financeiro pra plataforma, e aprovar uma por uma não
+// escala pra quem anuncia uma coleção inteira. Produto lacrado/deck (categoria de comissão)
+// continua "pendente" até o admin aprovar.
+function notifyPendingProduct(product: ProductDoc, sellerName: string) {
+  void mails.productPending(
+    { name: product.name, price: product.price, category: product.category, condition: product.condition, rarity: product.rarity, setName: product.setName },
+    sellerName,
+  );
+  void User.find({ role: 'admin' }, '_id').then((admins) => {
+    for (const admin of admins) {
+      void notify(admin._id, { icon: '📋', title: 'Novo anúncio para revisar', body: `${product.name} está aguardando aprovação.`, link: '/admin' });
+    }
+  });
+}
+
 app.post(
   '/api/products',
   requireAuth,
@@ -573,17 +594,43 @@ app.post(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
-    const product = await Product.create({ ...parsed.data, seller: seller._id, status: 'pendente' });
-    void mails.productPending(
-      { name: product.name, price: product.price, category: product.category, condition: product.condition, rarity: product.rarity, setName: product.setName },
-      seller.name,
-    );
-    void User.find({ role: 'admin' }, '_id').then((admins) => {
-      for (const admin of admins) {
-        void notify(admin._id, { icon: '📋', title: 'Novo anúncio para revisar', body: `${product.name} está aguardando aprovação.`, link: '/admin' });
-      }
-    });
+    const status = isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
+    const product = await Product.create({ ...parsed.data, seller: seller._id, status });
+    if (status === 'pendente') void notifyPendingProduct(product, seller.name);
     res.status(201).json(presentProduct(await product.populate('seller', 'name')));
+  }),
+);
+
+// Cadastro em lote: só carta avulsa (nunca lacrado/deck — category é travada aqui, ignora
+// o que vier no payload). Cada item é validado com o mesmo productSchema; um item invalido
+// não derruba o lote inteiro, só entra na lista de erros devolvida.
+const BULK_SINGLES_LIMIT = 300;
+const bulkSingleSchema = productSchema.omit({ category: true });
+
+app.post(
+  '/api/products/bulk',
+  requireAuth,
+  wrap(async (req, res) => {
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
+    const items = Array.isArray(req.body?.items) ? req.body.items : null;
+    if (!items || items.length === 0) return res.status(400).json({ message: 'Envie ao menos uma carta' });
+    if (items.length > BULK_SINGLES_LIMIT) {
+      return res.status(400).json({ message: `No máximo ${BULK_SINGLES_LIMIT} cartas por envio — repita em outro lote` });
+    }
+
+    const created: ReturnType<typeof presentProduct>[] = [];
+    const errors: { index: number; message: string }[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const parsed = bulkSingleSchema.safeParse(items[i]);
+      if (!parsed.success) {
+        errors.push({ index: i, message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+        continue;
+      }
+      const product = await Product.create({ ...parsed.data, category: 'single', seller: seller._id, status: 'ativo' });
+      created.push(presentProduct(await product.populate('seller', 'name')));
+    }
+    res.status(created.length > 0 ? 201 : 400).json({ created, errors });
   }),
 );
 
