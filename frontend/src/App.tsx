@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Route, Routes, useLocation, useParams, type Location } from 'react-router-dom';
 import Scene from './components/Scene';
 import CompactHeader from './components/CompactHeader';
+import { useHeaderCompact } from './lib/headerPref';
 import BackgroundBlobs from './components/BackgroundBlobs';
 import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
@@ -69,14 +70,24 @@ export default function App() {
   }, [scrollKey, location.hash]);
 
   // As páginas do menu principal (Início, Produtos, Vender, Entrega) são "páginas do header" —
-  // mantêm o header grande da Scene. As demais (carrinho, pedido, perfil, admin...) usam o
-  // compacto, pensado pra conteúdo mais denso/secundário.
+  // mostram o header grande da Scene por padrão (o usuário pode reduzir, preferência lembrada
+  // entre visitas). As demais (carrinho, pedido, perfil, admin...) sempre usam o compacto,
+  // pensado pra conteúdo mais denso/secundário.
   const isMenuPage = MENU.some((m) => m.to === bgKey);
+  const [headerCompact, setHeaderCompact] = useHeaderCompact();
+  const showScene = isMenuPage && !headerCompact;
+  // Busca some só onde não faz sentido: perfil (tela de conta, não de compra) e admin (painel
+  // interno) — em toda outra página pública ela ajuda a continuar navegando sem voltar ao topo.
+  const showSearch = bgKey !== '/perfil' && bgKey !== '/admin';
 
   return (
     <>
       <BackgroundBlobs />
-      {isMenuPage ? <Scene /> : <CompactHeader />}
+      {showScene ? (
+        <Scene onCollapse={() => setHeaderCompact(true)} />
+      ) : (
+        <CompactHeader showSearch={showSearch} isMenuPage={isMenuPage} onExpand={() => setHeaderCompact(false)} />
+      )}
       <main className="container page">
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
         <Routes location={bgLocation ?? location}>

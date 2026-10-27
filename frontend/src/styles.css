@@ -125,15 +125,18 @@ button { font: inherit; }
 }
 .search-mode button.active { background: var(--gold); color: #fff; }
 
-/* Busca fina, numa pílula só: campo claro com o botão dourado redondo dentro. */
+/* Busca fina, numa pílula só: campo claro com o botão dourado redondo dentro. width:100%
+   explícito porque .topbar virou flex column (seletor de fonte da busca abaixo) — sem isso,
+   align-items:center faz o item encolher pro tamanho do conteúdo em vez de esticar. */
 .search {
-  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 22px;
+  width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 22px;
   background: rgba(255, 255, 255, 0.94); border-radius: 999px;
   box-shadow: 0 4px 16px rgba(0, 40, 80, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
   transition: box-shadow 0.15s;
 }
 .search:focus-within { box-shadow: 0 4px 18px rgba(0, 40, 80, 0.28), 0 0 0 3px rgba(255, 255, 255, 0.55); }
 .search input { flex: 1; min-width: 0; border: 0; padding: 8px 0; font: inherit; font-size: 1rem; outline: none; background: transparent; color: var(--ink); }
+.search input:focus { outline: none; box-shadow: none; border-color: transparent !important; }
 .search input::placeholder { color: #8a94a0; }
 .search button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--gold); color: #fff; font-size: 1.2rem; cursor: pointer; display: grid; place-items: center; transition: filter 0.15s; }
 .search button:hover { filter: brightness(1.08); }
@@ -186,6 +189,13 @@ button { font: inherit; }
      do header ficar mais alta — o resultado (padding + logo) fica igual ou menor que antes. */
   padding: 24px 20px;
 }
+/* Busca no header compacto: ocupa o espaço entre logo e ações, com teto de largura pra não
+   grudar nos dois lados em telas largas. Sem flex-direction:column aqui — nessa faixa bem mais
+   baixa não há espaço pra empilhar o seletor de fonte embaixo, então ele fica ao lado do campo. */
+.mini-search-wrap { flex: 1; display: flex; justify-content: center; min-width: 0; padding: 0 16px; }
+.mini-search-wrap .topbar { flex-direction: row; max-width: 460px; gap: 10px; }
+.mini-search-wrap .search-mode { flex: none; }
+.chevron-up { display: inline-flex; transform: rotate(180deg); }
 .mini-logo { position: relative; display: block; flex: none; }
 .mini-logo::before {
   content: ''; position: absolute; inset: -14%; z-index: -1; border-radius: 50%;
@@ -1476,6 +1486,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .search { box-shadow: 0 6px 14px -8px rgba(0, 50, 140, 0.3); }
   .mini-scene-inner { flex-wrap: wrap; gap: 10px 16px; }
   .mini-logo img { width: 96px; height: 96px; }
+  /* Logo e ações ficam na primeira linha (como já era); a busca, se não couber do lado, vai
+     inteira pra uma segunda linha, em vez de espremer ou quebrar no meio. */
+  .mini-scene-inner .mini-logo { order: 1; }
+  .mini-search-wrap { order: 3; flex-basis: 100%; padding: 0; justify-content: flex-start; }
+  .mini-search-wrap .topbar { max-width: none; }
+  .mini-scene-inner .actions { order: 2; }
   .sell-page, .product-detail { grid-template-columns: 1fr; }
   .intro { grid-template-columns: 1fr; }
   .trust-bar { grid-template-columns: 1fr; }
@@ -1493,6 +1509,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .admin-side { flex-direction: row; justify-content: center; border-right: 0; border-bottom: 1px solid #eef1f4; padding: 8px; }
   .mini-logo img { width: 76px; height: 76px; }
   .mini-scene-inner { gap: 8px 10px; padding: 18px 16px; }
+  /* Campo + pílulas de fonte lado a lado não cabem mais nessa largura — volta a empilhar
+     (como no header grande), senão "Catálogo global" fica cortado fora da tela. */
+  .mini-search-wrap .topbar { flex-direction: column; gap: 6px; }
   .round-btn { width: 42px; height: 42px; font-size: 1.2rem; }
 }
 

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
 import { MENU } from '../lib/nav';
-import { CartIcon, SearchIcon } from './Icons';
+import { CartIcon, ChevronDown } from './Icons';
 import MobileNav from './MobileNav';
 import NotificationBell from './NotificationBell';
+import SearchBar from './SearchBar';
 import UserMenu from './UserMenu';
 
 // Posições fixas (sem Math.random) para o brilho na água não "pular" a cada renderização.
@@ -36,13 +37,8 @@ const waveLine = (y: number, amp: number) => `M0 ${y}` + ` q50 ${-amp} 100 0 t10
  * gaivotas, brilho na água e ondas animadas. Se existir public/praia.mp4, ele toca por cima da foto.
  * Tudo usa só transform/opacity e respeita "reduzir movimento" do sistema.
  */
-type SearchMode = 'local' | 'global';
-
-export default function Scene() {
-  const [q, setQ] = useState('');
-  const [searchMode, setSearchMode] = useState<SearchMode>('local');
+export default function Scene({ onCollapse }: { onCollapse: () => void }) {
   const [videoOn, setVideoOn] = useState(false);
-  const navigate = useNavigate();
   const { count } = useCart();
   const { openDrawer } = useCartDrawer();
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -94,11 +90,6 @@ export default function Scene() {
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    navigate(searchMode === 'local' ? `/produtos?q=${encodeURIComponent(q)}` : `/busca?q=${encodeURIComponent(q)}`);
-  };
 
   return (
     <div className="scene" ref={sceneRef}>
@@ -172,38 +163,7 @@ export default function Scene() {
         {/* Busca + menu num único bloco compacto: sem isso, a logo (mais alta) força as
             linhas do grid a esticarem e o menu vira um retângulo enorme. */}
         <div className="header-stack">
-          <form className="topbar" onSubmit={onSubmit} role="search">
-            <div className="search">
-              <input
-                type="search"
-                aria-label="Buscar produtos"
-                placeholder="Buscar cartas, boosters, boxes..."
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              <button type="submit" aria-label="Buscar"><SearchIcon /></button>
-            </div>
-            <div className="search-mode" role="radiogroup" aria-label="Fonte da busca">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={searchMode === 'local'}
-                className={searchMode === 'local' ? 'active' : ''}
-                onClick={() => setSearchMode('local')}
-              >
-                Itacaré TCG
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={searchMode === 'global'}
-                className={searchMode === 'global' ? 'active' : ''}
-                onClick={() => setSearchMode('global')}
-              >
-                Catálogo global
-              </button>
-            </div>
-          </form>
+          <SearchBar />
           <nav className="menu">
             {MENU.map((m) => (
               <NavLink key={m.to} to={m.to} end={m.end}>{m.icon}{m.label}</NavLink>
@@ -211,6 +171,9 @@ export default function Scene() {
           </nav>
         </div>
         <div className="actions">
+          <button type="button" className="round-btn" onClick={onCollapse} aria-label="Reduzir cabeçalho" title="Reduzir cabeçalho">
+            <span className="chevron-up"><ChevronDown /></span>
+          </button>
           <MobileNav />
           <NotificationBell />
           <UserMenu />

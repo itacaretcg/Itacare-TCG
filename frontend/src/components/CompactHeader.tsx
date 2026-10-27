@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
-import { CartIcon, HomeIcon } from './Icons';
+import { CartIcon, ChevronDown, HomeIcon } from './Icons';
 import NotificationBell from './NotificationBell';
+import SearchBar from './SearchBar';
 import UserMenu from './UserMenu';
 
 // Mesma técnica da Scene (header da Home), com mais aves espalhadas pelo céu.
@@ -15,11 +16,20 @@ const BIRDS = [
 ];
 
 /**
- * Header enxuto para todas as páginas exceto a Home: mesma foto de praia da Scene (com o zoom
- * lento e as gaivotas voando), mas numa faixa bem mais baixa — sem busca nem menu (a Home já
- * concentra isso). Logo, botão de início, usuário e carrinho, só isso.
+ * Header enxuto para todas as páginas exceto as 4 do menu (Início/Produtos/Vender/Entrega, que
+ * usam a Scene por padrão): mesma foto de praia (com o zoom lento e as gaivotas voando), mas
+ * numa faixa bem mais baixa — sem o menu, mas com a mesma busca da Scene em toda página pública
+ * (menos /perfil e /admin, que não fazem sentido pra isso).
  */
-export default function CompactHeader() {
+export default function CompactHeader({
+  showSearch,
+  isMenuPage,
+  onExpand,
+}: {
+  showSearch: boolean;
+  isMenuPage: boolean;
+  onExpand: () => void;
+}) {
   const { count } = useCart();
   const { openDrawer } = useCartDrawer();
 
@@ -45,7 +55,17 @@ export default function CompactHeader() {
         <Link to="/" className="mini-logo" aria-label="Itacaré TCG - início">
           <img src="/logo.png" alt="Itacaré TCG" />
         </Link>
+        {showSearch && (
+          <div className="mini-search-wrap">
+            <SearchBar />
+          </div>
+        )}
         <div className="actions">
+          {isMenuPage && (
+            <button type="button" className="round-btn" onClick={onExpand} aria-label="Expandir cabeçalho" title="Expandir cabeçalho">
+              <ChevronDown />
+            </button>
+          )}
           <Link to="/" className="round-btn" aria-label="Voltar para o início">
             <HomeIcon />
           </Link>
