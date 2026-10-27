@@ -189,12 +189,11 @@ button { font: inherit; }
      do header ficar mais alta — o resultado (padding + logo) fica igual ou menor que antes. */
   padding: 24px 20px;
 }
-/* Busca no header compacto: ocupa o espaço entre logo e ações, com teto de largura pra não
-   grudar nos dois lados em telas largas. Sem flex-direction:column aqui — nessa faixa bem mais
-   baixa não há espaço pra empilhar o seletor de fonte embaixo, então ele fica ao lado do campo. */
+/* Busca no header compacto: mesmo empilhado (campo em cima, seletor de fonte embaixo) e no
+   mesmo tamanho do header grande — só o teto de largura é um pouco menor, pra sempre sobrar
+   espaço pra logo e ações nos dois lados. */
 .mini-search-wrap { flex: 1; display: flex; justify-content: center; min-width: 0; padding: 0 16px; }
-.mini-search-wrap .topbar { flex-direction: row; max-width: 460px; gap: 10px; }
-.mini-search-wrap .search-mode { flex: none; }
+.mini-search-wrap .topbar { max-width: 480px; }
 .chevron-up { display: inline-flex; transform: rotate(180deg); }
 .mini-logo { position: relative; display: block; flex: none; }
 .mini-logo::before {
@@ -1509,9 +1508,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .admin-side { flex-direction: row; justify-content: center; border-right: 0; border-bottom: 1px solid #eef1f4; padding: 8px; }
   .mini-logo img { width: 76px; height: 76px; }
   .mini-scene-inner { gap: 8px 10px; padding: 18px 16px; }
-  /* Campo + pílulas de fonte lado a lado não cabem mais nessa largura — volta a empilhar
-     (como no header grande), senão "Catálogo global" fica cortado fora da tela. */
-  .mini-search-wrap .topbar { flex-direction: column; gap: 6px; }
   .round-btn { width: 42px; height: 42px; font-size: 1.2rem; }
 }
 
