@@ -36,8 +36,11 @@ const waveLine = (y: number, amp: number) => `M0 ${y}` + ` q50 ${-amp} 100 0 t10
  * gaivotas, brilho na água e ondas animadas. Se existir public/praia.mp4, ele toca por cima da foto.
  * Tudo usa só transform/opacity e respeita "reduzir movimento" do sistema.
  */
+type SearchMode = 'local' | 'global';
+
 export default function Scene() {
   const [q, setQ] = useState('');
+  const [searchMode, setSearchMode] = useState<SearchMode>('local');
   const [videoOn, setVideoOn] = useState(false);
   const navigate = useNavigate();
   const { count } = useCart();
@@ -94,7 +97,7 @@ export default function Scene() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    navigate(`/produtos?q=${encodeURIComponent(q)}`);
+    navigate(searchMode === 'local' ? `/produtos?q=${encodeURIComponent(q)}` : `/busca?q=${encodeURIComponent(q)}`);
   };
 
   return (
@@ -179,6 +182,26 @@ export default function Scene() {
                 onChange={(e) => setQ(e.target.value)}
               />
               <button type="submit" aria-label="Buscar"><SearchIcon /></button>
+            </div>
+            <div className="search-mode" role="radiogroup" aria-label="Fonte da busca">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={searchMode === 'local'}
+                className={searchMode === 'local' ? 'active' : ''}
+                onClick={() => setSearchMode('local')}
+              >
+                Itacaré TCG
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={searchMode === 'global'}
+                className={searchMode === 'global' ? 'active' : ''}
+                onClick={() => setSearchMode('global')}
+              >
+                Catálogo global
+              </button>
             </div>
           </form>
           <nav className="menu">

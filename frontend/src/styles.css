@@ -114,8 +114,16 @@ button { font: inherit; }
 }
 /* Busca + menu num bloco só, para não herdar a altura da logo (bem mais alta). */
 .header-stack { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 12px; }
-.topbar { width: 100%; max-width: 560px; }
+.topbar { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .menu { justify-content: center; }
+
+/* Seletor Itacaré TCG / Catálogo global: duas pílulas pequenas sob a busca, a ativa em dourado. */
+.search-mode { display: flex; gap: 4px; padding: 3px; background: rgba(255, 255, 255, 0.5); border-radius: 999px; }
+.search-mode button {
+  border: 0; background: transparent; padding: 5px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+  color: var(--blue-dark); cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.search-mode button.active { background: var(--gold); color: #fff; }
 
 /* Busca fina, numa pílula só: campo claro com o botão dourado redondo dentro. */
 .search {
@@ -420,7 +428,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #f0f2f4; white-space: nowrap; }
 th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
 td:first-child { display: flex; align-items: center; gap: 10px; }
-.mini-thumb { width: 30px; height: 36px; background: #d4e9f4; border-radius: 6px; padding: 3px; display: grid; place-items: center; flex: none; }
+.mini-thumb { width: 30px; height: 36px; background: #d4e9f4; border-radius: 6px; padding: 3px; display: grid; place-items: center; flex: none; position: relative; overflow: hidden; }
 .mini-thumb svg { height: 100%; width: auto; }
 .table-foot { margin: 10px 0 0; font-size: 0.78rem; color: var(--muted); text-align: right; }
 .pill { padding: 2px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 500; }
@@ -486,6 +494,7 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .channel-badge.manual { background: #fdf0d5; color: #8a5a00; }
 
 .panel-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-add { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 0.85rem; }
 .admin-add svg { width: 16px; height: 16px; }
 .admin-add:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -680,6 +689,7 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .avatar-big { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 2.6rem; font-weight: 700; flex: none; overflow: hidden; }
 .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
 .avatar-wrap { display: inline-block; position: relative; flex: none; }
+.avatar-wrap.busy .avatar-big { opacity: 0.5; }
 .avatar-edit-btn {
   position: absolute; bottom: -2px; right: -2px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff;
   display: grid; place-items: center; background: var(--grad-sun); color: #3b1d00; cursor: pointer;
@@ -974,6 +984,25 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
   padding: 20px 22px; box-shadow: var(--shadow);
 }
 .seller-dash .panel-head { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid #f0f2f4; }
+/* Títulos sem botão ao lado (Comissão, Vendas, Pix) ganham o mesmo motivo de linhas douradas
+   do .section-title (versão menor) em vez do h3 preto simples alinhado à esquerda. "Meus
+   anúncios" fica de fora (tem botões ao lado — centralizar brigaria com eles). */
+.seller-dash .panel-head.centered { justify-content: center; }
+.seller-dash .panel-head.centered h3 { display: flex; align-items: center; gap: 10px; color: var(--blue); white-space: nowrap; }
+.seller-dash .panel-head.centered h3::before, .seller-dash .panel-head.centered h3::after {
+  content: ''; flex: 0 0 34px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--turq), var(--blue));
+}
+.seller-dash .panel-head.centered h3::after { transform: scaleX(-1); }
+/* Texto explicativo logo abaixo do título e os rótulos do formulário centralizados junto —
+   só nos painéis de título centralizado (Comissão, Pix); o card de venda (endereço/telefone
+   do comprador) e a tabela de "Meus anúncios" não entram, ficam alinhados à esquerda. */
+.seller-dash .panel-head.centered + p.muted.small { text-align: center; }
+.seller-dash .commission-progress p { text-align: center; }
+.seller-dash .panel-head.centered ~ .seller-form label { text-align: center; }
+/* "Meus anúncios" é o único título que fica à esquerda (tem botões ao lado) — ganha destaque
+   por tamanho + barrinha de acento em vez das linhas douradas, que só fazem sentido centralizadas. */
+.seller-dash .panel-head:not(.centered) h3 { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; color: var(--blue); }
+.seller-dash .panel-head:not(.centered) h3::before { content: ''; flex: none; width: 5px; height: 22px; border-radius: 3px; background: linear-gradient(180deg, var(--turq), var(--blue)); }
 .seller-dash .table-wrap table { font-size: 0.86rem; }
 .seller-dash tbody tr:hover td { background: #f9fbfd; }
 /* Linhas com coluna "Envio" de 2-3 linhas empilhadas (rastreio + botão + "postado em") ficavam
@@ -1130,6 +1159,23 @@ p { line-height: 1.55; }
   width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: #fff;
   background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.5); transition: background 0.15s;
 }
+.page-title-right { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 1; }
+.page-title-right .avatar-big { width: 84px; height: 84px; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55); }
+.seller-logo-error {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 2; white-space: nowrap;
+  background: #fff; padding: 4px 10px; border-radius: 10px; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.4);
+}
+
+/* Botão de trocar imagem (logo da loja, avatar do usuário): pulso suave constante convidando
+   pro clique, e feedback de verdade ao interagir — antes ficava estático até sendo clicado. */
+.avatar-edit-btn { transition: transform 0.16s ease, filter 0.16s ease; animation: avatar-edit-pulse 2.400s ease-in-out infinite; }
+.avatar-edit-btn:hover { transform: scale(1.160); filter: brightness(1.100); animation-play-state: paused; }
+.avatar-edit-btn:active { transform: scale(0.880); filter: brightness(0.950); }
+@keyframes avatar-edit-pulse {
+  0%, 100% { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25), 0 0 0 0 rgba(255, 166, 0, 0.550); }
+  50% { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25), 0 0 0 7px rgba(255, 166, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .avatar-edit-btn { animation: none; } }
 .page-title-back:hover { background: rgba(255, 255, 255, 0.32); }
 
 /* ---------- Produto: card, miniatura em degradê da cor do tipo ---------- */
@@ -1469,8 +1515,28 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .sell-art { height: 210px; }
   .page-title { padding: 20px; }
   .page-title h1 { font-size: 1.6rem; }
+  .page-title-right { right: 12px; }
+  .page-title-right .avatar-big { width: 58px; height: 58px; }
+  .page-title-right .avatar-edit-btn { width: 24px; height: 24px; font-size: 0.7rem; }
   .section-title { font-size: 1.6rem; }
   .section-title::before, .section-title::after { flex-basis: 40px; }
+  /* "Meus anúncios" (e qualquer outra tabela do painel): 6 colunas não cabem lado a lado numa
+     tela estreita — antes virava scroll horizontal e escondia a coluna "Ação". Vira uma lista
+     de cards: primeira célula (produto) é o cabeçalho do card, as do meio ganham o rótulo da
+     coluna de volta via data-label, e a ação fica fixa no canto superior direito do card —
+     alinhada com o "+ Novo anúncio" do painel, como pedido. */
+  .seller-dash .table-wrap { overflow-x: visible; }
+  .seller-dash .table-wrap table, .seller-dash .table-wrap tbody, .seller-dash .table-wrap tr { display: block; width: 100%; }
+  .seller-dash .table-wrap thead { display: none; }
+  .seller-dash .table-wrap tr {
+    position: relative; border: 1px solid #eef1f4; border-radius: 14px; padding: 14px 52px 10px 14px; margin-bottom: 10px;
+  }
+  .seller-dash .table-wrap td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border: none; }
+  .seller-dash .table-wrap td:first-child {
+    justify-content: flex-start; font-weight: 600; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid #f3f5f7;
+  }
+  .seller-dash .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 500; font-size: 0.85rem; }
+  .seller-dash .table-wrap td.row-actions { position: absolute; top: 12px; right: 10px; padding: 0; }
 }
 @media (max-width: 520px) {
   .trust-grid { grid-template-columns: 1fr; }
@@ -1510,15 +1576,28 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .card-picker-search input { flex: 1; min-width: 0; border: 0; outline: none; padding: 10px 0; font: inherit; font-size: 0.92rem; background: transparent; }
 .card-picker-search input:focus { box-shadow: none; }
 .card-picker-status { margin: 0; font-size: 0.85rem; text-align: center; }
-.card-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; max-height: 320px; overflow-y: auto; }
+/* Resultados agrupados por coleção (igual um álbum de cartas) em vez de uma grade única sem
+   hierarquia — o scroll fica no wrapper de fora, cada grupo cresce só o que precisa. */
+.card-picker-results { display: flex; flex-direction: column; gap: 20px; max-height: 380px; overflow-y: auto; padding-right: 2px; }
+.card-picker-group-label { margin: 0 0 8px; font-size: 0.78rem; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.card-picker-group-label::after { content: ''; flex: 1; height: 1px; background: #e8edf1; }
+.card-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
 .card-picker-grid li { position: relative; }
 .card-pick {
   width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #e3ebf1; border-radius: 12px;
-  background: #fff; cursor: pointer; text-align: center; font: inherit; color: var(--ink); transition: border-color 0.15s, transform 0.15s;
+  background: #fff; cursor: pointer; text-align: center; font: inherit; color: var(--ink);
+  transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s;
 }
-.card-pick:hover { border-color: var(--blue); transform: translateY(-2px); }
-.card-pick img { width: 100%; aspect-ratio: 0.72; object-fit: contain; border-radius: 6px; background: #f3f8fb; }
-.card-pick-name { font-size: 0.8rem; font-weight: 600; line-height: 1.2; }
+.card-pick:hover { border-color: var(--blue); transform: translateY(-3px); box-shadow: 0 10px 20px -10px rgba(11, 111, 214, 0.5); }
+/* A cor do hover vem da raridade — como tirar a carta de um spread, não clicar num botão de lista. */
+li.r-rare .card-pick:hover { border-color: #1f6aa5; box-shadow: 0 10px 22px -8px rgba(31, 106, 165, 0.55); }
+li.r-holo .card-pick:hover { border-color: #a45fc4; box-shadow: 0 10px 22px -8px rgba(164, 95, 196, 0.5); }
+li.r-ultra .card-pick:hover { border-color: #b5673a; box-shadow: 0 10px 22px -8px rgba(181, 103, 58, 0.5); }
+li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10px 22px -8px rgba(217, 130, 0, 0.55); }
+.card-pick-art { position: relative; }
+.card-pick-art img { width: 100%; aspect-ratio: 0.72; object-fit: contain; border-radius: 6px; background: #f3f8fb; }
+.card-pick-art .rarity-tag { top: 4px; left: 4px; font-size: 0.56rem; padding: 2px 6px; }
+.card-pick-name { font-size: 0.8rem; font-weight: 600; line-height: 1.2; font-family: var(--font-display); }
 .card-pick-meta { font-size: 0.72rem; color: var(--muted); }
 .card-pick-zoom { position: absolute; top: 6px; right: 6px; width: 26px; }
 .card-pick-zoom img { display: none; }
@@ -1532,7 +1611,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .card-finder { margin-top: 10px; border: 1px solid #e3ebf1; border-radius: 12px; padding: 10px 12px; background: #fbfdff; }
 .card-finder summary { cursor: pointer; font-size: 0.85rem; color: var(--blue-dark); font-weight: 600; }
 .card-finder[open] summary { margin-bottom: 10px; }
-.mini-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
+/* position:absolute em vez de width/height:100% dentro do grid: com place-items:center, a
+   altura em % do <img> não resolvia contra o container (virava a altura "natural" da proporção
+   da carta, estourando a caixa e distorcendo a miniatura). Absoluto some com essa ambiguidade. */
+.mini-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
 
 /* ---------- Modais: cabeçalho colorido por tipo, abas e fundo próprio ---------- */
 .admin-form > .modal-hero { margin: -40px -34px 22px; padding: 30px 34px 26px; text-align: center; color: #fff; border-radius: 28px 28px 0 0; position: relative; overflow: hidden; }
@@ -1569,6 +1651,25 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .modal-tabs button.on { background: #fff; color: var(--blue-dark); box-shadow: 0 6px 14px -8px rgba(10, 74, 168, 0.55); }
 .card-finder-box { margin-bottom: 14px; }
 .admin-form > .admin-form-grid { margin-top: 4px; }
+
+/* ---------- Cadastro em lote (BulkSingleModal) ---------- */
+.bulk-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; margin-bottom: 16px; padding: 12px 14px; background: #f3f8fd; border-radius: 14px; }
+.bulk-toolbar .admin-field { flex: 0 0 150px; }
+.bulk-toolbar p { margin: 0; flex: 1 1 220px; }
+.bulk-list-section { margin-top: 18px; }
+.bulk-list-head { margin: 0 0 10px; font-size: 0.95rem; color: var(--blue-dark); font-family: var(--font-display); }
+.bulk-empty { margin: 0; padding: 20px; text-align: center; border: 1px dashed #d8e3ec; border-radius: 14px; }
+.bulk-list { list-style: none; margin: 0; padding: 0 2px 0 0; display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+.bulk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e8eef3; border-radius: 12px; background: #fff; transition: border-color 0.15s, box-shadow 0.15s; }
+.bulk-row:hover { border-color: #cfe0ee; box-shadow: 0 6px 16px -12px rgba(11, 111, 214, 0.4); }
+.bulk-thumb { position: relative; flex: none; width: 42px; height: 52px; border-radius: 6px; overflow: hidden; background: #d4e9f4; }
+.bulk-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.bulk-row-info { flex: 1 1 130px; min-width: 110px; display: flex; flex-direction: column; gap: 1px; }
+.bulk-row-info strong { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bulk-row-fields { display: flex; gap: 8px; flex: none; }
+.bulk-row-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.66rem; color: var(--muted); width: 92px; }
+.bulk-row-field.narrow { width: 64px; }
+.bulk-row-field select, .bulk-row-field input { border: 1px solid #dfe6ec; border-radius: 8px; padding: 6px 7px; font: inherit; font-size: 0.8rem; color: var(--ink); width: 100%; }
 
 /* ---------- Configurações do admin ---------- */
 .config { display: flex; flex-direction: column; gap: 16px; }
