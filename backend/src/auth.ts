@@ -93,7 +93,7 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
 };
 
 /** Limite simples em memória por IP (suficiente para uma instância só). */
-const limiter = (max: number, windowMs: number): RequestHandler => {
+export const limiter = (max: number, windowMs: number): RequestHandler => {
   const hits = new Map<string, { n: number; reset: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();

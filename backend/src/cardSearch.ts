@@ -111,7 +111,7 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
     ),
   );
   return lists.flatMap((l) => l?.data ?? []).map((c) => ({
-    id: c.id,
+    id: `ptcg:${c.id}`,
     name: c.name,
     set: c.set.name,
     number: c.number,
@@ -150,21 +150,20 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
     briefs.map((b) => getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`)),
   );
 
-  return details.flatMap((d) => {
-    if (!d || !d.image) return [];
-    return [
-      {
-        id: d.id,
-        name: d.name,
-        set: d.set.name,
-        number: d.localId,
-        rarity: d.rarity ?? '',
-        artist: d.illustrator ?? '',
-        imageUrl: `${d.image}/low.webp`,
-        imageLarge: `${d.image}/high.webp`,
-      },
-    ];
-  });
+  return details.flatMap((d) => (!d || !d.image ? [] : [mapTcgdexFull(d)]));
+}
+
+function mapTcgdexFull(d: TcgdexFull): CardSearchResult {
+  return {
+    id: `tcgdex:${d.id}`,
+    name: d.name,
+    set: d.set.name,
+    number: d.localId,
+    rarity: d.rarity ?? '',
+    artist: d.illustrator ?? '',
+    imageUrl: `${d.image}/low.webp`,
+    imageLarge: `${d.image}/high.webp`,
+  };
 }
 
 /** Catálogo local japonês em memória (< 1ms) com nomes ocidentais e sets traduzidos. */
@@ -204,10 +203,18 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
   }));
 }
 
-/** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set + número. */
+/** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set + número.
+ * `id` também é checado à parte — as 3 fontes (local JP, PokemonTCG, Tcgdex) têm esquemas de id
+ * próprios e já levam prefixo (ptcg:/tcgdex:) pra não colidir entre si, mas uma mesma consulta
+ * pode bater o mesmo card em mais de uma busca (nome + artista, por ex.) com texto ligeiramente
+ * diferente — isso escapa da chave nome|set|número mas tem o id idêntico. Sem isso, o id duplicado
+ * vira `key` repetida na lista do React (CardPicker) e pode até confundir catalogRef por engano. */
 function dedupe(list: CardSearchResult[]) {
+  const seenIds = new Set<string>();
   const map = new Map<string, CardSearchResult>();
   for (const c of list) {
+    if (seenIds.has(c.id)) continue;
+    seenIds.add(c.id);
     const key = `${c.name.toLowerCase()}|${c.set.toLowerCase()}|${c.number.toLowerCase()}`;
     if (!map.has(key)) map.set(key, c);
   }
@@ -294,6 +301,54 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
 
   cache.set(key, { at: Date.now(), value });
   return value;
+}
+
+/**
+ * Resolve UMA carta pelo id exato (gravado em `catalogRef` na hora do pick) — diferente de
+ * `searchCards`, que é busca por texto. Usado quando a ficha de "mesma carta, vários
+ * vendedores" não acha nenhum `Product` local: sem isso, não haveria como mostrar nome/imagem
+ * da carta pra quem chegou via busca global. `id` decide a fonte pelo prefixo gravado em
+ * `fromPokemonTcg`/`fromTcgdex` (sem prefixo = catálogo JP local, que já tem id próprio).
+ */
+export async function resolveCardById(id: string): Promise<CardSearchResult | null> {
+  if (id.startsWith('ptcg:')) {
+    const raw = id.slice('ptcg:'.length);
+    const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
+    const res = await getJson<{ data: PokemonTcgCard }>(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(raw)}`, headers);
+    if (!res?.data) return null;
+    const c = res.data;
+    return {
+      id,
+      name: c.name,
+      set: c.set.name,
+      number: c.number,
+      rarity: mapRarity(c.rarity ?? ''),
+      artist: c.artist ?? '',
+      imageUrl: c.images.small,
+      imageLarge: c.images.large,
+    };
+  }
+
+  if (id.startsWith('tcgdex:')) {
+    const raw = id.slice('tcgdex:'.length);
+    const d = await getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(raw)}`);
+    if (!d || !d.image) return null;
+    const mapped = mapTcgdexFull(d);
+    return { ...mapped, rarity: mapRarity(mapped.rarity) };
+  }
+
+  const hit = localJpCards.find((c) => c.id === id);
+  if (!hit) return null;
+  return {
+    id: hit.id,
+    name: hit.name,
+    set: hit.set,
+    number: hit.number,
+    rarity: mapRarity(hit.rarity),
+    artist: hit.artist,
+    imageUrl: hit.imageUrl,
+    imageLarge: hit.imageLarge,
+  };
 }
 
 export function mapRarity(source: string): string {

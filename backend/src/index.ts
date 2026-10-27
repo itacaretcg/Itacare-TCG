@@ -4,10 +4,10 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
-import { authRouter, ensureAdmin, loadUser, requireAdmin, requireAuth } from './auth.js';
+import { authRouter, ensureAdmin, limiter, loadUser, requireAdmin, requireAuth } from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
-import { searchCards } from './cardSearch.js';
-import { searchSealedCatalog } from './sealedCatalog.js';
+import { resolveCardById, searchCards } from './cardSearch.js';
+import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
   autoConfirmOverdueDeliveries,
   commissionTierForUnits,
@@ -214,13 +214,52 @@ app.get('/api/products/latest', wrap(async (_req, res) => {
 // Todo anúncio ativo escolhido no buscador (CardPicker/CatalogPicker) pela mesma carta/produto
 // oficial — "mesma carta, vários vendedores" (ver attachOffers). Precisa vir antes de /:id pra
 // não ser engolida pela rota de id.
+type OfferReference = {
+  name: string; imageUrl: string; imageZoomUrl: string; setName: string;
+  number?: string; rarity?: string; refType: 'card' | 'sealed';
+};
+
 app.get(
   '/api/products/offers/:catalogRef',
+  limiter(30, 60_000),
   wrap(async (req, res) => {
     const ref = String(req.params.catalogRef);
-    if (!ref) return res.json([]);
+    if (!ref) return res.json({ reference: null, offers: [] });
+
     const docs = await Product.find({ status: 'ativo', catalogRef: ref }).sort({ price: 1 }).populate('seller', 'name isOfficial');
-    res.json(await attachOffers(docs.map(presentProduct)));
+    const offers = await attachOffers(docs.map(presentProduct));
+
+    let reference: OfferReference | null = null;
+    if (offers.length > 0) {
+      const first = offers[0]!;
+      reference = {
+        name: first.name, imageUrl: first.imageUrl, imageZoomUrl: first.imageZoomUrl, setName: first.setName,
+        number: first.cardNumber, rarity: first.rarity,
+        refType: ref.startsWith('sealed:') ? 'sealed' : 'card',
+      };
+    } else {
+      // Ninguém vende ainda: resolve a referência direto na fonte (só o primeiro ":" separa o
+      // tipo do id — ids de ptcg:/tcgdex: têm ":" dentro deles).
+      const sep = ref.indexOf(':');
+      const prefix = sep === -1 ? '' : ref.slice(0, sep);
+      const rawId = sep === -1 ? '' : ref.slice(sep + 1);
+      if (prefix === 'card') {
+        const hit = await resolveCardById(rawId);
+        if (hit) {
+          reference = {
+            name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageLarge, setName: hit.set,
+            number: hit.number, rarity: hit.rarity, refType: 'card',
+          };
+        }
+      } else if (prefix === 'sealed') {
+        const hit = await resolveSealedById(rawId);
+        if (hit) {
+          reference = { name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageZoomUrl, setName: hit.setName, refType: 'sealed' };
+        }
+      }
+    }
+
+    res.json({ reference, offers });
   }),
 );
 
