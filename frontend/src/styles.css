@@ -201,9 +201,12 @@ button { font: inherit; }
 }
 /* Busca no header compacto: mesmo empilhado (campo em cima, seletor de fonte embaixo) e no
    mesmo tamanho do header grande. */
-.mini-search-wrap { grid-column: 2; justify-self: center; width: 100%; min-width: 0; }
+.mini-search-wrap { grid-column: 2; justify-self: center; align-self: start; width: 100%; min-width: 0; }
 .mini-search-wrap .topbar { max-width: 480px; margin: 0 auto; }
-.mini-scene-inner .actions { grid-column: 3; justify-self: end; align-self: center; margin-top: 0; }
+/* align-self:start (não center): a busca agora é 2 linhas (campo + seletor de fonte), mais alta
+   que os botões — centralizar pelo bloco todo jogava os botões mais pra baixo que o campo de
+   busca. Começando os dois no topo da linha, campo e botões ficam alinhados de verdade. */
+.mini-scene-inner .actions { grid-column: 3; justify-self: end; align-self: start; margin-top: 0; }
 .chevron-up { display: inline-flex; transform: rotate(180deg); }
 .mini-logo { grid-column: 1; justify-self: start; position: relative; display: block; }
 .mini-logo::before {
