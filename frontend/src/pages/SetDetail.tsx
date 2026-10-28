@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, RARITY_CLASS, RARITY_LABEL, type CardHit } from '../lib/api';
 import ImageZoom from '../components/ImageZoom';
 import PageTitle from '../components/PageTitle';
@@ -12,6 +12,11 @@ const PAGE_SIZE = 60;
  * (ProductOffers); cada carta daqui navega pra ficha dela normalmente. */
 export default function SetDetail() {
   const { setRef = '' } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Igual ProductOffers: essa página abre tanto da ficha de uma carta quanto (futuramente) de
+  // outros lugares, então "voltar" precisa ser o histórico de verdade, não um destino fixo.
+  const goBack = () => (location.key === 'default' ? navigate('/busca') : navigate(-1));
   const [setName, setSetName] = useState<string | null | undefined>(undefined);
   const [items, setItems] = useState<CardHit[]>([]);
   const [total, setTotal] = useState(0);
@@ -51,7 +56,7 @@ export default function SetDetail() {
         icon={<TagIcon />}
         title={setName === undefined ? 'Carregando...' : setName ?? 'Coleção não encontrada'}
         subtitle={total > 0 ? `${total} carta${total === 1 ? '' : 's'} da coleção` : ' '}
-        backTo="/busca"
+        onBack={goBack}
       />
 
       {busy && <p className="empty">Carregando...</p>}

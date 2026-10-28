@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, RARITY_LABEL, type Product, type ReferenceData } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ProductRow } from '../components/ProductCard';
@@ -17,6 +17,13 @@ type SellerCheck = 'checking' | 'none' | 'has-seller';
 export default function ProductOffers() {
   const { catalogRef = '' } = useParams();
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Essa ficha abre tanto da busca (com termo/scroll que importa manter) quanto da página de
+  // uma coleção — um destino fixo de "voltar" sempre perdia isso. location.key === 'default'
+  // só acontece sem histórico de navegação real (ex.: link direto/aba nova) — aí não tem pra
+  // onde voltar de verdade, então cai no catálogo.
+  const goBack = () => (location.key === 'default' ? navigate('/produtos') : navigate(-1));
   const [reference, setReference] = useState<ReferenceData | null | undefined>(undefined);
   const [offers, setOffers] = useState<Product[]>([]);
   const [error, setError] = useState('');
@@ -53,7 +60,7 @@ export default function ProductOffers() {
         icon={<UsersIcon />}
         title={reference ? reference.name : 'Carta não encontrada'}
         subtitle={offers.length > 0 ? `${offers.length} vendedor${offers.length === 1 ? '' : 'es'} · do menor pro maior preço` : 'Nenhum vendedor ativo no momento'}
-        backTo="/produtos"
+        onBack={goBack}
       />
 
       {!reference ? (
