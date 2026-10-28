@@ -18,6 +18,10 @@ export type CardSearchResult = {
   // Só preenchido pra cartas vindas do MYP Cards — link pro produto lá, exigido como
   // atribuição visível pelos termos de uso deles sempre que os dados aparecem na UI.
   sourceUrl?: string;
+  // Identifica a coleção pra buscar TODAS as cartas dela (ver searchCardsBySet) — prefixo de
+  // fonte igual o `id` ("ptcg:<setId>"/"tcgdex:<setId>"/"local:<nome do set>"). Ausente pra
+  // cartas do MYP: a API deles não tem endpoint de "listar coleção inteira".
+  setRef?: string;
 };
 
 type LocalJpCard = CardSearchResult & {
@@ -32,11 +36,11 @@ type PokemonTcgCard = {
   number: string;
   rarity?: string;
   artist?: string;
-  set: { name: string; printedTotal?: number; total?: number };
+  set: { id: string; name: string; printedTotal?: number; total?: number };
   images: { small: string; large: string };
 };
 
-type TcgdexBrief = { id: string; localId: string; name: string };
+type TcgdexBrief = { id: string; localId: string; name: string; rarity?: string; image?: string };
 type TcgdexFull = {
   id: string;
   name: string;
@@ -44,7 +48,13 @@ type TcgdexFull = {
   rarity?: string;
   illustrator?: string;
   image?: string;
-  set: { name: string; cardCount?: { official?: number; total?: number } };
+  set: { id: string; name: string; cardCount?: { official?: number; total?: number } };
+};
+type TcgdexSetFull = {
+  id: string;
+  name: string;
+  cardCount?: { official?: number; total?: number };
+  cards: TcgdexBrief[];
 };
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -93,12 +103,27 @@ function localCardDisplayNumber(c: LocalJpCard): string {
   return total ? `${c.number}/${total}` : c.number;
 }
 
-async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T | null> {
+// pokemontcg.io sem chave de API falha de forma intermitente e PESADA (confirmado na prática:
+// 4 em 5 chamadas seguidas devolveram 500/502) — o tier sem autenticação parece mesmo não ser
+// confiável. Sem a chave (POKEMONTCG_API_KEY, pedida pelo Discord deles — ver .env.example),
+// a defesa possível é insistir bastante: 5 tentativas com respiro curto e crescente.
+const MAX_RETRIES = 5;
+async function getJson<T>(url: string, headers: Record<string, string> = {}, attempt = 1): Promise<T | null> {
   try {
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(3500) });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status >= 500 && attempt < MAX_RETRIES) {
+        await new Promise((r) => setTimeout(r, 250 * attempt));
+        return getJson<T>(url, headers, attempt + 1);
+      }
+      return null;
+    }
     return (await res.json()) as T;
   } catch (err) {
+    if (attempt < MAX_RETRIES) {
+      await new Promise((r) => setTimeout(r, 250 * attempt));
+      return getJson<T>(url, headers, attempt + 1);
+    }
     console.warn('Falha ao consultar fonte de cartas:', (err as Error).message);
     return null;
   }
@@ -156,6 +181,7 @@ async function fromPokemonTcg(q: string, number: string | null, total: string | 
       number: total ? `${c.number}/${total}` : c.number,
       rarity: c.rarity ?? '',
       artist: c.artist ?? '',
+      setRef: `ptcg:${c.set.id}`,
       imageUrl: c.images.small,
       imageLarge: c.images.large,
     };
@@ -202,6 +228,7 @@ function mapTcgdexFull(d: TcgdexFull): CardSearchResult {
     number: total ? `${d.localId}/${total}` : d.localId,
     rarity: d.rarity ?? '',
     artist: d.illustrator ?? '',
+    setRef: `tcgdex:${d.set.id}`,
     imageUrl: `${d.image}/low.webp`,
     imageLarge: `${d.image}/high.webp`,
   };
@@ -238,6 +265,7 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
     number: localCardDisplayNumber(c),
     rarity: c.rarity,
     artist: c.artist,
+    setRef: `local:${c.set}`,
     imageUrl: c.imageUrl,
     imageLarge: c.imageLarge,
   }));
@@ -370,6 +398,7 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
       number: c.number,
       rarity: mapRarity(c.rarity ?? ''),
       artist: c.artist ?? '',
+      setRef: `ptcg:${c.set.id}`,
       imageUrl: c.images.small,
       imageLarge: c.images.large,
     };
@@ -395,9 +424,94 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
     number: localCardDisplayNumber(hit),
     rarity: mapRarity(hit.rarity),
     artist: hit.artist,
+    setRef: `local:${hit.set}`,
     imageUrl: hit.imageUrl,
     imageLarge: hit.imageLarge,
   };
+}
+
+/**
+ * Todas as cartas de UMA coleção, paginado — pra "clicar na coleção e ver tudo dela", igual o
+ * poke-folio tem. `setRef` decide a fonte pelo mesmo prefixo usado em `id`/`setRef` das cartas
+ * (ptcg:<setId> / tcgdex:<setId> / local:<nome do set>) — MYP não tem endpoint de "listar
+ * coleção inteira", então cartas vindas de lá nunca geram um setRef pra cá.
+ */
+export async function searchCardsBySet(
+  setRef: string,
+  page = 1,
+  pageSize = 60,
+): Promise<{ setName: string; items: CardSearchResult[]; total: number } | null> {
+  const sep = setRef.indexOf(':');
+  if (sep === -1) return null;
+  const prefix = setRef.slice(0, sep);
+  const rawId = setRef.slice(sep + 1);
+  if (!rawId) return null;
+
+  if (prefix === 'ptcg') {
+    const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
+    const fields = 'id,name,set,number,rarity,images,artist';
+    const [setRes, cardsRes] = await Promise.all([
+      getJson<{ data: { name: string } }>(`https://api.pokemontcg.io/v2/sets/${encodeURIComponent(rawId)}`, headers),
+      getJson<{ data: PokemonTcgCard[]; totalCount: number }>(
+        `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(`set.id:${rawId}`)}&orderBy=number&page=${page}&pageSize=${pageSize}&select=${fields}`,
+        headers,
+      ),
+    ]);
+    const items: CardSearchResult[] = (cardsRes?.data ?? []).map((c) => {
+      const total = c.set.printedTotal ?? c.set.total;
+      return {
+        id: `ptcg:${c.id}`, name: c.name, set: c.set.name,
+        number: total ? `${c.number}/${total}` : c.number,
+        rarity: mapRarity(c.rarity ?? ''), artist: c.artist ?? '',
+        setRef: `ptcg:${c.set.id}`, imageUrl: c.images.small, imageLarge: c.images.large,
+      };
+    });
+    // /v2/sets/:id e /v2/cards são duas chamadas separadas — se a 1ª falhar mesmo depois das
+    // tentativas (API instável sem chave) mas a 2ª vier com cartas, o nome do set já está em
+    // cada carta (c.set.name): não precisa jogar fora a página inteira por causa da outra.
+    const setName = setRes?.data?.name ?? items[0]?.set ?? null;
+    if (!setName) return null;
+    return { setName, items, total: cardsRes?.totalCount ?? items.length };
+  }
+
+  if (prefix === 'tcgdex') {
+    // O endpoint de set do tcgdex já devolve a coleção inteira numa chamada só (sem paginação
+    // do lado deles) — a página é cortada aqui, do lado de cá.
+    const d = await getJson<TcgdexSetFull>(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(rawId)}`);
+    if (!d) return null;
+    const total = d.cardCount?.official ?? d.cardCount?.total;
+    const sorted = [...d.cards].sort((a, b) => a.localId.localeCompare(b.localId, undefined, { numeric: true }));
+    const start = (page - 1) * pageSize;
+    const items: CardSearchResult[] = sorted.slice(start, start + pageSize).map((c) => ({
+      id: `tcgdex:${c.id}`, name: c.name, set: d.name,
+      number: total ? `${c.localId}/${total}` : c.localId,
+      rarity: mapRarity(c.rarity ?? ''), artist: '',
+      setRef: `tcgdex:${d.id}`,
+      imageUrl: c.image ? `${c.image}/low.webp` : '',
+      imageLarge: c.image ? `${c.image}/high.webp` : '',
+    }));
+    return { setName: d.name, items, total: sorted.length };
+  }
+
+  if (prefix === 'local') {
+    // rawId aqui é o NOME do set (catálogo local não tem um id numérico separado).
+    const hits = localJpCards.filter((c) => c.set === rawId);
+    if (hits.length === 0) return null;
+    const sorted = [...hits].sort((a, b) => {
+      const an = parseInt(a.number.split('/')[0] ?? '0', 10) || 0;
+      const bn = parseInt(b.number.split('/')[0] ?? '0', 10) || 0;
+      return an - bn;
+    });
+    const start = (page - 1) * pageSize;
+    const items: CardSearchResult[] = sorted.slice(start, start + pageSize).map((c) => ({
+      id: c.id, name: c.name, set: c.set,
+      number: localCardDisplayNumber(c), rarity: mapRarity(c.rarity), artist: c.artist,
+      setRef: `local:${c.set}`, imageUrl: c.imageUrl, imageLarge: c.imageLarge,
+    }));
+    return { setName: rawId, items, total: sorted.length };
+  }
+
+  return null;
 }
 
 export function mapRarity(source: string): string {

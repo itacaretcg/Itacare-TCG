@@ -72,7 +72,16 @@ export default function ProductOffers() {
 
             <dl className="ref-info-grid">
               <div><dt>Categoria</dt><dd>{reference.refType === 'sealed' ? 'Produto lacrado' : 'Carta avulsa'}</dd></div>
-              <div><dt>Coleção</dt><dd>{reference.setName || '—'}</dd></div>
+              <div>
+                <dt>Coleção</dt>
+                <dd>
+                  {reference.setRef ? (
+                    <Link to={`/busca/colecao/${encodeURIComponent(reference.setRef)}`} className="link">{reference.setName || '—'}</Link>
+                  ) : (
+                    reference.setName || '—'
+                  )}
+                </dd>
+              </div>
               {reference.number && <div><dt>Número</dt><dd>{reference.number}</dd></div>}
               {reference.artist && <div><dt>Artista</dt><dd>{reference.artist}</dd></div>}
               <div><dt>Jogo</dt><dd>Pokémon TCG</dd></div>

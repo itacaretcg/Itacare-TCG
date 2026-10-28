@@ -6,7 +6,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import { authRouter, ensureAdmin, limiter, loadUser, requireAdmin, requireAuth } from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
-import { resolveCardById, searchCards } from './cardSearch.js';
+import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
   autoConfirmOverdueDeliveries,
@@ -217,6 +217,7 @@ app.get('/api/products/latest', wrap(async (_req, res) => {
 type OfferReference = {
   name: string; imageUrl: string; imageZoomUrl: string; setName: string;
   number?: string; rarity?: string; artist?: string; sourceUrl?: string; sourceLabel?: string;
+  setRef?: string;
   refType: 'card' | 'sealed';
 };
 
@@ -256,6 +257,7 @@ app.get(
               // Atribuição obrigatória pelos termos de uso do MYP Cards sempre que os dados
               // deles aparecem — só cartas resolvidas via hit.id "myp:..." têm sourceUrl aqui.
               sourceUrl: hit.sourceUrl || undefined, sourceLabel: hit.sourceUrl ? 'MYP Cards' : undefined,
+              setRef: hit.setRef || undefined,
               refType: 'card',
             };
           }
@@ -612,6 +614,25 @@ app.get(
     const start = (page - 1) * pageSize;
     const items = all.slice(start, start + pageSize);
     res.json({ items, total: all.length, hasMore: start + items.length < all.length });
+  }),
+);
+
+// Todas as cartas de UMA coleção — "clicar na coleção e ver tudo dela" (igual o poke-folio).
+// setRef vem com prefixo de fonte (ptcg:<id>/tcgdex:<id>/local:<nome>), gravado em toda carta
+// que a busca devolve (ver CardSearchResult.setRef em cardSearch.ts).
+app.get(
+  '/api/cards/set/:setRef',
+  limiter(60, 60_000),
+  wrap(async (req, res) => {
+    const setRef = String(req.params.setRef);
+    const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1);
+    const pageSize = Math.min(100, Math.max(1, Math.trunc(Number(req.query.pageSize)) || 60));
+    const result = await searchCardsBySet(setRef, page, pageSize);
+    if (!result) return res.json({ setName: null, items: [], total: 0, hasMore: false });
+    res.json({
+      setName: result.setName, items: result.items, total: result.total,
+      hasMore: page * pageSize < result.total,
+    });
   }),
 );
 

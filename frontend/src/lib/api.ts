@@ -377,6 +377,7 @@ export interface ReferenceData {
   artist?: string;
   sourceUrl?: string;
   sourceLabel?: string;
+  setRef?: string;
   refType: 'card' | 'sealed';
 }
 
@@ -389,9 +390,17 @@ export interface CardHit {
   artist: string;
   imageUrl: string;
   imageLarge: string;
+  setRef?: string;
 }
 
 export interface CardSearchPage {
+  items: CardHit[];
+  total: number;
+  hasMore: boolean;
+}
+
+export interface CardSetPage {
+  setName: string | null;
   items: CardHit[];
   total: number;
   hasMore: boolean;
@@ -562,6 +571,8 @@ export const api = {
     request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   cardSearch: (q: string, page = 1, pageSize = 40) =>
     request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
+  cardsBySet: (setRef: string, page = 1, pageSize = 60) =>
+    request<CardSetPage>(`/cards/set/${encodeURIComponent(setRef)}?page=${page}&pageSize=${pageSize}`),
   catalogSearch: (q: string, page = 1, pageSize = 40) =>
     request<CatalogSearchPage>(`/catalog/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
   uploadImage: async (file: File) => {
