@@ -86,13 +86,7 @@ export default function GlobalSearch() {
 
       {busy && <p className="empty">Buscando...</p>}
       {error && <p className="error">{error}</p>}
-      {noResults && (
-        <p className="empty">
-          {NUMBER_QUERY_RX.test(q.trim())
-            ? `Nada encontrado para "${q}" — número sozinho tem cobertura menor (o MYP Cards, uma das fontes, só busca combinando com o nome do Pokémon). Tente "nome ${q.trim()}".`
-            : `Nada encontrado para "${q}" — tente um termo mais curto ou em inglês.`}
-        </p>
-      )}
+      {noResults && <p className="empty">Nada encontrado para "{q}" — tente um termo mais curto ou em inglês.</p>}
 
       {products.length > 0 && (
         <section className="search-section">

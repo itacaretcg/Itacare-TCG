@@ -108,7 +108,7 @@ function escapeQuotes(s: string) {
   return s.replace(/"/g, '');
 }
 
-async function fromPokemonTcg(q: string, number: string | null): Promise<CardSearchResult[]> {
+async function fromPokemonTcg(q: string, number: string | null, total: string | null): Promise<CardSearchResult[]> {
   const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
   const fields = 'id,name,set,number,rarity,images,artist';
 
@@ -124,7 +124,15 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
     }
   }
   if (q) queries.push(`artist:"${escapeQuotes(q)}*"`);
-  if (number) queries.push(`number:"${number}"`);
+  if (number) {
+    const numClean = number.replace(/^0+(?=\d)/, '');
+    // Com o total em mãos, a API aceita filtrar pelo printedTotal do set direto na query —
+    // bem mais preciso que "number:X" sozinho (que bate em QUALQUER coleção com esse número,
+    // às vezes centenas, e sem nome pra ajudar a desempatar não tem como achar a carta certa).
+    // Confirmado na prática: "012/086" sem isso nunca achava o Pignite certo (White Flare),
+    // que JÁ está indexado na pokemontcg.io — o problema nunca foi a carta não existir lá.
+    queries.push(total ? `number:"${numClean}" set.printedTotal:${total.replace(/^0+(?=\d)/, '')}` : `number:"${number}"`);
+  }
 
   if (queries.length === 0) return [];
 
@@ -288,7 +296,7 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
   }
 
   const [a, b, c, d] = await Promise.all([
-    fromPokemonTcg(q, number),
+    fromPokemonTcg(q, number, total),
     fromTcgdex(q, number),
     Promise.resolve(fromLocalJp(q, number, total)),
     fromMyp(q),
