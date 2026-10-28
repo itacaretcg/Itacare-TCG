@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
+import { MENU } from '../lib/nav';
 import { CartIcon, ChevronDown, HomeIcon } from './Icons';
 import NotificationBell from './NotificationBell';
 import SearchBar from './SearchBar';
@@ -58,6 +59,11 @@ export default function CompactHeader({
         {showSearch && (
           <div className="mini-search-wrap">
             <SearchBar />
+            <nav className="menu">
+              {MENU.map((m) => (
+                <NavLink key={m.to} to={m.to} end={m.end}>{m.icon}{m.label}</NavLink>
+              ))}
+            </nav>
           </div>
         )}
         <div className="actions">
