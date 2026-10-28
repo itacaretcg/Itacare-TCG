@@ -354,8 +354,11 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
    perto do card, não solto lá em cima como um link qualquer. */
 .product-page-head { margin-top: 20px; }
 .product-back-btn { width: 40px; height: 40px; font-size: 1.1rem; margin-bottom: 10px; }
-.product-detail { display: grid; grid-template-columns: 300px 1fr; gap: 28px; margin-top: 16px; padding: 24px; }
-.product-detail .thumb { padding: 26px; }
+.product-detail { display: grid; grid-template-columns: 380px 1fr; gap: 28px; margin-top: 16px; padding: 24px; }
+/* O .thumb padrão é um quadrado (aspect-ratio:1) com overflow:hidden — ótimo pra miniatura de
+   listagem, mas a arte de uma carta é retrato (mais alta que larga): nesse quadrado ela vazava
+   e a parte de baixo ficava cortada. Aqui, na ficha do produto, ela precisa aparecer inteira. */
+.product-detail .thumb { padding: 26px; aspect-ratio: auto; overflow: visible; }
 .kicker { text-transform: uppercase; letter-spacing: 1px; font-size: 0.75rem; color: var(--gold-dark); font-weight: 700; margin: 0 0 4px; }
 .type-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
