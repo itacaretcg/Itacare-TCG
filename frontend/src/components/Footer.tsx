@@ -41,7 +41,7 @@ export default function Footer() {
       <div className="container footer-body">
         <div className="footer-grid">
           <section className="footer-brand">
-            <img src="/logo.png" alt="Itacaré TCG" />
+            <img src="/logo.webp" alt="Itacaré TCG" />
             <div>
               <strong>Itacaré TCG</strong>
               <p className="tagline">A magia encontra o mar.</p>

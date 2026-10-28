@@ -173,7 +173,7 @@ button { font: inherit; }
 }
 .mini-scene-photo {
   position: absolute; inset: -7%; z-index: -3;
-  background: url('/praia.jpg') center 42% / cover no-repeat;
+  background: url('/praia.webp') center 42% / cover no-repeat;
   /* Mais alta a barra, mais da própria foto cabe dentro — o corte de "cover" é o mesmo,
      só que agora sobra mais altura pra mostrar antes de bater na borda. */
   filter: saturate(1.3) contrast(1.05); animation: ken 10s ease-in-out infinite alternate;
@@ -1110,7 +1110,7 @@ p { line-height: 1.55; }
 /* ---------- HEADER VIVO ---------- */
 .scene-bg { position: absolute; inset: 0; z-index: -3; will-change: transform; transition: transform 0.25s ease-out; }
 .scene-photo {
-  position: absolute; inset: -7%; background: url('/praia.jpg') center 42% / cover no-repeat;
+  position: absolute; inset: -7%; background: url('/praia.webp') center 42% / cover no-repeat;
   filter: saturate(1.4) contrast(1.06) brightness(1.03); animation: ken 42s ease-in-out infinite alternate; will-change: transform;
 }
 .scene-video { position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; opacity: 0; transition: opacity 1.2s; filter: saturate(1.3); }

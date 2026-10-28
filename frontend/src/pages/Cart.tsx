@@ -140,6 +140,7 @@ export default function Cart() {
                     inputMode="numeric"
                     maxLength={9}
                     placeholder="00000-000"
+                    autoComplete="postal-code"
                     value={zip}
                     onChange={(e) => setZip(e.target.value)}
                   />

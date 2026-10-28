@@ -26,7 +26,8 @@ export const config = {
   // Sem JWT_SECRET, gera um segredo por execução (as sessões caem ao reiniciar a API).
   jwtSecret: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   isProd: process.env.NODE_ENV === 'production',
-  siteUrl: process.env.SITE_URL ?? 'http://localhost:5173',
+  siteUrl: process.env.SITE_URL ?? 'http://localhost:5180',
+  apiUrl: process.env.API_URL ?? process.env.SITE_URL ?? 'http://localhost:3333',
   mercadoPago: {
     accessToken: process.env.MP_ACCESS_TOKEN ?? '',
   },

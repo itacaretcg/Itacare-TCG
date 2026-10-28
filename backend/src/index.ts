@@ -1,10 +1,22 @@
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
-import { authRouter, ensureAdmin, limiter, loadUser, requireAdmin, requireAuth } from './auth.js';
+import {
+  authRouter,
+  ensureAdmin,
+  limiter,
+  loadUser,
+  orderLimiter,
+  productLimiter,
+  quoteLimiter,
+  requireAdmin,
+  requireAuth,
+  searchLimiter,
+} from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
@@ -45,6 +57,14 @@ const app = express();
 // Atrás de um proxy reverso (Render, nginx etc.), sem isso o Express vê o IP do proxy em vez do
 // cliente, e o rate-limiter por IP de auth.ts passaria a tratar todo mundo como o mesmo IP.
 if (config.isProd) app.set('trust proxy', 1);
+
+// Security Headers HTTP (HSTS, No-Sniff, X-Frame-Options) com liberação para recursos cruzados
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }),
+);
+
 app.use(cors({ origin: config.siteUrl, credentials: true }));
 app.use(express.json());
 app.use(loadUser);
@@ -145,6 +165,7 @@ const SORTS: Record<string, Record<string, 1 | -1>> = {
 
 app.get(
   '/api/products',
+  productLimiter,
   wrap(async (req, res) => {
     const q = req.query as Record<string, string | undefined>;
     const filter: Record<string, unknown> = { status: 'ativo' };
@@ -154,7 +175,8 @@ app.get(
     if (q.rarity) filter.rarity = String(q.rarity);
     if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) filter.seller = q.sellerId;
     if (q.q?.trim()) {
-      const rx = new RegExp(escapeRegex(q.q.trim()), 'i');
+      const searchTerm = q.q.trim().slice(0, 60);
+      const rx = new RegExp(escapeRegex(searchTerm), 'i');
       filter.$or = [{ name: rx }, { description: rx }, { setName: rx }];
     }
     const min = q.minPrice ? Number(q.minPrice) : undefined;
@@ -416,8 +438,16 @@ app.patch(
   '/api/sellers/me/logo',
   requireAuth,
   wrap(async (req, res) => {
-    const parsed = z.object({ logoUrl: z.string().trim().max(500) }).safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    const parsed = z
+      .object({
+        logoUrl: z
+          .string()
+          .trim()
+          .max(500)
+          .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://') || v.startsWith('/'), 'URL de imagem inválida'),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const seller = await ownSeller(req);
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
     seller.logoUrl = parsed.data.logoUrl;
@@ -604,7 +634,7 @@ const productSchema = z.object({
 
 app.get(
   '/api/cards/search',
-  limiter(100, 60_000),
+  searchLimiter,
   wrap(async (req, res) => {
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
     if (!parsed.success) return res.json({ items: [], total: 0, hasMore: false });
@@ -622,7 +652,7 @@ app.get(
 // que a busca devolve (ver CardSearchResult.setRef em cardSearch.ts).
 app.get(
   '/api/cards/set/:setRef',
-  limiter(60, 60_000),
+  searchLimiter,
   wrap(async (req, res) => {
     const setRef = String(req.params.setRef);
     const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1);
@@ -640,7 +670,7 @@ app.get(
 // scripts/sync-sealed-products.ts (precisa ter rodado ao menos uma vez pra ter o que buscar).
 app.get(
   '/api/catalog/search',
-  limiter(100, 60_000),
+  searchLimiter,
   wrap(async (req, res) => {
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
     if (!parsed.success) return res.json({ items: [], total: 0, hasMore: false });
@@ -830,6 +860,7 @@ const deliveryQuoteSchema = z.object({
 app.post(
   '/api/delivery/quote',
   requireAuth,
+  quoteLimiter,
   wrap(async (req, res) => {
     const parsed = deliveryQuoteSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
@@ -854,6 +885,7 @@ app.post(
 app.post(
   '/api/orders',
   requireAuth,
+  orderLimiter,
   wrap(async (req, res) => {
     const parsed = checkoutSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
@@ -1836,8 +1868,16 @@ const settingsInput = z.object({
   contactEmail: z.string().trim().email('E-mail inválido').or(z.literal('')),
   contactWhatsapp: z.string().trim().max(30),
   city: z.string().trim().max(80),
-  instagramUrl: z.string().trim().max(200),
-  whatsappCommunityUrl: z.string().trim().max(200),
+  instagramUrl: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://'), 'URL do Instagram deve começar com http:// ou https://'),
+  whatsappCommunityUrl: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://'), 'Link da comunidade do WhatsApp deve começar com http:// ou https://'),
   melhorEnvioToken: z.string().trim().max(2000).default(''),
   melhorEnvioSandbox: z.boolean().default(true),
   originZip: z.string().trim().max(9).default(''),

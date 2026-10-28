@@ -97,7 +97,7 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
 // visitante, então o Map de hits cresceria sem limite com IPs que passaram só uma vez.
 const MAX_LIMITER_ENTRIES = 5000;
 
-export const limiter = (max: number, windowMs: number): RequestHandler => {
+export const limiter = (max: number, windowMs: number, message = 'Muitas tentativas. Aguarde alguns minutos.'): RequestHandler => {
   const hits = new Map<string, { n: number; reset: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
@@ -109,11 +109,17 @@ export const limiter = (max: number, windowMs: number): RequestHandler => {
       return next();
     }
     if (++entry.n > max) {
-      return res.status(429).json({ message: 'Muitas tentativas. Aguarde alguns minutos.' });
+      return res.status(429).json({ message });
     }
     next();
   };
 };
+
+export const searchLimiter = limiter(40, 60 * 1000, 'Muitas buscas consecutivas. Aguarde um momento.');
+export const productLimiter = limiter(60, 60 * 1000, 'Muitas requisições ao catálogo. Aguarde um momento.');
+export const quoteLimiter = limiter(25, 60 * 1000, 'Muitas cotações de frete. Aguarde um momento.');
+export const orderLimiter = limiter(15, 15 * 60 * 1000, 'Muitos pedidos iniciados em sequência. Aguarde alguns minutos.');
+
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>

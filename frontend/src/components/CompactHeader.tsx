@@ -54,7 +54,7 @@ export default function CompactHeader({
       </div>
       <div className="mini-scene-inner container">
         <Link to="/" className="mini-logo" aria-label="Itacaré TCG - início">
-          <img src="/logo.png" alt="Itacaré TCG" />
+          <img src="/logo.webp" alt="Itacaré TCG" />
         </Link>
         {showSearch && (
           <div className="mini-search-wrap">

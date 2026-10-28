@@ -38,7 +38,7 @@ export default function AuthModal({ mode }: { mode: AuthMode }) {
   return (
     <Modal onClose={close} labelledBy="auth-modal-title">
       <div className="auth-logo">
-        <img src="/logo.png" alt="Itacaré TCG" />
+        <img src="/logo.webp" alt="Itacaré TCG" />
       </div>
       {mode === 'login' && <LoginView next={next} onDone={() => navigate(next, { replace: true })} onSwitch={switchTo} login={login} />}
       {mode === 'register' && <RegisterView onDone={() => navigate(next, { replace: true })} onSwitch={switchTo} register={register} />}

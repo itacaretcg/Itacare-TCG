@@ -33,7 +33,7 @@ export async function createOfficialPreference(order: {
         failure: `${config.siteUrl}/pedido/${order.id}`,
       },
       auto_return: 'approved',
-      notification_url: `${config.siteUrl}/api/payments/mp/webhook`,
+      notification_url: `${config.apiUrl}/api/payments/mp/webhook`,
     },
   });
   if (!result.id || !result.init_point) throw new Error('Mercado Pago não devolveu uma preference válida.');
@@ -71,7 +71,7 @@ export async function createPixPayment(order: {
         identification: { type: 'CPF', number: order.payerCpf.replace(/\D/g, '') },
       },
       external_reference: order.externalReference,
-      notification_url: `${config.siteUrl}/api/payments/mp/webhook`,
+      notification_url: `${config.apiUrl}/api/payments/mp/webhook`,
     },
   });
   const qrCode = result.point_of_interaction?.transaction_data?.qr_code;

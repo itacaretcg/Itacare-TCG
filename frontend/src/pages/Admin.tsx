@@ -1386,7 +1386,7 @@ function AdminPanel() {
 
       <div className="admin">
         <header className="admin-top">
-          <img src="/logo.png" alt="" />
+          <img src="/logo.webp" alt="Itacaré TCG" />
           <strong className="admin-top-title">Painel de Administração</strong>
           <div className="admin-top-right">
           <div className="bell-wrap" ref={bellRef}>

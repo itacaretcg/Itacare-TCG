@@ -1,0 +1,10 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /meu-perfil
+Disallow: /carrinho
+Disallow: /painel-vendedor
+Disallow: /notificacoes
+
+Sitemap: https://itacaretcg.com.br/sitemap.xml

@@ -88,18 +88,42 @@ export default function Notifications() {
               <div className="notif-actions">
                 {tab === 'ativa' ? (
                   <>
-                    <button type="button" className="icon-btn" title={n.read ? 'Marcar como não lida' : 'Marcar como lida'} onClick={() => update(n.id, { read: !n.read })}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title={n.read ? 'Marcar como não lida' : 'Marcar como lida'}
+                      aria-label={n.read ? 'Marcar como não lida' : 'Marcar como lida'}
+                      onClick={() => update(n.id, { read: !n.read })}
+                    >
                       <CheckIcon />
                     </button>
-                    <button type="button" className="icon-btn" title="Arquivar" onClick={() => update(n.id, { status: 'arquivada' })}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title="Arquivar"
+                      aria-label="Arquivar notificação"
+                      onClick={() => update(n.id, { status: 'arquivada' })}
+                    >
                       <ArchiveIcon />
                     </button>
-                    <button type="button" className="icon-btn danger" title="Excluir" onClick={() => update(n.id, { status: 'excluida' })}>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      title="Excluir"
+                      aria-label="Excluir notificação"
+                      onClick={() => update(n.id, { status: 'excluida' })}
+                    >
                       <TrashIcon />
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="icon-btn" title="Restaurar" onClick={() => update(n.id, { status: 'ativa' })}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title="Restaurar"
+                    aria-label="Restaurar notificação"
+                    onClick={() => update(n.id, { status: 'ativa' })}
+                  >
                     <ArrowLeftIcon />
                   </button>
                 )}

@@ -31,6 +31,7 @@ export async function sendEmail({ to, subject, html }: Email): Promise<boolean> 
         subject,
         htmlContent: html,
       }),
+      signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) {
       console.error(`[mail] Brevo respondeu ${res.status}: ${await res.text()}`);

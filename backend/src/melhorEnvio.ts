@@ -5,7 +5,11 @@
 //   2. Comprar o frete de verdade (buyShippingLabel) — exige endereço completo dos dois lados,
 //      debita da carteira do Melhor Envio e devolve etiqueta + código de rastreio. Ver
 //      docs/entrega-correios.md pro fluxo completo explicado.
+import { config } from './config.js';
+
 const onlyDigits = (s: string) => s.replace(/\D/g, '');
+
+const MELHOR_ENVIO_UA = process.env.MELHOR_ENVIO_USER_AGENT || `Itacare TCG (${config.brevo.senderEmail || 'contato@itacaretcg.com.br'})`;
 
 export type PackageItem = { category: string; qty: number };
 type PackageSpec = { height: number; width: number; length: number; weight: number };
@@ -51,9 +55,10 @@ async function fetchQuotes(base: string, token: string, fromZip: string, toZip: 
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': 'Itacare TCG (contato@itacaretcg.com.br)',
+      'User-Agent': MELHOR_ENVIO_UA,
     },
     body: JSON.stringify({ from: { postal_code: onlyDigits(fromZip) }, to: { postal_code: onlyDigits(toZip) }, package: pkg }),
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`Cotação falhou (${res.status})`);
   return res.json();
@@ -105,11 +110,16 @@ const meHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
   'Content-Type': 'application/json',
   Accept: 'application/json',
-  'User-Agent': 'Itacare TCG (contato@itacaretcg.com.br)',
+  'User-Agent': MELHOR_ENVIO_UA,
 });
 
 async function meRequest(base: string, token: string, path: string, body: unknown) {
-  const res = await fetch(`${base}/api/v2${path}`, { method: 'POST', headers: meHeaders(token), body: JSON.stringify(body) });
+  const res = await fetch(`${base}/api/v2${path}`, {
+    method: 'POST',
+    headers: meHeaders(token),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     // A API do Melhor Envio devolve `message` (erro geral) ou `errors` (campo a campo) — repassa
@@ -127,7 +137,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * gerar a etiqueta é assíncrono do lado do Melhor Envio (não sai pronto na hora da compra). */
 export async function checkShipmentStatus(params: { token: string; sandbox: boolean; melhorEnvioId: string }) {
   const { token, sandbox, melhorEnvioId } = params;
-  const res = await fetch(`${baseUrl(sandbox)}/api/v2/me/orders/${melhorEnvioId}`, { headers: meHeaders(token) });
+  const res = await fetch(`${baseUrl(sandbox)}/api/v2/me/orders/${melhorEnvioId}`, {
+    headers: meHeaders(token),
+    signal: AbortSignal.timeout(10000),
+  });
   if (!res.ok) return { trackingCode: '', labelUrl: '', ready: false };
   const o = await res.json().catch(() => null);
   const trackingCode: string = o?.tracking ?? o?.self_tracking ?? '';

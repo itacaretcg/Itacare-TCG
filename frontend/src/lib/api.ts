@@ -507,6 +507,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * mesmo sem saber se a 1ª tentativa chegou a sair da máquina — ações que mudam dado (POST/PATCH/
  * DELETE) nunca são repetidas sem o usuário mandar de novo, pra não duplicar um pedido.
  */
+const API_BASE = ((import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '').replace(/\/+$/, '') || '/api';
+
 async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
   const isGet = !init?.method || init.method === 'GET';
   const retryOrFail = async (): Promise<T> => {
@@ -521,8 +523,9 @@ async function request<T>(path: string, init?: RequestInit, attempt = 0): Promis
 
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       ...init,
     });
   } catch {
@@ -578,7 +581,7 @@ export const api = {
   uploadImage: async (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch('/api/uploads/image', { method: 'POST', body: form });
+    const res = await fetch(`${API_BASE}/uploads/image`, { method: 'POST', body: form, credentials: 'include' });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
     return body as { url: string };
@@ -587,7 +590,7 @@ export const api = {
     const form = new FormData();
     form.append('file', file);
     // Upload multipart: não passa pelo request() genérico, que sempre monta JSON.
-    const res = await fetch('/api/uploads/avatar', { method: 'POST', body: form });
+    const res = await fetch(`${API_BASE}/uploads/avatar`, { method: 'POST', body: form, credentials: 'include' });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
     return body as { url: string };
@@ -629,7 +632,7 @@ export const api = {
   uploadSellerLogo: async (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch('/api/uploads/seller-logo', { method: 'POST', body: form });
+    const res = await fetch(`${API_BASE}/uploads/seller-logo`, { method: 'POST', body: form, credentials: 'include' });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
     return body as { url: string };

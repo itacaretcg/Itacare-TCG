@@ -98,7 +98,7 @@ export default function Scene({ onCollapse }: { onCollapse: () => void }) {
         <video
           className={`scene-video${videoOn ? ' on' : ''}`}
           src="/praia.mp4"
-          poster="/praia.jpg"
+          poster="/praia.webp"
           autoPlay
           muted
           loop
@@ -158,7 +158,7 @@ export default function Scene({ onCollapse }: { onCollapse: () => void }) {
 
       <div className="scene-inner">
         <Link to="/" className="logo-big" aria-label="Itacaré TCG - início">
-          <img src="/logo.png" alt="Itacaré TCG - A magia encontra o mar" />
+          <img src="/logo.webp" alt="Itacaré TCG - A magia encontra o mar" />
         </Link>
         {/* Busca + menu num único bloco compacto: sem isso, a logo (mais alta) força as
             linhas do grid a esticarem e o menu vira um retângulo enorme. */}

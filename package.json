@@ -10,9 +10,11 @@
   ],
   "scripts": {
     "start:dev": "concurrently -k -n api,web -c blue,yellow \"npm run start:dev -w backend\" \"npm run start:dev -w frontend\"",
-    "build": "npm run build -w backend && npm run build -w frontend"
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "test": "npm run test -w backend"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "concurrently": "^9.1.0",
+    "sharp": "^0.35.5"
   }
 }

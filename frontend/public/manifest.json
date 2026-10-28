@@ -1,0 +1,24 @@
+{
+  "name": "Itacaré TCG - Cards de Pokémon em Itacaré e Região",
+  "short_name": "Itacaré TCG",
+  "description": "Marketplace de cards de Pokémon em Itacaré e Região. Cartas avulsas, produtos lacrados e decks.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c1b2a",
+  "theme_color": "#0b6fd6",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/logo.webp",
+      "sizes": "192x192 512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

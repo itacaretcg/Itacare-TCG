@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { requireAuth } from './auth.js';
+import { limiter, requireAuth } from './auth.js';
 import { Order, Seller, User } from './models.js';
 import { createOfficialPreference, createPixPayment, fetchPayment, mpEnabled } from './mercadopago.js';
 import { notify } from './notify.js';
@@ -15,6 +15,7 @@ const wrap =
   };
 
 export const paymentsRouter = Router();
+const webhookLimiter = limiter(60, 60 * 1000);
 
 // Um pedido pode ter mais de um grupo pago via Mercado Pago (loja oficial + produto lacrado de
 // outro vendedor no mesmo carrinho) — por isso precisa do sellerId, não só do orderId, pra saber
@@ -102,14 +103,18 @@ paymentsRouter.post(
 
 paymentsRouter.post(
   '/mp/webhook',
+  webhookLimiter,
   wrap(async (req, res) => {
     // Sempre responde 200 rápido pro MP não ficar retentando à toa — qualquer problema fica só
     // no log do servidor, nunca vira um erro devolvido pro MP.
     try {
       const type = (req.query.type as string | undefined) ?? (req.body as { type?: string } | undefined)?.type;
-      const paymentId =
+      const rawPaymentId =
         (req.query['data.id'] as string | undefined) ?? (req.body as { data?: { id?: string } } | undefined)?.data?.id;
-      if (!mpEnabled || type !== 'payment' || !paymentId) return res.json({ ok: true });
+      if (!mpEnabled || type !== 'payment' || !rawPaymentId) return res.json({ ok: true });
+      const paymentId = String(rawPaymentId).trim();
+      // Sanitização básica do ID do pagamento para rejeitar payloads maliciosos
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(paymentId)) return res.json({ ok: true });
 
       // Nunca confiar no corpo do webhook: a verificação de verdade é essa chamada de volta pro
       // MP, autenticada com o nosso próprio access token.
