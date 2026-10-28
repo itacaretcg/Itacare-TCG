@@ -114,16 +114,22 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
       ),
     ),
   );
-  return lists.flatMap((l) => l?.data ?? []).map((c) => ({
-    id: `ptcg:${c.id}`,
-    name: c.name,
-    set: c.set.name,
-    number: c.number,
-    rarity: c.rarity ?? '',
-    artist: c.artist ?? '',
-    imageUrl: c.images.small,
-    imageLarge: c.images.large,
-  }));
+  return lists.flatMap((l) => l?.data ?? []).map((c) => {
+    const total = c.set.printedTotal ?? c.set.total;
+    return {
+      id: `ptcg:${c.id}`,
+      name: c.name,
+      set: c.set.name,
+      // Com o total da coleção junto (ex: "030/217") a busca por numeração ("030/217") consegue
+      // filtrar pra carta certa — sem isso, "030" sozinho bate em toda coleção que tiver uma
+      // carta #30, de qualquer Pokémon.
+      number: total ? `${c.number}/${total}` : c.number,
+      rarity: c.rarity ?? '',
+      artist: c.artist ?? '',
+      imageUrl: c.images.small,
+      imageLarge: c.images.large,
+    };
+  });
 }
 
 /** Nomes em português e inglês via tcgdex (catálogo ocidental, sem kanji). */
@@ -158,11 +164,12 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
 }
 
 function mapTcgdexFull(d: TcgdexFull): CardSearchResult {
+  const total = d.set.cardCount?.official ?? d.set.cardCount?.total;
   return {
     id: `tcgdex:${d.id}`,
     name: d.name,
     set: d.set.name,
-    number: d.localId,
+    number: total ? `${d.localId}/${total}` : d.localId,
     rarity: d.rarity ?? '',
     artist: d.illustrator ?? '',
     imageUrl: `${d.image}/low.webp`,
@@ -277,26 +284,21 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     });
   }
 
-  // Ordenação por total impresso exato quando fornecido
+  // Busca por "número/total" (ex: "030/217") é uma busca precisa de UMA carta — mas fromPokemonTcg
+  // e fromTcgdex só sabem filtrar por número (a API não aceita "total impresso" como parâmetro),
+  // então a resposta vem com o card #30 de QUALQUER coleção, não só a de 217 cartas. Com o total
+  // em mãos, filtra pros que batem os dois (em vez de só reordenar) — sem isso, "030/217" virava
+  // uma lista de dezenas de Pokémon sem relação nenhuma.
   if (total) {
     const targetTotal = total.replace(/^0+(?=\d)/, '');
     const targetNum = number ? number.replace(/^0+(?=\d)/, '') : '';
-    all.sort((x, y) => {
-      const xParts = x.number.split('/');
-      const yParts = y.number.split('/');
-      const xNum = xParts[0]?.replace(/^0+(?=\d)/, '') ?? '';
-      const yNum = yParts[0]?.replace(/^0+(?=\d)/, '') ?? '';
-      const xTotal = xParts[1]?.replace(/^0+(?=\d)/, '') ?? '';
-      const yTotal = yParts[1]?.replace(/^0+(?=\d)/, '') ?? '';
-
-      const xExact = xNum === targetNum && xTotal === targetTotal ? 0 : 1;
-      const yExact = yNum === targetNum && yTotal === targetTotal ? 0 : 1;
-      if (xExact !== yExact) return xExact - yExact;
-
-      const xMatch = xTotal === targetTotal ? 0 : 1;
-      const yMatch = yTotal === targetTotal ? 0 : 1;
-      return xMatch - yMatch;
+    const exact = all.filter((card) => {
+      const [cNum, cTotal] = card.number.split('/');
+      return (cNum?.replace(/^0+(?=\d)/, '') ?? '') === targetNum && (cTotal?.replace(/^0+(?=\d)/, '') ?? '') === targetTotal;
     });
+    // Nenhum bateu os dois exatamente (formato de total pode variar entre fontes) — mantém a
+    // lista toda em vez de zerar o resultado, só não restringe.
+    if (exact.length > 0) all = exact;
   }
 
   const value = dedupe(all)

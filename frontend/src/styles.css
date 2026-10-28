@@ -1640,6 +1640,19 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .card-pick-zoom { position: absolute; top: 6px; right: 6px; width: 26px; }
 .card-pick-zoom img { display: none; }
 .card-pick-zoom .image-zoom-hint { position: static; width: 26px; height: 26px; }
+
+/* Busca global (página cheia, não o modal do picker): cada seção é uma grade só, sem o teto de
+   altura/scroll do .card-picker-results (pensado pro popover pequeno) e sem reagrupar cartas por
+   coleção -- um grupo com 1-2 cartas deixava a linha toda vazia do lado e empurrava o resto pra
+   baixo sem necessidade. */
+.search-section { margin-top: 28px; }
+.search-section-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.search-section-head h4 { margin: 0; font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+.search-section-rule { flex: 1; height: 1px; background: #e8edf1; }
+.search-section-more { flex: none; font-size: 0.85rem; font-weight: 600; color: var(--blue); white-space: nowrap; }
+.search-section-more:hover { text-decoration: underline; }
+.search-section .card-picker-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+
 .product-image-row { display: flex; align-items: center; gap: 14px; }
 .product-image-preview { width: 96px; flex: none; }
 .product-image-preview img { aspect-ratio: 0.72; object-fit: contain; background: #f3f8fb; }
