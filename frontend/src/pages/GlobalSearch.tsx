@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, RARITY_CLASS, RARITY_LABEL, type CardHit, type CatalogHit } from '../lib/api';
 import ImageZoom from '../components/ImageZoom';
 import PageTitle from '../components/PageTitle';
-import { SearchIcon } from '../components/Icons';
+import { ChevronRight, SearchIcon } from '../components/Icons';
 
-const PRODUCTS_PREVIEW = 8;
+const CARDS_PAGE_SIZE = 40;
 
 /** "030/217": número de carta isolado (coleção/total), sem nome junto — busca precisa, uma
  * carta específica. Produto lacrado não tem numeração de carta, então nem faz sentido buscar
@@ -19,21 +19,42 @@ export default function GlobalSearch() {
   const [params] = useSearchParams();
   const q = params.get('q') ?? '';
   const [cards, setCards] = useState<CardHit[]>([]);
+  const [cardsTotal, setCardsTotal] = useState(0);
+  const [cardsPage, setCardsPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [products, setProducts] = useState<CatalogHit[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const productsTrackRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     const trimmed = q.trim();
-    if (!trimmed) { setCards([]); setProducts([]); return; }
+    setCardsPage(1);
+    if (!trimmed) { setCards([]); setCardsTotal(0); setProducts([]); return; }
     setBusy(true);
     setError('');
     const productsPromise = NUMBER_QUERY_RX.test(trimmed) ? Promise.resolve<CatalogHit[]>([]) : api.catalogSearch(trimmed);
-    Promise.all([productsPromise, api.cardSearch(trimmed)])
-      .then(([p, c]) => { setProducts(p); setCards(c); })
+    Promise.all([productsPromise, api.cardSearch(trimmed, 1, CARDS_PAGE_SIZE)])
+      .then(([p, c]) => { setProducts(p); setCards(c.items); setCardsTotal(c.total); })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   }, [q]);
+
+  const loadMoreCards = () => {
+    const trimmed = q.trim();
+    if (!trimmed || loadingMore) return;
+    const nextPage = cardsPage + 1;
+    setLoadingMore(true);
+    api
+      .cardSearch(trimmed, nextPage, CARDS_PAGE_SIZE)
+      .then((c) => { setCards((prev) => [...prev, ...c.items]); setCardsPage(nextPage); setCardsTotal(c.total); })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoadingMore(false));
+  };
+
+  const scrollProductsNext = () => {
+    productsTrackRef.current?.scrollBy({ left: productsTrackRef.current.clientWidth * 0.9, behavior: 'smooth' });
+  };
 
   const noResults = !busy && !error && q.trim() && cards.length === 0 && products.length === 0;
 
@@ -52,20 +73,29 @@ export default function GlobalSearch() {
             <span className="search-section-rule" aria-hidden />
             <Link to={`/produtos?q=${encodeURIComponent(q)}`} className="search-section-more">Ver todos</Link>
           </div>
-          <ul className="card-picker-grid">
-            {products.slice(0, PRODUCTS_PREVIEW).map((p) => (
-              <li key={p.id}>
-                <Link to={`/produtos/ofertas/${encodeURIComponent(`sealed:${p.id}`)}`} className="card-pick">
-                  <span className="card-pick-art">
-                    <img src={p.imageUrl} alt="" loading="lazy" />
-                  </span>
-                  <span className="card-pick-name">{p.name}</span>
-                  <span className="card-pick-meta">{p.setName}</span>
-                </Link>
-                <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || undefined} alt={`${p.name} · ${p.setName}`} className="card-pick-zoom" />
-              </li>
-            ))}
-          </ul>
+          {/* Uma linha só, sempre — uma segunda linha com 1 item sobrando (lixo visual) era pior
+              que deixar o resto num scroll horizontal, igual uma vitrine/slide. */}
+          <div className="products-carousel">
+            <ul className="products-carousel-track" ref={productsTrackRef}>
+              {products.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/produtos/ofertas/${encodeURIComponent(`sealed:${p.id}`)}`} className="card-pick">
+                    <span className="card-pick-art">
+                      <img src={p.imageUrl} alt="" loading="lazy" />
+                    </span>
+                    <span className="card-pick-name">{p.name}</span>
+                    <span className="card-pick-meta">{p.setName}</span>
+                  </Link>
+                  <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || undefined} alt={`${p.name} · ${p.setName}`} className="card-pick-zoom" />
+                </li>
+              ))}
+            </ul>
+            {products.length > 4 && (
+              <button type="button" className="products-carousel-next" onClick={scrollProductsNext} aria-label="Ver mais produtos">
+                <ChevronRight />
+              </button>
+            )}
+          </div>
         </section>
       )}
 
@@ -74,6 +104,7 @@ export default function GlobalSearch() {
           <div className="search-section-head">
             <h4>Cartas avulsas</h4>
             <span className="search-section-rule" aria-hidden />
+            {cardsTotal > 0 && <span className="search-section-count">{cards.length} de {cardsTotal}</span>}
           </div>
           <ul className="card-picker-grid">
             {cards.map((c) => (
@@ -90,6 +121,13 @@ export default function GlobalSearch() {
               </li>
             ))}
           </ul>
+          {cards.length < cardsTotal && (
+            <div className="search-load-more">
+              <button type="button" className="btn btn-outline" onClick={loadMoreCards} disabled={loadingMore}>
+                {loadingMore ? 'Carregando...' : 'Carregar mais cartas'}
+              </button>
+            </div>
+          )}
         </section>
       )}
     </section>

@@ -4,6 +4,7 @@ import { api, RARITY_LABEL, type Product, type ReferenceData } from '../lib/api'
 import { useAuth } from '../lib/auth';
 import { ProductRow } from '../components/ProductCard';
 import AddToStoreModal from '../components/AddToStoreModal';
+import ImageZoom from '../components/ImageZoom';
 import PageTitle from '../components/PageTitle';
 import { UsersIcon } from '../components/Icons';
 
@@ -60,7 +61,7 @@ export default function ProductOffers() {
       ) : (
         <div className="product-detail card">
           <div className="thumb">
-            <img src={reference.imageUrl} alt={reference.name} />
+            <ImageZoom src={reference.imageUrl} zoomSrc={reference.imageZoomUrl || undefined} alt={reference.name} className="thumb-image" />
           </div>
           <div>
             <p className="kicker">{reference.setName}</p>
@@ -76,19 +77,21 @@ export default function ProductOffers() {
               {reference.artist && <div><dt>Artista</dt><dd>{reference.artist}</dd></div>}
               <div><dt>Jogo</dt><dd>Pokémon TCG</dd></div>
             </dl>
-            {reference.sourceUrl && (
-              <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">Ver mais detalhes na fonte oficial ↗</a>
-            )}
 
             {notice && <p className="success">{notice}</p>}
 
-            {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
-              <Link to="/entrar" className="btn btn-blue">Entrar pra vender essa carta</Link>
-            ) : sellerCheck === 'none' ? (
-              <Link to="/vender" className="btn btn-blue">Abra sua loja pra vender essa carta</Link>
-            ) : (
-              <button type="button" className="btn btn-blue" onClick={() => setAddOpen(true)}>Adicionar à minha loja</button>
-            )}
+            <div className="ref-actions-row">
+              {reference.sourceUrl && (
+                <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">Ver mais detalhes na fonte oficial ↗</a>
+              )}
+              {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
+                <Link to="/entrar" className="btn btn-blue ref-cta">Entrar pra vender essa carta</Link>
+              ) : sellerCheck === 'none' ? (
+                <Link to="/vender" className="btn btn-blue ref-cta">Abra sua loja pra vender essa carta</Link>
+              ) : (
+                <button type="button" className="btn btn-blue ref-cta" onClick={() => setAddOpen(true)}>Adicionar à minha loja</button>
+              )}
+            </div>
           </div>
         </div>
       )}

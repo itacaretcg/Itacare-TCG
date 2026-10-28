@@ -30,9 +30,9 @@ export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void
     const t = window.setTimeout(() => {
       api
         .cardSearch(term)
-        .then((list) => {
+        .then((page) => {
           if (cancelled) return;
-          setResults(list);
+          setResults(page.items);
           setSearched(term);
         })
         .catch((e: Error) => {

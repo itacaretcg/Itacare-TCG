@@ -109,7 +109,7 @@ async function fromPokemonTcg(q: string, number: string | null): Promise<CardSea
   const lists = await Promise.all(
     queries.map((query) =>
       getJson<{ data: PokemonTcgCard[] }>(
-        `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(query)}&pageSize=40&select=${fields}`,
+        `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(query)}&pageSize=120&select=${fields}`,
         headers,
       ),
     ),
@@ -155,7 +155,7 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
   const seen = new Map<string, TcgdexBrief>();
   for (const list of briefLists) for (const c of list ?? []) seen.set(c.id, c);
 
-  const briefs = [...seen.values()].slice(0, 25);
+  const briefs = [...seen.values()].slice(0, 50);
   const details = await Promise.all(
     briefs.map((b) => getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`)),
   );
@@ -202,7 +202,7 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
     return true;
   });
 
-  return hits.slice(0, 40).map((c) => ({
+  return hits.slice(0, 150).map((c) => ({
     id: c.id,
     name: c.name,
     set: c.set,
@@ -301,8 +301,11 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     if (exact.length > 0) all = exact;
   }
 
+  // Teto generoso (bem acima do que a página mostra de uma vez) só pra não deixar o cache e a
+  // resposta crescerem sem limite num nome muito comum — a paginação (ver GET /cards/search)
+  // é quem decide quanto entra em cada página a partir daqui.
   const value = dedupe(all)
-    .slice(0, 40)
+    .slice(0, 200)
     .map((card) => ({ ...card, rarity: mapRarity(card.rarity) }));
 
   if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
