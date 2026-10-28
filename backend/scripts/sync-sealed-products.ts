@@ -34,7 +34,10 @@ async function getJson<T>(url: string): Promise<T> {
 
 // Cartas avulsas sempre trazem "Number" (número na coleção) no extendedData; produto lacrado,
 // não — é a distinção que os próprios dados da TCGplayer sugerem (não há um campo "é lacrado").
-const isSealedProduct = (p: TcgcsvProduct) => !(p.extendedData ?? []).some((f) => f.name === 'Number');
+// "Code Card - ..." entra nesse mesmo balaio (não tem "Number" nem é fisicamente entregável) —
+// é um código de resgate digital, não dá pra anunciar/vender igual um produto real.
+const isSealedProduct = (p: TcgcsvProduct) =>
+  !(p.extendedData ?? []).some((f) => f.name === 'Number') && !/^code card\b/i.test(p.name);
 
 async function main() {
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });

@@ -30,9 +30,9 @@ export default function CatalogPicker({ onPick }: { onPick: (hit: CatalogHit) =>
     const t = window.setTimeout(() => {
       api
         .catalogSearch(term)
-        .then((list) => {
+        .then((page) => {
           if (cancelled) return;
-          setResults(list);
+          setResults(page.items);
           setSearched(term);
         })
         .catch((e: Error) => {

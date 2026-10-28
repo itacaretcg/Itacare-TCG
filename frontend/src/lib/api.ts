@@ -405,6 +405,12 @@ export interface CatalogHit {
   sourceUrl: string;
 }
 
+export interface CatalogSearchPage {
+  items: CatalogHit[];
+  total: number;
+  hasMore: boolean;
+}
+
 export interface Order {
   id: string;
   channel: 'online' | 'manual';
@@ -555,7 +561,8 @@ export const api = {
     request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   cardSearch: (q: string, page = 1, pageSize = 40) =>
     request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
-  catalogSearch: (q: string) => request<CatalogHit[]>(`/catalog/search?q=${encodeURIComponent(q)}`),
+  catalogSearch: (q: string, page = 1, pageSize = 40) =>
+    request<CatalogSearchPage>(`/catalog/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
   uploadImage: async (file: File) => {
     const form = new FormData();
     form.append('file', file);

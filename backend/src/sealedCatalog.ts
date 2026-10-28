@@ -11,6 +11,11 @@ export type SealedCatalogHit = {
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// "Code Card - ..." é um código digital de resgate (sem o produto físico), não algo que dá pra
+// anunciar/entregar — a TCGplayer mistura isso no mesmo feed de produto lacrado (não tem um
+// campo "é físico"), então filtra pelo nome mesmo.
+const NOT_SELLABLE_RX = /^code card\b/i;
+
 /** Busca por substring (não por palavra inteira) — o vendedor ainda está digitando, então
  * "parceiros inici" já deve achar "Box Parceiros Iniciais". O catálogo é pequeno o bastante
  * (alguns milhares de itens) pra um regex sem índice de texto dar conta tranquilo. */
@@ -40,7 +45,8 @@ export async function searchSealedCatalog(raw: string): Promise<SealedCatalogHit
   const q = raw.trim();
   if (!q) return [];
   const regex = new RegExp(escapeRegex(q), 'i');
-  const docs = await SealedProduct.find({ name: regex }).limit(40);
+  // Teto generoso (bem acima do que uma página mostra) — ver GET /catalog/search pra paginação.
+  const docs = await SealedProduct.find({ name: regex, $nor: [{ name: NOT_SELLABLE_RX }] }).limit(200);
   return docs.map((d) => ({
     id: String(d._id),
     name: d.name,

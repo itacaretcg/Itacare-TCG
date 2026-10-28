@@ -71,6 +71,24 @@ try {
 
 const NUMBER_RX = /^([A-Za-z]*\d+[A-Za-z]*)(?:\s*\/\s*[A-Za-z]*\d+[A-Za-z]*)?$/;
 
+// ~5% do catálogo local (sets específicos, ex: Pokémon GO/Dark Phantasma/Snow Hazard JP) não tem
+// o total impresso salvo (nem em `number`, nem em `printedTotal`) -- mas o total mora dentro da
+// própria URL da imagem (conferido contra os ~650 registros que já tinham total: bate 100%), e
+// sem precisar de nenhuma chamada externa (o tcgdex nem indexa esses sets específicos).
+const IMAGE_TOTAL_RX = /_\d{3}_(\d{3})\//;
+function totalFromImageUrl(imageUrl: string): string | null {
+  return imageUrl.match(IMAGE_TOTAL_RX)?.[1] ?? null;
+}
+function localCardTotal(c: LocalJpCard): string | null {
+  if (c.number.includes('/')) return c.number.split('/')[1] ?? null;
+  return c.printedTotal || totalFromImageUrl(c.imageUrl);
+}
+function localCardDisplayNumber(c: LocalJpCard): string {
+  if (c.number.includes('/')) return c.number;
+  const total = localCardTotal(c);
+  return total ? `${c.number}/${total}` : c.number;
+}
+
 async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T | null> {
   try {
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(3500) });
@@ -189,9 +207,8 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
       const cNum = c.number.split('/')[0]?.replace(/^0+(?=\d)/, '').toLowerCase() ?? '';
       if (cNum !== numTarget) return false;
       if (totalTarget) {
-        const cTotal = c.printedTotal?.replace(/^0+(?=\d)/, '').toLowerCase()
-          ?? (c.number.includes('/') ? c.number.split('/')[1]?.replace(/^0+(?=\d)/, '').toLowerCase() : null);
-        if (cTotal && cTotal !== totalTarget) return false;
+        const cTotal = localCardTotal(c)?.replace(/^0+(?=\d)/, '').toLowerCase() ?? null;
+        if (cTotal !== totalTarget) return false;
       }
     }
     if (terms.length > 0) {
@@ -206,7 +223,7 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
     id: c.id,
     name: c.name,
     set: c.set,
-    number: c.number,
+    number: localCardDisplayNumber(c),
     rarity: c.rarity,
     artist: c.artist,
     imageUrl: c.imageUrl,
@@ -292,13 +309,13 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
   if (total) {
     const targetTotal = total.replace(/^0+(?=\d)/, '');
     const targetNum = number ? number.replace(/^0+(?=\d)/, '') : '';
-    const exact = all.filter((card) => {
+    // Filtra sempre, mesmo que zere a lista: é uma busca precisa ("mostra só essa carta"), e
+    // devolver dezenas de Pokémon sem relação (card #12 de QUALQUER coleção) quando o total não
+    // bate com nenhum é pior que um "não encontrado" honesto — já confundiu usuário real.
+    all = all.filter((card) => {
       const [cNum, cTotal] = card.number.split('/');
       return (cNum?.replace(/^0+(?=\d)/, '') ?? '') === targetNum && (cTotal?.replace(/^0+(?=\d)/, '') ?? '') === targetTotal;
     });
-    // Nenhum bateu os dois exatamente (formato de total pode variar entre fontes) — mantém a
-    // lista toda em vez de zerar o resultado, só não restringe.
-    if (exact.length > 0) all = exact;
   }
 
   // Teto generoso (bem acima do que a página mostra de uma vez) só pra não deixar o cache e a
@@ -357,7 +374,7 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
     id: hit.id,
     name: hit.name,
     set: hit.set,
-    number: hit.number,
+    number: localCardDisplayNumber(hit),
     rarity: mapRarity(hit.rarity),
     artist: hit.artist,
     imageUrl: hit.imageUrl,

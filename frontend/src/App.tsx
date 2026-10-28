@@ -14,6 +14,7 @@ import { MENU } from './lib/nav';
 import Home from './pages/Home';
 import Catalog from './pages/Catalog';
 import GlobalSearch from './pages/GlobalSearch';
+import GlobalCatalogProducts from './pages/GlobalCatalogProducts';
 import ProductPage from './pages/ProductPage';
 import ProductOffers from './pages/ProductOffers';
 import SellerSignup from './pages/SellerSignup';
@@ -94,6 +95,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/produtos" element={<Catalog />} />
           <Route path="/busca" element={<GlobalSearch />} />
+          <Route path="/busca/produtos" element={<GlobalCatalogProducts />} />
           <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
           <Route path="/produtos/:id" element={<ProductPage />} />
           <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />

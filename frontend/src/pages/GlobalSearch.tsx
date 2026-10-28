@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, RARITY_CLASS, RARITY_LABEL, type CardHit, type CatalogHit } from '../lib/api';
+import { api, RARITY_CLASS, RARITY_LABEL, type CardHit, type CatalogHit, type CatalogSearchPage } from '../lib/api';
 import ImageZoom from '../components/ImageZoom';
 import PageTitle from '../components/PageTitle';
 import { ChevronRight, SearchIcon } from '../components/Icons';
 
 const CARDS_PAGE_SIZE = 40;
+// Só a prévia do carrossel — ver todos os produtos do catálogo vai pra /busca/produtos, que pagina.
+const PRODUCTS_PREVIEW_SIZE = 16;
 
 /** "030/217": número de carta isolado (coleção/total), sem nome junto — busca precisa, uma
  * carta específica. Produto lacrado não tem numeração de carta, então nem faz sentido buscar
@@ -26,6 +28,8 @@ export default function GlobalSearch() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const productsTrackRef = useRef<HTMLUListElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   useEffect(() => {
     const trimmed = q.trim();
@@ -33,12 +37,28 @@ export default function GlobalSearch() {
     if (!trimmed) { setCards([]); setCardsTotal(0); setProducts([]); return; }
     setBusy(true);
     setError('');
-    const productsPromise = NUMBER_QUERY_RX.test(trimmed) ? Promise.resolve<CatalogHit[]>([]) : api.catalogSearch(trimmed);
+    const emptyPage: CatalogSearchPage = { items: [], total: 0, hasMore: false };
+    const productsPromise = NUMBER_QUERY_RX.test(trimmed) ? Promise.resolve(emptyPage) : api.catalogSearch(trimmed, 1, PRODUCTS_PREVIEW_SIZE);
     Promise.all([productsPromise, api.cardSearch(trimmed, 1, CARDS_PAGE_SIZE)])
-      .then(([p, c]) => { setProducts(p); setCards(c.items); setCardsTotal(c.total); })
+      .then(([p, c]) => { setProducts(p.items); setCards(c.items); setCardsTotal(c.total); })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   }, [q]);
+
+  // Reavalia os botões do carrossel sempre que a lista muda (posição volta ao início).
+  useEffect(() => {
+    const el = productsTrackRef.current;
+    if (!el) return;
+    setCanScrollLeft(false);
+    setCanScrollRight(el.scrollWidth > el.clientWidth + 4);
+  }, [products]);
+
+  const updateCarouselButtons = () => {
+    const el = productsTrackRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
 
   const loadMoreCards = () => {
     const trimmed = q.trim();
@@ -52,8 +72,10 @@ export default function GlobalSearch() {
       .finally(() => setLoadingMore(false));
   };
 
-  const scrollProductsNext = () => {
-    productsTrackRef.current?.scrollBy({ left: productsTrackRef.current.clientWidth * 0.9, behavior: 'smooth' });
+  const scrollProducts = (dir: 1 | -1) => {
+    const el = productsTrackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: el.clientWidth * 0.9 * dir, behavior: 'smooth' });
   };
 
   const noResults = !busy && !error && q.trim() && cards.length === 0 && products.length === 0;
@@ -71,12 +93,17 @@ export default function GlobalSearch() {
           <div className="search-section-head">
             <h4>Produtos</h4>
             <span className="search-section-rule" aria-hidden />
-            <Link to={`/produtos?q=${encodeURIComponent(q)}`} className="search-section-more">Ver todos</Link>
+            <Link to={`/busca/produtos?q=${encodeURIComponent(q)}`} className="search-section-more">Ver todos</Link>
           </div>
           {/* Uma linha só, sempre — uma segunda linha com 1 item sobrando (lixo visual) era pior
               que deixar o resto num scroll horizontal, igual uma vitrine/slide. */}
           <div className="products-carousel">
-            <ul className="products-carousel-track" ref={productsTrackRef}>
+            {canScrollLeft && (
+              <button type="button" className="products-carousel-nav prev" onClick={() => scrollProducts(-1)} aria-label="Ver produtos anteriores">
+                <ChevronRight />
+              </button>
+            )}
+            <ul className="products-carousel-track" ref={productsTrackRef} onScroll={updateCarouselButtons}>
               {products.map((p) => (
                 <li key={p.id}>
                   <Link to={`/produtos/ofertas/${encodeURIComponent(`sealed:${p.id}`)}`} className="card-pick">
@@ -90,8 +117,8 @@ export default function GlobalSearch() {
                 </li>
               ))}
             </ul>
-            {products.length > 4 && (
-              <button type="button" className="products-carousel-next" onClick={scrollProductsNext} aria-label="Ver mais produtos">
+            {canScrollRight && (
+              <button type="button" className="products-carousel-nav next" onClick={() => scrollProducts(1)} aria-label="Ver mais produtos">
                 <ChevronRight />
               </button>
             )}

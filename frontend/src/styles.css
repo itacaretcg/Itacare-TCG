@@ -1672,9 +1672,10 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .search-section .card-picker-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
 
 /* Seção "Produtos" da busca global: nunca quebra em 2ª linha (sobrava 1 item sozinho e um buraco
-   do lado) -- vitrine de uma linha só com scroll horizontal, mais um botão que desliza como um
-   slide. padding-right abre espaço pro botão flutuante não tampar o último card. */
-.products-carousel { position: relative; padding-right: 46px; }
+   do lado) -- vitrine de uma linha só com scroll horizontal, com botões dos dois lados (como um
+   slide) pra avançar e voltar. padding dos dois lados abre espaço pros botões flutuantes não
+   tamparem o primeiro/último card. */
+.products-carousel { position: relative; padding: 0 46px; }
 .products-carousel-track {
   display: flex; gap: 14px; list-style: none; margin: 0; padding: 2px 2px 8px;
   overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth;
@@ -1682,13 +1683,16 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .products-carousel-track li { flex: 0 0 150px; position: relative; scroll-snap-align: start; }
 .products-carousel-track::-webkit-scrollbar { height: 6px; }
 .products-carousel-track::-webkit-scrollbar-thumb { background: #d8e2ea; border-radius: 999px; }
-.products-carousel-next {
-  position: absolute; top: 50%; right: 0; transform: translateY(-50%);
+.products-carousel-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
   width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center;
   background: #fff; box-shadow: 0 4px 14px rgba(0, 40, 80, 0.22); cursor: pointer; color: var(--blue-dark);
   transition: background 0.15s, color 0.15s, transform 0.15s;
 }
-.products-carousel-next:hover { background: var(--blue); color: #fff; transform: translateY(-50%) scale(1.06); }
+.products-carousel-nav:hover { background: var(--blue); color: #fff; transform: translateY(-50%) scale(1.06); }
+.products-carousel-nav.next { right: 0; }
+.products-carousel-nav.prev { left: 0; transform: translateY(-50%) rotate(180deg); }
+.products-carousel-nav.prev:hover { transform: translateY(-50%) rotate(180deg) scale(1.06); }
 
 .search-load-more { display: flex; justify-content: center; margin-top: 18px; }
 

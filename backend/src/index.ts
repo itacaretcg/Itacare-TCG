@@ -616,8 +616,13 @@ app.get(
   limiter(100, 60_000),
   wrap(async (req, res) => {
     const parsed = z.string().trim().min(1).max(80).safeParse(req.query.q);
-    if (!parsed.success) return res.json([]);
-    res.json(await searchSealedCatalog(parsed.data));
+    if (!parsed.success) return res.json({ items: [], total: 0, hasMore: false });
+    const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1);
+    const pageSize = Math.min(60, Math.max(1, Math.trunc(Number(req.query.pageSize)) || 40));
+    const all = await searchSealedCatalog(parsed.data);
+    const start = (page - 1) * pageSize;
+    const items = all.slice(start, start + pageSize);
+    res.json({ items, total: all.length, hasMore: start + items.length < all.length });
   }),
 );
 
