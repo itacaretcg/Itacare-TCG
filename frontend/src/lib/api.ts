@@ -374,6 +374,8 @@ export interface ReferenceData {
   setName: string;
   number?: string;
   rarity?: string;
+  artist?: string;
+  sourceUrl?: string;
   refType: 'card' | 'sealed';
 }
 

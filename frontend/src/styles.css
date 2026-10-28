@@ -362,6 +362,18 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
 .kicker { text-transform: uppercase; letter-spacing: 1px; font-size: 0.75rem; color: var(--gold-dark); font-weight: 700; margin: 0 0 4px; }
 .type-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+/* Ficha de "mesma carta, vários vendedores" (ProductOffers) sem nenhum vendedor ainda: antes só
+   tinha nome + número solto, pouquíssima informação pra quem veio da busca global decidir se é
+   a carta certa. Grade de atributos igual o MyPcards mostra (Categoria/Coleção/Idioma/etc). */
+.ref-info-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px 20px;
+  margin: 16px 0; padding: 16px 18px; background: #f6f9fb; border-radius: 14px;
+}
+.ref-info-grid div { margin: 0; }
+.ref-info-grid dt { margin: 0 0 2px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+.ref-info-grid dd { margin: 0; font-weight: 600; color: var(--ink); }
+.ref-source-link { display: inline-block; margin-bottom: 14px; font-size: 0.88rem; }
+
 /* ---------- Admin ---------- */
 .admin { background: #fff; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
 .admin-page { max-width: 1160px; margin: 0 auto; padding-top: 4px; }

@@ -65,9 +65,19 @@ export default function ProductOffers() {
           <div>
             <p className="kicker">{reference.setName}</p>
             <h1>{reference.name}</h1>
-            {reference.number && <p className="muted">{reference.number}</p>}
             {reference.rarity && reference.rarity !== 'common' && (
               <span className="rarity-tag lg">{RARITY_LABEL[reference.rarity as keyof typeof RARITY_LABEL] ?? reference.rarity}</span>
+            )}
+
+            <dl className="ref-info-grid">
+              <div><dt>Categoria</dt><dd>{reference.refType === 'sealed' ? 'Produto lacrado' : 'Carta avulsa'}</dd></div>
+              <div><dt>Coleção</dt><dd>{reference.setName || '—'}</dd></div>
+              {reference.number && <div><dt>Número</dt><dd>{reference.number}</dd></div>}
+              {reference.artist && <div><dt>Artista</dt><dd>{reference.artist}</dd></div>}
+              <div><dt>Jogo</dt><dd>Pokémon TCG</dd></div>
+            </dl>
+            {reference.sourceUrl && (
+              <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">Ver mais detalhes na fonte oficial ↗</a>
             )}
 
             {notice && <p className="success">{notice}</p>}
