@@ -82,7 +82,9 @@ export default function ProductOffers() {
 
             <div className="ref-actions-row">
               {reference.sourceUrl && (
-                <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">Ver mais detalhes na fonte oficial ↗</a>
+                <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">
+                  {reference.sourceLabel ? `Dados: ${reference.sourceLabel}` : 'Ver mais detalhes na fonte oficial'} ↗
+                </a>
               )}
               {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
                 <Link to="/entrar" className="btn btn-blue ref-cta">Entrar pra vender essa carta</Link>

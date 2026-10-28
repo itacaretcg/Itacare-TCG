@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CARD_RARITY_MAP } from './data.js';
 import { getCardNameAliases } from './cardNameAliases.js';
+import { fromMyp, resolveMypById } from './mypCards.js';
 
 export type CardSearchResult = {
   id: string;
@@ -14,6 +15,9 @@ export type CardSearchResult = {
   artist: string;
   imageUrl: string;
   imageLarge: string;
+  // Só preenchido pra cartas vindas do MYP Cards — link pro produto lá, exigido como
+  // atribuição visível pelos termos de uso deles sempre que os dados aparecem na UI.
+  sourceUrl?: string;
 };
 
 type LocalJpCard = CardSearchResult & {
@@ -283,13 +287,17 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     }
   }
 
-  const [a, b, c] = await Promise.all([
+  const [a, b, c, d] = await Promise.all([
     fromPokemonTcg(q, number),
     fromTcgdex(q, number),
     Promise.resolve(fromLocalJp(q, number, total)),
+    fromMyp(q),
   ]);
 
-  let all = [...c, ...a, ...b];
+  // MYP por último: cobre o que as outras 3 fontes não têm (sets muito recentes), mas quando
+  // a mesma carta já veio de outra fonte (rarity/artista mais completos lá), o dedupe abaixo
+  // mantém a primeira ocorrência — MYP só preenche lacuna real.
+  let all = [...c, ...a, ...b, ...d];
 
   // Se a busca tem nome e número (ex: "Larvitar 114/108"), filtra candidatos
   if (q && number) {
@@ -367,6 +375,8 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
     const mapped = mapTcgdexFull(d);
     return { ...mapped, rarity: mapRarity(mapped.rarity) };
   }
+
+  if (id.startsWith('myp:')) return resolveMypById(id);
 
   const hit = localJpCards.find((c) => c.id === id);
   if (!hit) return null;

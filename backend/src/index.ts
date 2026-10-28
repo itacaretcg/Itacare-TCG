@@ -216,7 +216,8 @@ app.get('/api/products/latest', wrap(async (_req, res) => {
 // não ser engolida pela rota de id.
 type OfferReference = {
   name: string; imageUrl: string; imageZoomUrl: string; setName: string;
-  number?: string; rarity?: string; artist?: string; sourceUrl?: string; refType: 'card' | 'sealed';
+  number?: string; rarity?: string; artist?: string; sourceUrl?: string; sourceLabel?: string;
+  refType: 'card' | 'sealed';
 };
 
 app.get(
@@ -251,7 +252,11 @@ app.get(
           if (hit) {
             reference = {
               name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageLarge, setName: hit.set,
-              number: hit.number, rarity: hit.rarity, artist: hit.artist || undefined, refType: 'card',
+              number: hit.number, rarity: hit.rarity, artist: hit.artist || undefined,
+              // Atribuição obrigatória pelos termos de uso do MYP Cards sempre que os dados
+              // deles aparecem — só cartas resolvidas via hit.id "myp:..." têm sourceUrl aqui.
+              sourceUrl: hit.sourceUrl || undefined, sourceLabel: hit.sourceUrl ? 'MYP Cards' : undefined,
+              refType: 'card',
             };
           }
         } else if (prefix === 'sealed') {
@@ -259,7 +264,8 @@ app.get(
           if (hit) {
             reference = {
               name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageZoomUrl, setName: hit.setName,
-              sourceUrl: hit.sourceUrl || undefined, refType: 'sealed',
+              sourceUrl: hit.sourceUrl || undefined, sourceLabel: hit.sourceUrl ? 'TCGplayer' : undefined,
+              refType: 'sealed',
             };
           }
         }
