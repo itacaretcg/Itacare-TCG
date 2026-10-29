@@ -4,6 +4,7 @@ import { brl } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
 import CartRow from './CartRow';
+import { CartIcon } from './Icons';
 import Modal from './Modal';
 
 /** Sidebar do carrinho, aberta pelo ícone do header — some sozinha ao navegar (mesmo padrão do
@@ -32,6 +33,7 @@ export default function CartDrawer() {
 
       {items.length === 0 ? (
         <div className="cart-drawer-empty">
+          <span className="cart-empty-icon" aria-hidden="true"><CartIcon /></span>
           <p className="muted">Seu carrinho está vazio.</p>
           <Link to="/produtos" className="btn btn-blue" onClick={closeDrawer}>Ver produtos</Link>
         </div>

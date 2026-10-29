@@ -1486,7 +1486,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 /* .modal-overlay é grid com "place-items: center" (centraliza o modal padrão). Pra virar uma
    sidebar de verdade (encostada na direita, ocupando a altura inteira), precisa de align-items:
    stretch — senão o painel fica do tamanho do próprio conteúdo, centralizado, em vez de esticar. */
-.cart-drawer-overlay { padding: 0; justify-content: flex-end; align-items: stretch; }
+.cart-drawer-overlay { display: flex; padding: 0; justify-content: flex-end; align-items: stretch; }
+.cart-empty-icon {
+  width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  background: #f0f6fc; color: var(--blue); font-size: 1.5rem; margin-bottom: 2px;
+}
+.cart-empty-icon svg { width: 28px; height: 28px; }
 .cart-drawer {
   max-width: min(420px, 100vw); height: 100%; max-height: none; width: 420px;
   border-radius: 0; padding: 28px 22px 22px; display: flex; flex-direction: column;
@@ -2077,6 +2082,55 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   }
   .seller-dash .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 500; font-size: 0.85rem; }
   .seller-dash .table-wrap td.row-actions { position: absolute; top: 12px; right: 10px; padding: 0; }
+
+  /* Sidebar do carrinho (CartDrawer): no mobile vira bottom sheet centralizado ocupando 100% da largura */
+  .cart-drawer-overlay {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-end !important;
+    padding: 0 !important;
+    width: 100vw !important;
+  }
+  .cart-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 26px 20px 24px !important;
+    height: auto !important;
+    max-height: 85vh !important;
+    animation-name: cart-drawer-in-mobile;
+    box-sizing: border-box !important;
+  }
+  .cart-drawer h3 {
+    text-align: center;
+    margin: 0 0 16px;
+    width: 100%;
+    font-size: 1.35rem;
+  }
+  .cart-drawer-empty {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px 16px 20px;
+    gap: 14px;
+  }
+  .cart-drawer-empty p {
+    font-size: 1rem;
+    color: var(--muted);
+    margin: 0;
+    text-align: center;
+  }
+  .cart-drawer-empty .btn {
+    width: 100%;
+    max-width: 260px;
+    margin: 0 auto;
+    justify-content: center;
+    text-align: center;
+  }
 }
 @media (max-width: 520px) {
   .trust-grid { grid-template-columns: 1fr; }
