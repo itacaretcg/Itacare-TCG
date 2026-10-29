@@ -1740,7 +1740,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .products-carousel-nav { width: 32px; height: 32px; }
   .search-section-head { flex-wrap: wrap; }
   .search-section-rule { flex-basis: 100%; order: 3; }
-  .admin-form > .modal-hero { margin: -32px -22px 18px; padding: 24px 20px 20px; border-radius: 24px 24px 0 0; }
+  .modal-hero,
+  .admin-form > .modal-hero {
+    margin: -32px -22px 18px;
+    padding: 34px 20px 20px;
+    border-radius: 24px 24px 0 0;
+  }
   .payment-method-row .btn { flex: 1 1 100%; width: 100%; }
   /* O texto do rodapé some embaixo do botão flutuante de "voltar ao topo" (fixo no canto) numa
      tela estreita, onde o rodapé vira uma coluna só e o texto ocupa a largura toda. */
@@ -1888,6 +1893,171 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     justify-content: center;
   }
 
+  /* Modal de Cadastro em Lote (BulkSingleModal) e cabeçalhos de modal em telas pequenas */
+  .modal-hero,
+  .admin-form > .modal-hero {
+    margin: -32px -22px 20px;
+    padding: 36px 18px 22px;
+    border-radius: 24px 24px 0 0;
+  }
+  .modal-hero-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 10px;
+  }
+  .modal-hero-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .modal-hero h2 {
+    font-size: 1.35rem;
+    text-align: center;
+  }
+  .modal-hero p {
+    font-size: 0.86rem;
+    text-align: center;
+    max-width: 320px;
+  }
+
+  .bulk-toolbar {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 12px;
+  }
+  .bulk-toolbar .admin-field {
+    flex: none;
+    width: 100%;
+    max-width: 200px;
+    align-items: center;
+    text-align: center;
+  }
+  .bulk-toolbar .admin-field span {
+    text-align: center;
+    width: 100%;
+    font-weight: 600;
+  }
+  .bulk-toolbar .admin-field input {
+    text-align: center;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .bulk-toolbar p {
+    text-align: center;
+    flex: none;
+    width: 100%;
+    font-size: 0.8rem;
+  }
+
+  .card-finder-box > span {
+    text-align: center;
+    display: block;
+    width: 100%;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .card-picker-search {
+    justify-content: center;
+  }
+  .card-picker-search input {
+    text-align: center;
+  }
+  .card-picker-group-label {
+    justify-content: center;
+    text-align: center;
+  }
+  .card-picker-group-label::before,
+  .card-picker-group-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e8edf1;
+  }
+  .card-picker-grid {
+    justify-content: center;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+
+  .bulk-list-head {
+    text-align: center;
+    font-size: 1rem;
+    margin-bottom: 12px;
+  }
+  .bulk-empty {
+    text-align: center;
+  }
+  .bulk-row {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 16px 14px;
+    gap: 10px;
+  }
+  .bulk-thumb {
+    width: 52px;
+    height: 68px;
+    margin: 0 auto;
+  }
+  .bulk-row-info {
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+  .bulk-row-info strong {
+    white-space: normal;
+    text-align: center;
+    font-size: 0.92rem;
+  }
+  .bulk-row-fields {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bulk-row-field {
+    width: auto;
+    min-width: 84px;
+    align-items: center;
+    text-align: center;
+  }
+  .bulk-row-field span {
+    text-align: center;
+    width: 100%;
+  }
+  .bulk-row-field input,
+  .bulk-row-field select {
+    text-align: center;
+    text-align-last: center;
+  }
+  .bulk-row-field.narrow {
+    width: 74px;
+  }
+  .bulk-row .icon-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-actions .btn {
+    width: 100%;
+    max-width: 300px;
+    justify-content: center;
+    text-align: center;
+  }
+  .modal-panel .error {
+    text-align: center;
+  }
+
   /* "Meus anúncios" (e qualquer outra tabela do painel): 6 colunas não cabem lado a lado numa
      tela estreita — antes virava scroll horizontal e escondia a coluna "Ação". Vira uma lista
      de cards: primeira célula (produto) é o cabeçalho do card, as do meio ganham o rótulo da
@@ -2027,23 +2197,59 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .mini-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
 
 /* ---------- Modais: cabeçalho colorido por tipo, abas e fundo próprio ---------- */
-.admin-form > .modal-hero { margin: -40px -34px 22px; padding: 30px 34px 26px; text-align: center; color: #fff; border-radius: 28px 28px 0 0; position: relative; overflow: hidden; }
+.modal-hero,
+.admin-form > .modal-hero {
+  margin: -40px -34px 22px;
+  padding: 38px 34px 26px;
+  text-align: center;
+  color: #fff;
+  border-radius: 28px 28px 0 0;
+  position: relative;
+  overflow: hidden;
+}
+.modal-hero::after,
 .admin-form > .modal-hero::after {
-  content: ''; position: absolute; inset: auto -40px -60px auto; width: 180px; height: 180px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12); pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: auto -40px -60px auto;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
 }
 .modal-hero.tone-blue { background: linear-gradient(135deg, #0a4aa8 0%, #0b6fd6 45%, #00b7c9 100%); }
 .modal-hero.tone-gold { background: linear-gradient(135deg, #d98200 0%, #ff7a2f 50%, #ffb020 100%); }
 .modal-hero.tone-violet { background: linear-gradient(135deg, #4b2fd6 0%, #7b5cff 50%, #00b7c9 100%); }
 .modal-hero-icon {
-  width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 16px; display: grid; place-items: center;
-  background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.45); font-size: 1.4rem;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  font-size: 1.4rem;
   box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.35);
+  color: #fff;
 }
-.modal-hero-icon svg { width: 26px; height: 26px; }
+.modal-hero-icon svg { width: 28px; height: 28px; }
 .modal-hero-icon .avatar-initial { width: 52px; height: 52px; font-size: 1.3rem; background: rgba(255, 255, 255, 0.25); border: 2px solid rgba(255, 255, 255, 0.7); }
 .modal-hero h2 { margin: 0; font-family: var(--font-display); font-size: 1.55rem; color: #fff; text-align: center; }
-.modal-hero p { margin: 6px auto 0; max-width: 420px; font-size: 0.9rem; color: rgba(255, 255, 255, 0.92); }
+.modal-hero p { margin: 8px auto 0; max-width: 440px; font-size: 0.92rem; color: rgba(255, 255, 255, 0.95); text-align: center; line-height: 1.45; }
+
+.modal-panel:has(.modal-hero) .modal-close {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+.modal-panel:has(.modal-hero) .modal-close:hover {
+  background: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
 
 .modal-panel.modal-tone-blue { background: radial-gradient(120% 60% at 50% 0%, #e6f3ff 0%, #ffffff 65%); }
 .modal-panel.modal-tone-gold { background: radial-gradient(120% 60% at 50% 0%, #fff1d6 0%, #ffffff 65%); }
