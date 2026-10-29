@@ -15,8 +15,9 @@ import { ArrowLeftIcon } from './Icons';
 export default function PageTitle({
   title, subtitle, icon, backTo, onBack, right,
 }: { title: ReactNode; subtitle?: string; icon?: ReactNode; backTo?: string; onBack?: () => void; right?: ReactNode }) {
+  const hasBack = Boolean(onBack || backTo);
   return (
-    <header className="page-title">
+    <header className={`page-title${hasBack ? ' with-back' : ''}${right ? ' with-right' : ''}`}>
       {onBack ? (
         <button type="button" onClick={onBack} className="page-title-back" aria-label="Voltar">
           <ArrowLeftIcon />
@@ -27,7 +28,7 @@ export default function PageTitle({
         </Link>
       )}
       {icon && <span className="page-title-icon" aria-hidden>{icon}</span>}
-      <div>
+      <div className="page-title-text">
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>

@@ -730,8 +730,55 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 640px) {
   /* Numa tela estreita tudo empilha e centraliza — o degradê em si já vale pra qualquer tamanho
      (ver regra base de .profile-head acima), aqui só o layout muda. */
-  .profile-head { flex-direction: column; justify-content: center; text-align: center; padding: 28px 22px; }
-  .profile-head .profile-actions { margin-left: 0; justify-content: center; }
+  .profile-head {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px 16px 20px;
+    border-radius: 22px;
+  }
+  .profile-head .avatar-big {
+    width: 84px;
+    height: 84px;
+    font-size: 2.2rem;
+  }
+  .profile-head h1 {
+    font-size: 1.45rem;
+    margin: 2px 0;
+  }
+  .profile-head p.muted {
+    font-size: 0.86rem;
+    margin-bottom: 6px;
+    word-break: break-all;
+  }
+  .profile-head .pill {
+    margin-bottom: 8px;
+  }
+  .profile-head .profile-actions {
+    margin-left: 0;
+    margin-top: 6px;
+    width: 100%;
+    max-width: 320px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    justify-content: center;
+  }
+  .profile-head .profile-actions .btn {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .profile-head .profile-actions .btn svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
 }
 .avatar-big { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 2.6rem; font-weight: 700; flex: none; overflow: hidden; }
 .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
@@ -1239,6 +1286,9 @@ p { line-height: 1.55; }
   position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; gap: 18px; padding: 26px 30px; margin: -22px 0 26px;
   border-radius: 26px; color: #fff; background: linear-gradient(120deg, #0a5cc7, #00a8d6 60%, #22d3b5); box-shadow: 0 24px 44px -24px rgba(10, 92, 199, 0.85);
 }
+.page-title.with-back { padding-left: 72px; }
+.page-title.with-right { padding-right: 120px; }
+.page-title.with-back.with-right { padding-left: 72px; padding-right: 120px; }
 .page-title h1 { color: #fff; margin: 0; font-size: 2.1rem; }
 .page-title p { margin: 4px 0 0; color: rgba(255, 255, 255, 0.94); }
 .page-title-icon { flex: none; width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; font-size: 2rem; background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.5); }
@@ -1246,12 +1296,12 @@ p { line-height: 1.55; }
 /* Botão de voltar: sobreposto ao banner (position:absolute), não soma altura à seção — por
    isso não usamos um link normal acima do título, que empurraria o banner pra baixo. */
 .page-title-back {
-  position: absolute; left: 20px; top: 50%; transform: translateY(-50%); z-index: 1;
+  position: absolute; left: 20px; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #fff;
   background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.5); transition: background 0.15s;
   cursor: pointer; font: inherit;
 }
-.page-title-right { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 1; }
+.page-title-right { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 2; }
 .page-title-right .avatar-big { width: 84px; height: 84px; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55); }
 .seller-logo-error {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 2; white-space: nowrap;
@@ -1722,11 +1772,80 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .intro-art .a1 { width: 165px; } .intro-art .a2 { width: 150px; } .intro-art .a3 { width: 135px; }
   .sell-hero { grid-template-columns: 1fr; padding: 32px 26px; }
   .sell-art { height: 210px; }
-  .page-title { padding: 20px; }
+  .page-title { padding: 20px 24px; }
+  .page-title.with-back { padding-left: 64px; }
+  .page-title.with-right { padding-right: 90px; }
+  .page-title.with-back.with-right { padding-left: 64px; padding-right: 90px; }
   .page-title h1 { font-size: 1.6rem; }
-  .page-title-right { right: 12px; }
-  .page-title-right .avatar-big { width: 58px; height: 58px; }
+  .page-title-right { right: 14px; }
+  .page-title-right .avatar-big { width: 64px; height: 64px; }
   .page-title-right .avatar-edit-btn { width: 24px; height: 24px; font-size: 0.7rem; }
+}
+
+@media (max-width: 640px) {
+  /* Em telas de celular, o cabeçalho de título vira uma coluna limpa e harmoniosa:
+     - O botão de voltar fica fixo no canto superior esquerdo (não colide com o ícone no meio).
+     - O ícone (ou o avatar/foto da loja) fica centralizado no topo com seu botão de editar.
+     - O título e subtítulo ficam logo abaixo, sem cortes nem sobreposições. */
+  .page-title {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 24px 16px 18px !important;
+    margin: -16px 0 20px;
+    border-radius: 20px;
+  }
+  .page-title-back {
+    left: 12px;
+    top: 12px;
+    transform: none;
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+    z-index: 3;
+  }
+  .page-title-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 1.35rem;
+    margin: 0 auto;
+  }
+  .page-title h1 {
+    font-size: 1.45rem;
+    line-height: 1.25;
+    margin: 0;
+  }
+  .page-title p {
+    font-size: 0.85rem;
+    max-width: 290px;
+    margin: 3px auto 0;
+  }
+  /* Quando há a foto da loja (right), destacamos a logo no centro e escondemos o ícone genérico */
+  .page-title.with-right .page-title-icon {
+    display: none;
+  }
+  .page-title.with-right .page-title-right {
+    position: static;
+    transform: none;
+    margin: 0 auto 4px;
+    display: flex;
+    justify-content: center;
+  }
+  .page-title.with-right .page-title-right .avatar-big {
+    width: 72px;
+    height: 72px;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.65);
+  }
+  .page-title.with-right .page-title-right .avatar-edit-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 0.75rem;
+    bottom: -1px;
+    right: -1px;
+  }
   .section-title { font-size: 1.6rem; }
   .section-title::before, .section-title::after { flex-basis: 40px; }
   /* "Meus anúncios" (e qualquer outra tabela do painel): 6 colunas não cabem lado a lado numa
