@@ -500,7 +500,7 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .table-btn.danger { background: #fdecea; border-color: #f5c2bd; color: #b3261e; }
 .admin-order-row { cursor: pointer; }
 .admin-order-row:hover td { background: #f7fbfe; }
-.admin-order-row td:first-child, .admin-order-detail td { display: table-cell; }
+.admin-order-row td:first-child, .admin-order-detail td, .admin-product-row td:first-child { display: table-cell; }
 .admin-order-detail td { white-space: normal; background: #f7fbfe; }
 .admin-order-detail ul { list-style: none; margin: 0 0 6px; padding: 0; }
 .admin-order-detail li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 0.86rem; }
@@ -2254,6 +2254,157 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     padding: 5px 12px;
     font-size: 0.82rem;
     border-radius: 8px;
+  }
+
+  /* Painel do Admin e aba Produtos em telas pequenas:
+     - Cabeçalho, busca e botão "+ Novo produto" perfeitamente centralizados e simétricos.
+     - Chips de filtro de categorias e status centralizados.
+     - Tabela de produtos convertida em cards individuais claros e responsivos.
+     - Paginação e rodapé centralizados. */
+  .admin .panel-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    width: 100%;
+  }
+  .admin .panel-head h3 {
+    text-align: center;
+    font-size: 1.25rem;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .admin .panel-head h3::before,
+  .admin .panel-head h3::after {
+    content: '';
+    flex: 0 0 24px;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--turq), var(--blue));
+  }
+  .admin .panel-head h3::after {
+    transform: scaleX(-1);
+  }
+  .admin .panel-tools {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+  }
+  .admin .panel-tools .mini-search {
+    width: 100%;
+    max-width: 320px;
+    justify-content: center;
+  }
+  .admin .panel-tools .mini-search input {
+    text-align: center;
+  }
+  .admin .panel-tools .btn,
+  .admin .panel-tools .admin-add {
+    width: 100%;
+    max-width: 280px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .admin .chip-row {
+    justify-content: center;
+    margin: 6px 0 16px;
+    gap: 6px;
+  }
+
+  /* Tabela de Produtos do Admin (ProductTable) em formato Card no mobile */
+  .admin-product-table-wrap { overflow-x: visible; width: 100%; }
+  .admin-product-table,
+  .admin-product-table tbody { display: block; width: 100%; }
+  .admin-product-table thead { display: none; }
+  .admin-product-row {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #eef2f6;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.05);
+  }
+  .admin-product-row td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 0;
+    border: none;
+    font-size: 0.88rem;
+    white-space: normal;
+  }
+  .admin-product-row td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.82rem;
+    margin-right: 12px;
+    flex-shrink: 0;
+  }
+  .admin-product-row td.col-product-name {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #f0f4f8;
+    font-size: 0.95rem;
+  }
+  .admin-product-row td.col-product-name::before { display: none; }
+  .admin-product-row td.col-product-name strong {
+    word-break: break-word;
+    color: var(--blue-dark);
+    font-size: 0.95rem;
+  }
+  .admin-product-row td.col-product-price strong {
+    font-size: 0.98rem;
+    color: var(--blue-dark);
+    font-weight: 700;
+  }
+  .admin-product-row td.col-product-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top: 1px dashed #e5edf4;
+    width: 100%;
+  }
+  .admin-product-row td.col-product-actions::before { display: none; }
+  .admin-product-row td.col-product-actions .table-btn {
+    flex: 1 1 80px;
+    max-width: 120px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    text-align: center;
+    justify-content: center;
+    margin: 0;
+  }
+
+  .admin .pager {
+    justify-content: center;
+    margin: 16px 0 8px;
+  }
+  .admin .table-foot {
+    text-align: center;
+    margin-top: 8px;
   }
 
   /* Sidebar do carrinho (CartDrawer): no mobile vira bottom sheet centralizado ocupando 100% da largura */

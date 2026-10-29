@@ -180,23 +180,23 @@ function ProductTable({
   onDelete?: (p: Product) => void;
 }) {
   return (
-    <div className="table-wrap">
-      <table>
+    <div className="table-wrap admin-product-table-wrap">
+      <table className="admin-product-table">
         <thead>
           <tr><th>Produto</th><th>Vendedor</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr>
         </thead>
         <tbody>
           {rows.map((p) => (
-            <tr key={p.id}>
-              <td>
+            <tr key={p.id} className="admin-product-row">
+              <td data-label="Produto" className="col-product-name">
                 <span className="mini-thumb">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : <ProductArt category={p.category} type={p.type} />}</span>
-                {p.name}
+                <strong>{p.name}</strong>
               </td>
-              <td>{p.seller}</td>
-              <td>{brl(p.price)}</td>
-              <td>{p.stock}</td>
-              <td><span className={`pill ${p.status}`}>{p.status}</span></td>
-              <td className="table-actions">
+              <td data-label="Vendedor" className="col-product-seller">{p.seller}</td>
+              <td data-label="Preço" className="col-product-price"><strong>{brl(p.price)}</strong></td>
+              <td data-label="Estoque" className="col-product-stock">{p.stock}</td>
+              <td data-label="Status" className="col-product-status"><span className={`pill ${p.status}`}>{p.status}</span></td>
+              <td data-label="Ações" className="table-actions col-product-actions">
                 {p.status === 'pendente' && (
                   <>
                     <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Aprovar</button>
