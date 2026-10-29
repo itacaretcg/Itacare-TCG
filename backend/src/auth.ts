@@ -315,7 +315,19 @@ authRouter.post(
       user.set('resetTokenHash', sha256(token));
       user.set('resetTokenExpires', new Date(Date.now() + RESET_TOKEN_MS));
       await user.save();
-      void mails.passwordReset(user.name, user.email, `${config.siteUrl}/redefinir-senha/${token}`);
+      const originHeader = req.get('origin');
+      const refererHeader = req.get('referer');
+      let baseUrl = config.siteUrl;
+      if (originHeader) {
+        baseUrl = originHeader;
+      } else if (refererHeader) {
+        try {
+          baseUrl = new URL(refererHeader).origin;
+        } catch {
+          // ignora e usa config.siteUrl
+        }
+      }
+      void mails.passwordReset(user.name, user.email, `${baseUrl}/redefinir-senha/${token}`);
     }
     res.json({ ok: true });
   }),

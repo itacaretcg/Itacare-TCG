@@ -48,7 +48,13 @@ export default function App() {
   const location = useLocation();
   const state = location.state as { backgroundLocation?: Location } | null;
   const bgLocation = state?.backgroundLocation;
-  const bgKey = bgLocation ? bgLocation.pathname : location.pathname;
+  // Acessos diretos a rotas de modal (ex.: link de redefinir senha do e-mail, ou digitar /entrar):
+  // em vez de o fundo renderizar o catch-all 404 "Página não encontrada", usamos a Home como fundo.
+  const isAuthModal =
+    ['/entrar', '/cadastro', '/esqueci-senha'].includes(location.pathname) ||
+    location.pathname.startsWith('/redefinir-senha/');
+  const effectiveLocation = bgLocation ?? (isAuthModal ? { ...location, pathname: '/' } : location);
+  const bgKey = bgLocation ? bgLocation.pathname : (isAuthModal ? '/' : location.pathname);
   // Só pro reset de scroll abaixo: inclui a query string, senão trocar de filtro sem mudar de
   // rota (ex.: os links "Explorar" do rodapé, todos /produtos?category=X) não contava como
   // navegação nova e a página ficava onde você clicou (geralmente lá embaixo, no rodapé).
@@ -92,7 +98,7 @@ export default function App() {
       )}
       <main className="container page">
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
-        <Routes location={bgLocation ?? location}>
+        <Routes location={effectiveLocation}>
           <Route path="/" element={<Home />} />
           <Route path="/produtos" element={<Catalog />} />
           <Route path="/busca" element={<GlobalSearch />} />
