@@ -1525,6 +1525,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .footer-brand { grid-column: 1 / -1; align-items: center; text-align: center; margin-top: 0; }
   .auth { grid-template-columns: 1fr; }
   .cart-layout { grid-template-columns: 1fr; }
+  .cart-layout .rows .clear { align-self: center; margin: 12px auto 0; }
+  .delivery-card { text-align: center; }
+  .delivery-card .delivery-icon.big { margin: 0 auto 14px; }
+  .delivery-card h3 { text-align: center; }
+  .delivery-card p { text-align: center; }
+  .delivery-card dl { text-align: left; }
   .summary { position: static; }
   .profile-actions { margin-left: 0; }
   .scene-inner { grid-template-columns: 1fr; padding-bottom: 22px; }
