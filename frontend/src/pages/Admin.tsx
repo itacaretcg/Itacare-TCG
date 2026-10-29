@@ -6,6 +6,7 @@ import {
   brl,
   CONDITION_LABEL,
   ORDER_STATUS_LABEL,
+  PIX_KEY_TYPE_LABEL,
   RARITY_LABEL,
   type AdminProductInput,
   type AdminSeller,
@@ -1076,6 +1077,24 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
 
 const WITHDRAWAL_STATUS_LABEL: Record<WithdrawalRequest['status'], string> = { pendente: 'Pendente', pago: 'Pago', recusado: 'Recusado' };
 
+function CopyPixBtn({ pixKey }: { pixKey: string }) {
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(pixKey);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // fallback silencioso
+    }
+  };
+  return (
+    <button type="button" className="table-btn" style={{ padding: '3px 8px', fontSize: '0.74rem' }} onClick={onCopy} title="Copiar chave Pix">
+      {copied ? '✓ Copiado' : 'Copiar'}
+    </button>
+  );
+}
+
 /** Saque é sempre manual: o vendedor pede, o admin manda o Pix por fora e só marca aqui como
  * pago (ou recusa, o que devolve o valor pro saldo disponível do vendedor). */
 function WithdrawalsPanel() {
@@ -1116,7 +1135,13 @@ function WithdrawalsPanel() {
               <tr key={w.id}>
                 <td>{w.seller}</td>
                 <td>{brl(w.amount)}</td>
-                <td>{w.pixKey}</td>
+                <td>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="pill role-user">{PIX_KEY_TYPE_LABEL[w.pixKeyType] ?? w.pixKeyType}</span>
+                    <code style={{ fontSize: '0.85rem' }}>{w.pixKey}</code>
+                    <CopyPixBtn pixKey={w.pixKey} />
+                  </div>
+                </td>
                 <td>{dateBR(w.createdAt)}</td>
                 <td className="row-actions">
                   <button className="table-btn ok" disabled={busyId === w.id} onClick={() => resolve(w.id, 'pago')}>Marcar como pago</button>

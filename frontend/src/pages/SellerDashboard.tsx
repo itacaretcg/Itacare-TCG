@@ -158,17 +158,24 @@ function CommissionPanel({ seller }: { seller: Seller }) {
           <p className="muted small">Faltam {info.nextTierAt - info.unitsSold} vendas pra cair pra {(info.nextRatePercent! * 100).toFixed(0)}%</p>
         </div>
       )}
-      <form onSubmit={submit} className="form seller-form">
-        <div className="form-grid">
-          <label>
-            Solicitar saque (R$)
-            <input required type="number" min="0.01" max={info.balanceAvailable || undefined} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
+      {seller.pixKey ? (
+        <form onSubmit={submit} className="form seller-form">
+          <div className="form-grid">
+            <label>
+              Solicitar saque (R$)
+              <input required type="number" min="0.01" max={info.balanceAvailable || undefined} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </label>
+          </div>
+          {error && <p className="error">{error}</p>}
+          {notice && <p className="success">{notice}</p>}
+          <button className="btn btn-blue" disabled={busy || info.balanceAvailable <= 0}>{busy ? 'Enviando...' : 'Solicitar saque'}</button>
+        </form>
+      ) : (
+        <div className="empty" style={{ marginTop: 14 }}>
+          <p>⚠️ <strong>Você ainda não cadastrou uma chave Pix para receber seus saques.</strong></p>
+          <p className="muted small">Cadastre sua chave no painel "Recebimento via Pix" logo abaixo para liberar o botão de saque.</p>
         </div>
-        {error && <p className="error">{error}</p>}
-        {notice && <p className="success">{notice}</p>}
-        <button className="btn btn-blue" disabled={busy || info.balanceAvailable <= 0}>{busy ? 'Enviando...' : 'Solicitar saque'}</button>
-      </form>
+      )}
       {withdrawals.length > 0 && (
         <div className="table-wrap">
           <table>

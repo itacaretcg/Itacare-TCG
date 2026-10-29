@@ -489,9 +489,18 @@ app.post(
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
     if (!seller.pixKey) return res.status(400).json({ message: 'Cadastre uma chave Pix antes de solicitar saque' });
     const amount = round2(parsed.data.amount);
-    if (amount > seller.balanceAvailable) return res.status(400).json({ message: 'Valor maior que o saldo disponível' });
-    seller.balanceAvailable = round2(seller.balanceAvailable - amount);
-    await seller.save();
+    if (amount <= 0) return res.status(400).json({ message: 'O valor do saque precisa ser maior que zero' });
+
+    // Dedução atômica no banco: previne race condition e duplo clique
+    const updatedSeller = await Seller.findOneAndUpdate(
+      { _id: seller._id, balanceAvailable: { $gte: amount } },
+      { $inc: { balanceAvailable: -amount } },
+      { new: true },
+    );
+    if (!updatedSeller) {
+      return res.status(400).json({ message: 'Saldo disponível insuficiente para este saque' });
+    }
+
     const withdrawal = await WithdrawalRequest.create({
       seller: seller._id,
       amount,
@@ -500,7 +509,7 @@ app.post(
     });
     void User.find({ role: 'admin' }, '_id').then((admins) => {
       for (const admin of admins) {
-        void notify(admin._id, { icon: '💸', title: 'Pedido de saque', body: `${seller.name} pediu ${brl(amount)}`, link: '/admin' });
+        void notify(admin._id, { icon: '💸', title: 'Pedido de saque', body: `${seller.name} pediu ${brl(amount)}`, link: '/admin?aba=vendedores' });
       }
     });
     res.status(201).json(withdrawal.toJSON());

@@ -93,6 +93,14 @@ export class ApiError extends Error {
 
 export type PixKeyType = 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
 
+export const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
+  cpf: 'CPF',
+  cnpj: 'CNPJ',
+  email: 'E-mail',
+  phone: 'Telefone',
+  random: 'Chave aleatória',
+};
+
 export interface AdminSeller {
   id: string;
   name: string;
