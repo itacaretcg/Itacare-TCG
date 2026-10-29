@@ -265,6 +265,10 @@ button { font: inherit; }
 /* ---------- Faixas de energia ---------- */
 .type-strip { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 40px 0; }
 .type-strip .line { flex: 1; max-width: 240px; height: 1px; background: var(--gold); }
+@media (max-width: 600px) {
+  .type-strip { gap: 8px; margin: 20px 0; flex-wrap: wrap; }
+  .type-strip .line { display: none; }
+}
 .gold-strip { display: flex; justify-content: center; gap: 22px; margin: 30px 0; }
 
 /* ---------- Venda seus cards ---------- */
@@ -943,8 +947,52 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .chip-static:hover { background: #fff; }
 /* "Limpar tudo": chip de ação, tom avermelhado pra diferenciar de um filtro comum (ele some todos). */
 .chip-clear { border-color: #e8a39e; color: #b3261e; font-weight: 600; }
-.chip-clear:hover { background: #fdeceb; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 28px; }
+
+@media (max-width: 820px) {
+  .catalog-bar {
+    justify-content: center;
+    gap: 14px;
+  }
+  .catalog-search {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .catalog-controls {
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }
+  .catalog-bar + .catalog-bar {
+    justify-content: center;
+    text-align: center;
+  }
+  .chip-row {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .catalog-controls {
+    gap: 8px;
+  }
+  .select-wrap {
+    max-width: 100%;
+  }
+  .select-wrap select {
+    max-width: 100%;
+    font-size: 0.88rem;
+  }
+  .price-range {
+    justify-content: center;
+  }
+  .price-range input {
+    width: 64px;
+    padding: 7px 8px;
+    font-size: 0.85rem;
+  }
+}
 
 /* ---------- Estado vazio (pedidos, favoritos) ---------- */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 0; }
