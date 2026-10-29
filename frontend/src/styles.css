@@ -1848,6 +1848,46 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   }
   .section-title { font-size: 1.6rem; }
   .section-title::before, .section-title::after { flex-basis: 40px; }
+  /* "Meus anúncios": em telas pequenas, o cabeçalho fica centralizado de forma equilibrada:
+     - Título centralizado com linhas decorativas simétricas.
+     - Botões de ação ("Cadastrar em lote" e "+ Novo anúncio") centralizados e harmoniosos. */
+  .seller-dash .panel-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .seller-dash .panel-head h3 {
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+  }
+  .seller-dash .panel-head:not(.centered) h3::before,
+  .seller-dash .panel-head:not(.centered) h3::after {
+    content: '';
+    flex: 0 0 28px;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--turq), var(--blue));
+  }
+  .seller-dash .panel-head:not(.centered) h3::after {
+    transform: scaleX(-1);
+  }
+  .seller-dash .panel-head-actions {
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .seller-dash .panel-head-actions .btn {
+    width: 100%;
+    max-width: 280px;
+    justify-content: center;
+  }
+
   /* "Meus anúncios" (e qualquer outra tabela do painel): 6 colunas não cabem lado a lado numa
      tela estreita — antes virava scroll horizontal e escondia a coluna "Ação". Vira uma lista
      de cards: primeira célula (produto) é o cabeçalho do card, as do meio ganham o rótulo da
