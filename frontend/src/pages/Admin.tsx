@@ -241,8 +241,8 @@ function OrderTable({
   onDownloadLabel?: (orderId: string, sellerId: string) => void;
 }) {
   return (
-    <div className="table-wrap">
-      <table>
+    <div className="table-wrap admin-order-table-wrap">
+      <table className="admin-order-table">
         <thead>
           <tr><th>Pedido</th><th>Canal</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Data</th><th>Status</th><th /></tr>
         </thead>
@@ -251,71 +251,76 @@ function OrderTable({
             const open = openId === o.id;
             return (
               <Fragment key={o.id}>
-                <tr className="admin-order-row" onClick={() => onToggle(o.id)}>
-                  <td>{shortId(o.id)}</td>
-                  <td><ChannelBadge channel={o.channel} /></td>
-                  <td>{customerOf(o)}</td>
-                  <td>{itemCount(o)}</td>
-                  <td>{brl(o.total)}</td>
-                  <td>{dateBR(o.createdAt)}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                <tr className={`admin-order-row${open ? ' is-open' : ''}`} onClick={() => onToggle(o.id)}>
+                  <td data-label="Pedido" className="col-order-id">
+                    <strong>{shortId(o.id)}</strong>
+                    <span className="order-expand-hint" aria-hidden="true">{open ? '▲ recolher' : '▼ detalhes'}</span>
+                  </td>
+                  <td data-label="Canal" className="col-order-channel"><ChannelBadge channel={o.channel} /></td>
+                  <td data-label="Cliente" className="col-order-customer">{customerOf(o)}</td>
+                  <td data-label="Itens" className="col-order-items">{itemCount(o)}</td>
+                  <td data-label="Total" className="col-order-total"><strong>{brl(o.total)}</strong></td>
+                  <td data-label="Data" className="col-order-date">{dateBR(o.createdAt)}</td>
+                  <td data-label="Status" className="col-order-status" onClick={(e) => e.stopPropagation()}>
                     <select value={o.status} onChange={(e) => onStatus(o.id, e.target.value as OrderStatus)} aria-label={`Status do pedido ${shortId(o.id)}`}>
                       {ORDER_STATUSES.map((s) => <option key={s} value={s}>{ORDER_STATUS_LABEL[s]}</option>)}
                     </select>
                   </td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    {onDelete && o.channel === 'manual' && (
+                  <td data-label="Ação" className="col-order-actions" onClick={(e) => e.stopPropagation()}>
+                    {onDelete && o.channel === 'manual' ? (
                       <button type="button" className="table-btn danger" onClick={() => onDelete(o)}>Excluir</button>
-                    )}
+                    ) : null}
                   </td>
                 </tr>
                 {open && (
                   <tr className="admin-order-detail">
                     <td colSpan={8}>
-                      <ul>
-                        {o.items.map((item, i) => (
-                          <li key={i}>
-                            <span>{item.qty}× {item.name}</span>
-                            <strong>{brl(item.price * item.qty)}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="muted">
-                        {o.channel === 'manual'
-                          ? `Venda presencial${o.customerContact ? ` · ${o.customerContact}` : ''}${o.notes ? ` · ${o.notes}` : ''}`
-                          : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}`}
-                      </p>
-                      {o.channel !== 'manual' && deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep && (
-                        <div className="shipping-groups">
-                          {o.paymentGroups.map((g) => (
-                            <div key={g.seller} className="shipping-group-row">
-                              <span className="muted small">{g.sellerName}</span>
-                              {g.trackingCode ? (
-                                <span className="shipping-pending">
-                                  <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${g.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
-                                    Rastreio: {g.trackingCode}
-                                  </a>
-                                  <button type="button" className="table-btn" onClick={() => onDownloadLabel?.(o.id, g.seller)}>Baixar etiqueta</button>
-                                  {g.postedAt ? (
-                                    <span className="muted small">Postado em {new Date(g.postedAt).toLocaleDateString('pt-BR')}</span>
-                                  ) : (
-                                    <button type="button" className="table-btn ok" onClick={() => onMarkPosted?.(o.id, g.seller)}>Marcar como postado</button>
-                                  )}
-                                </span>
-                              ) : g.melhorEnvioId ? (
-                                <span className="shipping-pending">
-                                  <span className="muted small">Frete pago, etiqueta processando...</span>
-                                  <button type="button" className="table-btn" onClick={() => onRefreshTracking?.(o.id, g.seller)}>Verificar etiqueta</button>
-                                </span>
-                              ) : g.status === 'pago' ? (
-                                <button type="button" className="table-btn" onClick={() => onShip?.(o.id, g.seller)}>Gerar etiqueta</button>
-                              ) : (
-                                <span className="muted small">Aguardando pagamento pra gerar etiqueta</span>
-                              )}
-                            </div>
+                      <div className="admin-order-detail-inner">
+                        <ul>
+                          {o.items.map((item, i) => (
+                            <li key={i}>
+                              <span className="order-item-name">{item.qty}× {item.name}</span>
+                              <strong className="order-item-price">{brl(item.price * item.qty)}</strong>
+                            </li>
                           ))}
-                        </div>
-                      )}
+                        </ul>
+                        <p className="order-delivery-info muted">
+                          {o.channel === 'manual'
+                            ? `Venda presencial${o.customerContact ? ` · ${o.customerContact}` : ''}${o.notes ? ` · ${o.notes}` : ''}`
+                            : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}`}
+                        </p>
+                        {o.channel !== 'manual' && deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep && (
+                          <div className="shipping-groups">
+                            {o.paymentGroups.map((g) => (
+                              <div key={g.seller} className="shipping-group-row">
+                                <span className="muted small shipping-seller-name">{g.sellerName}</span>
+                                {g.trackingCode ? (
+                                  <div className="shipping-pending">
+                                    <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${g.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
+                                      Rastreio: {g.trackingCode}
+                                    </a>
+                                    <button type="button" className="table-btn" onClick={() => onDownloadLabel?.(o.id, g.seller)}>Baixar etiqueta</button>
+                                    {g.postedAt ? (
+                                      <span className="muted small">Postado em {new Date(g.postedAt).toLocaleDateString('pt-BR')}</span>
+                                    ) : (
+                                      <button type="button" className="table-btn ok" onClick={() => onMarkPosted?.(o.id, g.seller)}>Marcar como postado</button>
+                                    )}
+                                  </div>
+                                ) : g.melhorEnvioId ? (
+                                  <div className="shipping-pending">
+                                    <span className="muted small">Frete pago, etiqueta processando...</span>
+                                    <button type="button" className="table-btn" onClick={() => onRefreshTracking?.(o.id, g.seller)}>Verificar etiqueta</button>
+                                  </div>
+                                ) : g.status === 'pago' ? (
+                                  <button type="button" className="table-btn" onClick={() => onShip?.(o.id, g.seller)}>Gerar etiqueta</button>
+                                ) : (
+                                  <span className="muted small">Aguardando pagamento pra gerar etiqueta</span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )}
