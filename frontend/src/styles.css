@@ -1532,7 +1532,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .delivery-card p { text-align: center; }
   .delivery-card dl { text-align: left; }
   .summary { position: static; }
-  .profile-actions { margin-left: 0; }
+  .profile-actions { margin-left: 0; justify-content: center; width: 100%; }
+  .admin-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+  .admin-top-title { order: 3; width: 100%; text-align: center; margin-top: 4px; font-size: 1.05rem; white-space: normal; }
+  .admin-body { grid-template-columns: 1fr; }
+  .admin-side { flex-direction: row; flex-wrap: wrap; justify-content: center; border-right: 0; border-bottom: 1px solid #eef1f4; padding: 10px 8px; gap: 12px; }
+  .admin-content { padding: 14px 10px; }
+  .admin-form-grid { grid-template-columns: 1fr; }
   .scene-inner { grid-template-columns: 1fr; padding-bottom: 22px; }
   .logo-big { grid-column: 1; width: min(220px, 60vw); margin: 0 auto; }
   .header-stack, .actions { grid-column: 1; align-items: center; }
@@ -1670,6 +1676,22 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 @media (max-width: 520px) {
   .footer-grid { grid-template-columns: 1fr; }
   .profile .form-grid { grid-template-columns: 1fr; }
+  .profile-actions .btn { flex: 1 1 140px; justify-content: center; }
+  .address-grid { grid-template-columns: 1fr; }
+  .address-grid .span-2, .address-grid .span-3, .address-grid .span-4 { grid-column: 1; }
+  .order-row { flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
+  .order-row > div:first-child { flex-basis: 100%; }
+  .cart-row .row-end { flex-basis: 100%; width: 100%; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #eef1f4; }
+  .tracker { gap: 2px; margin-bottom: 18px; }
+  .tracker li { font-size: 0.7rem; }
+  .tracker-dot { width: 26px; height: 26px; font-size: 0.8rem; }
+  .tracker li:not(:last-child)::after { top: 13px; }
+  .products-carousel { padding: 0 32px; }
+  .products-carousel-nav { width: 32px; height: 32px; }
+  .search-section-head { flex-wrap: wrap; }
+  .search-section-rule { flex-basis: 100%; order: 3; }
+  .admin-form > .modal-hero { margin: -32px -22px 18px; padding: 24px 20px 20px; border-radius: 24px 24px 0 0; }
+  .payment-method-row .btn { flex: 1 1 100%; width: 100%; }
   /* O texto do rodapé some embaixo do botão flutuante de "voltar ao topo" (fixo no canto) numa
      tela estreita, onde o rodapé vira uma coluna só e o texto ocupa a largura toda. */
   .footer { padding-bottom: 76px; }
