@@ -1362,17 +1362,46 @@ function AdminPanel() {
   const productCount = (f: ProductFilter) => (f === 'todos' ? products.length : products.filter((p) => p.status === f).length);
   const orderCount = (f: OrderFilter) => (f === 'todos' ? orders.length : orders.filter((o) => o.status === f).length);
 
-  const productRows = products.filter((p) => (productFilter === 'todos' || p.status === productFilter) && matches(query, p.name, p.seller, p.setName));
+  // Busca inteligente e avançada para o admin (cobre múltiplos campos por aba)
+  const productRows = products.filter((p) => {
+    if (productFilter !== 'todos' && p.status !== productFilter) return false;
+    if (!query.trim()) return true;
+    return matches(
+      query,
+      p.name,
+      p.seller,
+      p.setName,
+      p.category,
+      p.rarity,
+      p.type,
+      p.condition,
+      p.cardNumber,
+      String(p.price)
+    );
+  });
   const orderRows = orders.filter((o) => {
     const b = buyerObj(o);
-    return (
-      (orderFilter === 'todos' || o.status === orderFilter) &&
-      (channelFilter === 'todos' || o.channel === channelFilter) &&
-      matches(query, shortId(o.id), customerOf(o), b?.email ?? '', o.customerContact)
+    if (orderFilter !== 'todos' && o.status !== orderFilter) return false;
+    if (channelFilter !== 'todos' && o.channel !== channelFilter) return false;
+    if (!query.trim()) return true;
+    const itemsNames = o.items.map((i) => i.name).join(' ');
+    const trackingCodes = o.paymentGroups.map((g) => g.trackingCode || '').join(' ');
+    const sellerNames = o.paymentGroups.map((g) => g.sellerName || '').join(' ');
+    return matches(
+      query,
+      shortId(o.id),
+      customerOf(o),
+      b?.email ?? '',
+      o.customerContact,
+      o.deliveryRegion,
+      itemsNames,
+      trackingCodes,
+      sellerNames,
+      String(o.total)
     );
   });
   const sellerRows = sellers.filter((s) => matches(query, s.name, s.email, s.city));
-  const userRows = users.filter((u) => matches(query, u.name, u.nickname, u.email, u.city));
+  const userRows = users.filter((u) => matches(query, u.name, u.nickname || '', u.email, u.city || '', u.role));
 
   const productsPage = usePaged(productRows, `p|${query}|${productFilter}`);
   const ordersPage = usePaged(orderRows, `o|${query}|${orderFilter}|${channelFilter}`);
@@ -1390,18 +1419,38 @@ function AdminPanel() {
 
   const searchPlaceholder: Record<Tab, string> = {
     dashboard: '',
-    produtos: 'Buscar produto, vendedor ou coleção',
-    pedidos: 'Buscar por código, cliente ou e-mail',
-    vendedores: 'Buscar vendedor, e-mail ou cidade',
-    usuarios: 'Buscar nome, e-mail ou cidade',
+    produtos: 'Buscar por nome, edição, raridade, vendedor...',
+    pedidos: 'Buscar código, cliente, item ou rastreio...',
+    vendedores: 'Buscar vendedor, e-mail ou cidade...',
+    usuarios: 'Buscar nome, e-mail, apelido ou cidade...',
     config: '',
   };
 
   const search = tab !== 'dashboard' && tab !== 'config' && (
-    <label className="mini-search">
-      <SearchIcon />
-      <input placeholder={searchPlaceholder[tab]} value={query} onChange={(e) => setQuery(e.target.value)} />
-    </label>
+    <form className="admin-search-form" onSubmit={(e) => e.preventDefault()} role="search">
+      <div className="admin-search-box">
+        <input
+          type="search"
+          aria-label={searchPlaceholder[tab]}
+          placeholder={searchPlaceholder[tab]}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            className="admin-search-clear"
+            onClick={() => setQuery('')}
+            aria-label="Limpar busca"
+          >
+            ×
+          </button>
+        )}
+        <button type="submit" className="admin-search-btn" aria-label="Buscar">
+          <SearchIcon />
+        </button>
+      </div>
+    </form>
   );
 
   const firstName = (user?.name ?? '').split(' ')[0];

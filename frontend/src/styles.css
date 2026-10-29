@@ -466,6 +466,92 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
 .checkbox-field input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .panel-head h3 { margin: 0; font-size: 1rem; }
+/* ---------- Buscador avançado do Painel Admin (estilo premium igual ao do usuário comum) ---------- */
+.admin-search-form {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 380px;
+}
+.admin-search-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 18px;
+  background: #ffffff;
+  border-radius: 999px;
+  border: 1.5px solid #d3e2ee;
+  box-shadow: 0 4px 14px -4px rgba(11, 111, 214, 0.12), inset 0 1px 2px rgba(0, 0, 0, 0.02);
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.admin-search-box:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 4px 18px -2px rgba(11, 111, 214, 0.22), 0 0 0 3px rgba(11, 111, 214, 0.15);
+}
+.admin-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 7px 0;
+  font: inherit;
+  font-size: 0.92rem;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+}
+.admin-search-box input:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent !important;
+}
+.admin-search-box input::placeholder {
+  color: #8c9ba8;
+}
+.admin-search-clear {
+  border: 0;
+  background: #eef3f7;
+  color: var(--muted);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.admin-search-clear:hover {
+  background: #dfe8f0;
+  color: var(--ink);
+  transform: scale(1.08);
+}
+.admin-search-btn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grad-sun);
+  color: #3b1d00;
+  font-size: 1.05rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 10px -2px rgba(255, 122, 47, 0.45);
+  transition: transform 0.15s, filter 0.15s;
+}
+.admin-search-btn:hover {
+  filter: brightness(1.08);
+  transform: scale(1.04);
+}
+.admin-search-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 .mini-search { display: flex; align-items: center; gap: 6px; border: 1px solid #e3e8ec; border-radius: 8px; padding: 0 10px; color: var(--muted); transition: border-color 0.15s, box-shadow 0.15s; }
 .mini-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(11, 111, 214, 0.13); }
 .mini-search input { border: 0; outline: none; padding: 7px 0; font: inherit; font-size: 0.85rem; background: transparent; }
@@ -2297,13 +2383,25 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     width: 100%;
     gap: 10px;
   }
-  .admin .panel-tools .mini-search {
+  .admin-search-form {
     width: 100%;
-    max-width: 320px;
+    max-width: 340px;
+    margin: 0 auto;
     justify-content: center;
   }
-  .admin .panel-tools .mini-search input {
-    text-align: center;
+  .admin-search-box {
+    padding: 3px 4px 3px 16px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .admin-search-box input {
+    font-size: 0.88rem;
+    padding: 6px 0;
+  }
+  .admin-search-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.95rem;
   }
   .admin .panel-tools .btn,
   .admin .panel-tools .admin-add {
