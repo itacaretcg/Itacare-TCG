@@ -10,7 +10,7 @@ import { SearchIcon } from './Icons';
  * o vendedor pode ajustar o nome depois de escolher, se preferir um título em português.
  * Agrupado por coleção, no mesmo visual do buscador de carta avulsa (CardPicker).
  */
-export default function CatalogPicker({ onPick }: { onPick: (hit: CatalogHit) => void }) {
+export default function CatalogPicker({ onPick, selectedId }: { onPick: (hit: CatalogHit) => void; selectedId?: string }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<CatalogHit[]>([]);
   const [busy, setBusy] = useState(false);
@@ -59,28 +59,30 @@ export default function CatalogPicker({ onPick }: { onPick: (hit: CatalogHit) =>
           aria-label="Buscar produto no catálogo"
         />
       </label>
-      {busy && <p className="muted card-picker-status">Buscando produto…</p>}
+      {busy && <p className="muted card-picker-status">Buscando produtos…</p>}
       {error && <p className="error card-picker-status">{error}</p>}
-      {!busy && searched && results.length === 0 && (
-        <p className="muted card-picker-status">Nenhum produto encontrado para "{searched}" — tente um termo mais curto ou em inglês.</p>
-      )}
+      {!busy && searched && results.length === 0 && <p className="muted card-picker-status">Nenhum produto encontrado para "{searched}".</p>}
       {results.length > 0 && (
         <div className="card-picker-results">
-          {groupBySet(results, (h) => h.setName, 'Outros produtos').map(([set, hits]) => (
+          {groupBySet(results, (h) => h.setName || 'Outros', 'Outros').map(([set, hits]) => (
             <section key={set} className="card-picker-group">
               <h4 className="card-picker-group-label">{set}</h4>
               <ul className="card-picker-grid">
-                {hits.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" className="card-pick" onClick={() => onPick(p)}>
-                      <span className="card-pick-art">
-                        <img src={p.imageUrl} alt="" loading="lazy" />
-                      </span>
-                      <span className="card-pick-name">{p.name}</span>
-                    </button>
-                    <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || undefined} alt={`${p.name} · ${p.setName}`} className="card-pick-zoom" />
-                  </li>
-                ))}
+                {hits.map((p) => {
+                  const isSelected = selectedId === p.id || selectedId === `catalog:${p.id}`;
+                  return (
+                    <li key={p.id} className={isSelected ? 'is-selected' : ''}>
+                      <button type="button" className="card-pick" onClick={() => onPick(p)}>
+                        <span className="card-pick-art">
+                          <img src={p.imageUrl} alt="" loading="lazy" />
+                        </span>
+                        <span className="card-pick-name">{p.name}</span>
+                        {p.setName && <span className="card-pick-meta">{p.setName}</span>}
+                      </button>
+                      <ImageZoom src={p.imageUrl} zoomSrc={p.imageZoomUrl || p.imageUrl} alt={`${p.name} · ${p.setName || ''}`} className="card-pick-zoom" />
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}

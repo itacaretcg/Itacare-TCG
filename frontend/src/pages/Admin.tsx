@@ -27,8 +27,9 @@ import {
   type ProductStatus,
   type Rarity,
   type WithdrawalRequest,
+  RARITY_CLASS,
 } from '../lib/api';
-import { BellIcon, CheckIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, UsersIcon } from '../components/Icons';
+import { BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -400,16 +401,30 @@ function ProductModal({
   const [error, setError] = useState('');
   const kind = kindOf(form.category);
   const set = <K extends keyof AdminProductInput>(key: K, value: AdminProductInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [isPickingCard, setIsPickingCard] = useState<boolean>(!product);
+  const hasSelectedCard = Boolean(form.imageUrl && form.name);
 
   const switchKind = (next: ProductKind) => {
     if (next === 'single' || next === 'deck') set('category', next);
     else if (kind !== 'produto') set('category', 'booster');
+    if (!product) setIsPickingCard(true);
   };
 
-  const pickCard = (c: CardHit) =>
-    setForm((f) => ({ ...f, name: c.name, setName: c.set, cardNumber: c.number, rarity: c.rarity, imageUrl: c.imageUrl, imageZoomUrl: c.imageLarge, catalogRef: `card:${c.id}` }));
+  const pickCard = (c: CardHit) => {
+    setForm((f) => ({
+      ...f,
+      name: c.name,
+      setName: c.set,
+      cardNumber: c.number,
+      rarity: c.rarity,
+      imageUrl: c.imageUrl,
+      imageZoomUrl: c.imageLarge,
+      catalogRef: `card:${c.id}`,
+    }));
+    setIsPickingCard(false);
+  };
 
-  const pickCatalog = (p: CatalogHit) =>
+  const pickCatalog = (p: CatalogHit) => {
     setForm((f) => ({
       ...f,
       name: p.name,
@@ -419,6 +434,8 @@ function ProductModal({
       catalogRef: `sealed:${p.id}`,
       category: kind === 'produto' ? (/box/i.test(p.name) ? 'box' : /booster|pack/i.test(p.name) ? 'booster' : 'acessorio') : f.category,
     }));
+    setIsPickingCard(false);
+  };
 
   const uploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -471,17 +488,102 @@ function ProductModal({
         </div>
 
         {kind === 'single' && (
-          <div className="admin-field wide card-finder-box">
-            <span>Buscar carta oficial</span>
-            <CardPicker onPick={pickCard} />
-          </div>
+          hasSelectedCard && !isPickingCard ? (
+            <div className="selected-card-banner">
+              <div className="selected-card-content">
+                <span className="selected-card-thumb">
+                  <img src={form.imageUrl} alt="" />
+                </span>
+                <div className="selected-card-info">
+                  <div className="selected-card-tag-row">
+                    <span className="selected-card-tag">✓ Carta selecionada</span>
+                    {form.rarity && <span className={`rarity-tag ${RARITY_CLASS[form.rarity]}`}>{RARITY_LABEL[form.rarity] || form.rarity}</span>}
+                  </div>
+                  <strong className="selected-card-name">{form.name}</strong>
+                  <p className="selected-card-meta">
+                    {form.setName && <span>Coleção: {form.setName}</span>}
+                    {form.cardNumber && <span> · Nº {form.cardNumber}</span>}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="selected-card-change-btn"
+                onClick={() => setIsPickingCard(true)}
+                aria-label="Trocar carta selecionada"
+              >
+                <CloseIcon />
+                <span>Trocar carta</span>
+              </button>
+            </div>
+          ) : (
+            <div className="admin-field wide card-finder-box">
+              <div className="card-finder-head-row">
+                <span>Buscar carta oficial</span>
+                {hasSelectedCard && (
+                  <button
+                    type="button"
+                    className="table-btn"
+                    onClick={() => setIsPickingCard(false)}
+                  >
+                    Voltar para carta selecionada
+                  </button>
+                )}
+              </div>
+              <CardPicker
+                selectedId={form.catalogRef}
+                onPick={pickCard}
+              />
+            </div>
+          )
         )}
 
         {(kind === 'deck' || kind === 'produto') && (
-          <div className="admin-field wide card-finder-box">
-            <span>Buscar produto</span>
-            <CatalogPicker onPick={pickCatalog} />
-          </div>
+          hasSelectedCard && !isPickingCard ? (
+            <div className="selected-card-banner">
+              <div className="selected-card-content">
+                <span className="selected-card-thumb product">
+                  <img src={form.imageUrl} alt="" />
+                </span>
+                <div className="selected-card-info">
+                  <span className="selected-card-tag">✓ Produto selecionado</span>
+                  <strong className="selected-card-name">{form.name}</strong>
+                  <p className="selected-card-meta">
+                    {form.setName && <span>Coleção: {form.setName}</span>}
+                    {form.category && <span> · {SEALED_CATEGORIES.find((c) => c.id === form.category)?.label || form.category}</span>}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="selected-card-change-btn"
+                onClick={() => setIsPickingCard(true)}
+                aria-label="Trocar produto selecionado"
+              >
+                <CloseIcon />
+                <span>Trocar produto</span>
+              </button>
+            </div>
+          ) : (
+            <div className="admin-field wide card-finder-box">
+              <div className="card-finder-head-row">
+                <span>Buscar produto</span>
+                {hasSelectedCard && (
+                  <button
+                    type="button"
+                    className="table-btn"
+                    onClick={() => setIsPickingCard(false)}
+                  >
+                    Voltar para produto selecionado
+                  </button>
+                )}
+              </div>
+              <CatalogPicker
+                selectedId={form.catalogRef}
+                onPick={pickCatalog}
+              />
+            </div>
+          )
         )}
 
         <div className="admin-form-grid">

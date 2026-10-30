@@ -10,7 +10,7 @@ import { SearchIcon } from './Icons';
  * Agrupado por coleção (igual um álbum) e com a mesma cor de raridade usada no catálogo —
  * pra reconhecer o valor da carta de relance, em vez de uma lista branca sem hierarquia.
  */
-export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void }) {
+export default function CardPicker({ onPick, selectedId }: { onPick: (card: CardHit) => void; selectedId?: string }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<CardHit[]>([]);
   const [busy, setBusy] = useState(false);
@@ -68,19 +68,22 @@ export default function CardPicker({ onPick }: { onPick: (card: CardHit) => void
             <section key={set} className="card-picker-group">
               <h4 className="card-picker-group-label">{set}</h4>
               <ul className="card-picker-grid">
-                {hits.map((c) => (
-                  <li key={c.id} className={RARITY_CLASS[c.rarity]}>
-                    <button type="button" className="card-pick" onClick={() => onPick(c)}>
-                      <span className="card-pick-art">
-                        <img src={c.imageUrl} alt="" loading="lazy" />
-                        {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
-                      </span>
-                      <span className="card-pick-name">{c.name}</span>
-                      <span className="card-pick-meta">{c.number}</span>
-                    </button>
-                    <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
-                  </li>
-                ))}
+                {hits.map((c) => {
+                  const isSelected = selectedId === c.id || selectedId === `card:${c.id}`;
+                  return (
+                    <li key={c.id} className={`${RARITY_CLASS[c.rarity]}${isSelected ? ' is-selected' : ''}`}>
+                      <button type="button" className="card-pick" onClick={() => onPick(c)}>
+                        <span className="card-pick-art">
+                          <img src={c.imageUrl} alt="" loading="lazy" />
+                          {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
+                        </span>
+                        <span className="card-pick-name">{c.name}</span>
+                        <span className="card-pick-meta">{c.number}</span>
+                      </button>
+                      <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
