@@ -33,8 +33,9 @@ export default function CartDrawer() {
 
       {items.length === 0 ? (
         <div className="cart-drawer-empty">
-          <span className="cart-empty-icon" aria-hidden="true"><CartIcon /></span>
-          <p className="muted">Seu carrinho está vazio.</p>
+          <img src="/artes/lugia-coco.jpg" alt="Lugia tomando água de coco" className="cart-empty-art" />
+          <h4>Seu carrinho está vazio</h4>
+          <p className="muted">Que tal uma água de coco enquanto escolhe suas cartas?</p>
           <Link to="/produtos" className="btn btn-blue" onClick={closeDrawer}>Ver produtos</Link>
         </div>
       ) : (

@@ -1497,7 +1497,8 @@ p { line-height: 1.55; }
 .sell-hero h2 { font-size: 2.4rem; color: #fff; }
 .sell-hero p { color: rgba(255, 255, 255, 0.96); font-size: 1.08rem; max-width: 520px; }
 .sell-hero .btn { margin-top: 12px; }
-.sell-art { position: relative; height: 270px; z-index: 1; }
+.sell-art { position: relative; height: 270px; z-index: 1; display: flex; align-items: center; justify-content: center; }
+.sell-lugia-art { max-height: 240px; width: auto; object-fit: contain; filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.28)); animation: floaty 6s ease-in-out infinite; border-radius: 20px; }
 .sell-art .a1 { width: 175px; left: 12%; top: 4%; rotate: -10deg; }
 .sell-art .a2 { width: 155px; right: 8%; top: 26%; rotate: 12deg; animation-delay: -3s; }
 
@@ -1597,6 +1598,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .cart-drawer-footer { flex: none; padding-top: 14px; margin-top: 10px; border-top: 1px solid #eef1f4; display: flex; flex-direction: column; gap: 10px; }
 .cart-drawer-subtotal { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
 .cart-drawer-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px 0; text-align: center; }
+.cart-empty-art { width: 130px; height: 130px; object-fit: contain; border-radius: 20px; filter: drop-shadow(0 10px 20px rgba(11, 111, 214, 0.2)); animation: floaty 6s ease-in-out infinite; margin-bottom: 4px; }
+.cart-empty-art.full { width: 170px; height: 170px; margin-bottom: 12px; }
 
 .auth-logo { display: flex; justify-content: center; margin-bottom: 6px; }
 .auth-logo img { width: 92px; height: 92px; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(11, 111, 214, 0.35)); animation: floaty 7s ease-in-out infinite; }

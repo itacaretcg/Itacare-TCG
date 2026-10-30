@@ -87,12 +87,12 @@ export default function Home() {
         <div className="sell-copy">
           <h2>Venda seus cards</h2>
           <p>Abra sua loja, anuncie seus produtos e alcance colecionadores de toda a região.</p>
-          <p>Você anuncia, nós aprovamos e você combina a entrega em Itacaré.</p>
+          <p>Você anuncia, nós aprovamos e você combina a entrega em Itacaré ou envio pelos Correios.</p>
           <Link to="/vender" className="btn btn-gold btn-lg">Abrir minha loja</Link>
         </div>
         <div className="sell-art" aria-hidden>
-          <div className="art-card a1"><ProductArt category="single" type="lightning" /></div>
-          <div className="art-card a2"><ProductArt category="booster" type="grass" /></div>
+          <img src="/artes/lugia-card.jpg" alt="Lugia segurando carta de Pokémon TCG" className="sell-lugia-art" />
+
         </div>
       </section>
 

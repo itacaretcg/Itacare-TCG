@@ -38,8 +38,9 @@ export default function Cart() {
   if (items.length === 0) {
     return (
       <section className="section center cart-empty">
+        <img src="/artes/lugia-coco.jpg" alt="Lugia tomando água de coco na praia" className="cart-empty-art full" />
         <h1>Seu carrinho está vazio</h1>
-        <p className="muted">Que tal dar uma olhada nas cartas, boosters e boxes de Itacaré?</p>
+        <p className="muted">Que tal relaxar com uma água de coco enquanto escolhe cartas, boosters e boxes de Itacaré?</p>
         <Link to="/produtos" className="btn btn-blue">Ver produtos</Link>
       </section>
     );
