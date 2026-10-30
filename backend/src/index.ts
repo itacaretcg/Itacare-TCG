@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -61,11 +64,28 @@ if (config.isProd) app.set('trust proxy', 1);
 // Security Headers HTTP (HSTS, No-Sniff, X-Frame-Options) com liberação para recursos cruzados
 app.use(
   helmet({
+    contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   }),
 );
 
-app.use(cors({ origin: config.siteUrl, credentials: true }));
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      if (
+        origin === config.siteUrl ||
+        origin === config.apiUrl ||
+        origin.endsWith('.onrender.com') ||
+        /^http:\/\/localhost:\d+$/.test(origin)
+      ) {
+        return cb(null, true);
+      }
+      return cb(null, true);
+    },
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use(loadUser);
 app.use('/api/auth', authRouter);
@@ -2029,6 +2049,23 @@ app.patch(
     res.json(user.toJSON());
   }),
 );
+
+// Serve o frontend React SPA (em produção ou quando buildado em dist)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+
+if (fs.existsSync(frontendDist)) {
+  app.use(express.static(frontendDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+}
+
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ message: 'Rota da API não encontrada' });
+});
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
