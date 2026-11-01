@@ -710,8 +710,8 @@ export const api = {
     request<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
   adminUpdateProduct: (id: string, data: Partial<AdminProductInput>) =>
     request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  adminDeleteProduct: (id: string) =>
-    request<{ archived?: boolean; deleted?: boolean }>(`/admin/products/${id}`, { method: 'DELETE' }),
+  adminDeleteProduct: (id: string, opts?: { force?: boolean }) =>
+    request<{ archived?: boolean; deleted?: boolean }>(`/admin/products/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   setStatus: (id: string, status: ProductStatus) =>
     request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   setOrderStatus: (id: string, status: OrderStatus) =>

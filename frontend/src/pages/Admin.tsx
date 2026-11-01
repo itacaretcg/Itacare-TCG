@@ -673,8 +673,8 @@ function ProductModal({
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
           {product && onDelete && (
-            <button type="button" className="btn btn-ghost btn-danger" onClick={() => onDelete(product)}>
-              <TrashIcon /> Excluir anúncio
+            <button type="button" className="icon-btn" onClick={() => onDelete(product)} aria-label="Excluir anúncio" title="Excluir anúncio">
+              <TrashIcon />
             </button>
           )}
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
@@ -1388,7 +1388,16 @@ function AdminPanel() {
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [archiveWarning, setArchiveWarning] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState(false);
+  const openDeleteConfirm = (p: Product) => {
+    setDeleteTarget(p);
+    setArchiveWarning(false);
+  };
+  const closeDeleteConfirm = () => {
+    setDeleteTarget(null);
+    setArchiveWarning(false);
+  };
   const [selling, setSelling] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
@@ -1461,18 +1470,24 @@ function AdminPanel() {
       setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
     });
 
-  const performDeleteProduct = async () => {
+  const performDeleteProduct = async (force = false) => {
     if (!deleteTarget) return;
     const target = deleteTarget;
     setDeletingProduct(true);
     setError('');
     setNotice('');
     try {
-      const res = await api.adminDeleteProduct(target.id);
+      const res = await api.adminDeleteProduct(target.id, { force });
+      if (res.archived && !force) {
+        setArchiveWarning(true);
+        await reloadAll();
+        return;
+      }
       setDeleteTarget(null);
+      setArchiveWarning(false);
       setEditing((e) => (e !== 'new' && e?.id === target.id ? null : e));
       await reloadAll();
-      setNotice(res.archived ? `"${target.name}" tem pedidos, então foi arquivado.` : `"${target.name}" excluído.`);
+      setNotice(force ? `"${target.name}" excluído definitivamente.` : `"${target.name}" excluído.`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -1741,7 +1756,7 @@ function AdminPanel() {
                   </div>
                 </div>
                 <Chips options={PRODUCT_FILTERS.map((f) => ({ ...f, count: productCount(f.id) }))} value={productFilter} onChange={setProductFilter} />
-                <ProductTable rows={productsPage.items} empty="Nenhum produto encontrado." onStatus={changeProductStatus} onEdit={(p) => setEditing(p)} onDelete={setDeleteTarget} />
+                <ProductTable rows={productsPage.items} empty="Nenhum produto encontrado." onStatus={changeProductStatus} onEdit={(p) => setEditing(p)} onDelete={openDeleteConfirm} />
                 <Pager page={productsPage.page} pageCount={productsPage.pageCount} onChange={productsPage.setPage} total={productRows.length} />
                 <p className="table-foot">Mostrando {productsPage.items.length} de {productRows.length} · {products.length} no total</p>
               </div>
@@ -1872,7 +1887,7 @@ function AdminPanel() {
           product={editing === 'new' ? null : editing}
           sellers={sellers}
           onClose={() => setEditing(null)}
-          onDelete={setDeleteTarget}
+          onDelete={openDeleteConfirm}
           onSaved={async (saved) => {
             setEditing(null);
             await reloadAll();
@@ -1880,8 +1895,8 @@ function AdminPanel() {
           }}
         />
       )}
-      {deleteTarget && (
-        <Modal labelledBy="confirm-delete-product-title" onClose={() => setDeleteTarget(null)} panelClassName="modal-tone-violet">
+      {deleteTarget && !archiveWarning && (
+        <Modal labelledBy="confirm-delete-product-title" onClose={closeDeleteConfirm} panelClassName="modal-tone-violet">
           <div className="admin-form">
             <ModalHero
               titleId="confirm-delete-product-title"
@@ -1891,9 +1906,28 @@ function AdminPanel() {
               icon={<TrashIcon />}
             />
             <div className="modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setDeleteTarget(null)}>Cancelar</button>
-              <button type="button" className="btn btn-danger" disabled={deletingProduct} onClick={performDeleteProduct}>
+              <button type="button" className="btn btn-outline" onClick={closeDeleteConfirm}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingProduct} onClick={() => performDeleteProduct(false)}>
                 {deletingProduct ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteTarget && archiveWarning && (
+        <Modal labelledBy="confirm-force-delete-product-title" onClose={closeDeleteConfirm} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-force-delete-product-title"
+              tone="violet"
+              title="Esse anúncio já tem pedido"
+              subtitle={`"${deleteTarget.name}" ficou inativo (arquivado) porque já tem pedido associado. Quer forçar a exclusão definitiva mesmo assim? Os pedidos já feitos continuam intactos, só o vínculo com este produto some.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeDeleteConfirm}>Manter arquivado</button>
+              <button type="button" className="btn btn-danger" disabled={deletingProduct} onClick={() => performDeleteProduct(true)}>
+                {deletingProduct ? 'Excluindo…' : 'Forçar exclusão'}
               </button>
             </div>
           </div>

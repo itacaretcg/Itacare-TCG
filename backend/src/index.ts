@@ -1993,7 +1993,9 @@ app.patch(
   }),
 );
 
-// Produto com pedidos não pode sumir (os pedidos guardam nome e preço): nesse caso só arquiva.
+// Produto com pedidos não pode sumir por padrão (os pedidos guardam nome e preço, só o vínculo
+// `item.product` fica órfão): nesse caso só arquiva. ?force=true (uso deliberado do admin, ex.:
+// limpar produtos de teste com pedidos de teste) pula essa trava e apaga de qualquer forma.
 app.delete(
   '/api/admin/products/:id',
   wrap(async (req, res) => {
@@ -2001,7 +2003,8 @@ app.delete(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
     const doc = await Product.findById(id);
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
-    const hasOrders = await Order.exists({ 'items.product': doc._id });
+    const force = req.query.force === 'true';
+    const hasOrders = !force && (await Order.exists({ 'items.product': doc._id }));
     if (hasOrders) {
       doc.status = 'inativo';
       await doc.save();
