@@ -764,6 +764,7 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const [confirmRoleChange, setConfirmRoleChange] = useState(false);
 
   const load = async () => {
     const d = await api.adminUserDetail(userId);
@@ -779,13 +780,8 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
 
   const set = <K extends keyof AdminUserInput>(key: K, value: AdminUserInput[K]) => setForm((f) => (f ? { ...f, [key]: value } : f));
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!form || !detail) return;
-    if (form.role !== detail.user.role) {
-      const msg = form.role === 'admin' ? 'Dar acesso de administrador a este usuário?' : 'Remover o acesso de administrador deste usuário?';
-      if (!window.confirm(msg)) return;
-    }
+  const save = async () => {
+    if (!form) return;
     setBusy(true);
     setError('');
     setSaved('');
@@ -799,6 +795,16 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
     } finally {
       setBusy(false);
     }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!form || !detail) return;
+    if (form.role !== detail.user.role) {
+      setConfirmRoleChange(true);
+      return;
+    }
+    await save();
   };
 
   const spent = detail?.orders.filter((o) => o.status !== 'cancelado').reduce((s, o) => s + o.total, 0) ?? 0;
@@ -863,6 +869,37 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
           </>
         )}
       </div>
+      {confirmRoleChange && form && (
+        <Modal labelledBy="confirm-role-title" onClose={() => setConfirmRoleChange(false)} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-role-title"
+              tone="violet"
+              title={form.role === 'admin' ? 'Dar acesso de administrador?' : 'Remover acesso de administrador?'}
+              subtitle={
+                form.role === 'admin'
+                  ? `${form.name} vai poder gerenciar produtos, pedidos e outros usuários.`
+                  : `${form.name} perde o acesso ao painel de administração.`
+              }
+              icon={<UsersIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setConfirmRoleChange(false)}>Cancelar</button>
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmRoleChange(false);
+                  void save();
+                }}
+              >
+                {busy ? 'Salvando…' : 'Confirmar'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Modal>
   );
 }
