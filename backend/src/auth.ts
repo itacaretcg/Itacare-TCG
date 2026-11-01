@@ -153,7 +153,7 @@ const profileSchema = z
     cpf: z.string().trim().default('').refine((v) => v === '' || isValidCpf(v), 'CPF inválido'),
     cnpj: z.string().trim().default('').refine((v) => v === '' || isValidCnpj(v), 'CNPJ inválido'),
     companyName: z.string().trim().max(120).default(''),
-    address: addressSchema.default({}),
+    address: addressSchema.default({ street: '', number: '', complement: '', neighborhood: '', state: '', zip: '' }),
   })
   .refine((v) => v.accountType !== 'juridica' || v.cnpj !== '', { message: 'Informe o CNPJ', path: ['cnpj'] });
 const avatarSchema = z.object({ avatarUrl: z.string().trim().url('URL de imagem inválida').max(500) });
