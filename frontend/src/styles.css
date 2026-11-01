@@ -595,6 +595,10 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .admin-order-row:hover td { background: #f7fbfe; }
 .admin-order-row td:first-child, .admin-order-detail td, .admin-product-row td:first-child { display: table-cell; }
 .admin-order-detail td { white-space: normal; background: #f7fbfe; }
+/* Nome comprido não pode empurrar as outras colunas (vendedor/preço/ações) pra fora da tela —
+   quebra em várias linhas dentro de uma largura máxima em vez de forçar a coluna a crescer. */
+.admin-product-row td.col-product-name { white-space: normal; max-width: 280px; }
+.admin-product-row td.col-product-name strong { word-break: break-word; }
 .admin-order-detail ul { list-style: none; margin: 0 0 6px; padding: 0; }
 .admin-order-detail li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 0.86rem; }
 .order-expand-hint { display: none; }

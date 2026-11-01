@@ -29,7 +29,7 @@ import {
   type WithdrawalRequest,
   RARITY_CLASS,
 } from '../lib/api';
-import { BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, UsersIcon } from '../components/Icons';
+import { BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -353,11 +353,13 @@ function ProductModal({
   sellers,
   onSaved,
   onClose,
+  onDelete,
 }: {
   product: Product | null;
   sellers: AdminSeller[];
   onSaved: (p: Product) => void;
   onClose: () => void;
+  onDelete?: (p: Product) => void;
 }) {
   const [form, setForm] = useState<AdminProductInput>(() =>
     product
@@ -670,6 +672,11 @@ function ProductModal({
 
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
+          {product && onDelete && (
+            <button type="button" className="btn btn-ghost btn-danger" onClick={() => onDelete(product)}>
+              <TrashIcon /> Excluir anúncio
+            </button>
+          )}
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
           <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar anúncio'}</button>
         </div>
@@ -1380,6 +1387,8 @@ function AdminPanel() {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('todos');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
   const [selling, setSelling] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
@@ -1452,13 +1461,23 @@ function AdminPanel() {
       setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
     });
 
-  const deleteProduct = (p: Product) => {
-    if (!window.confirm(`Excluir "${p.name}"? Se ele já tiver pedidos, será só arquivado.`)) return;
-    run(async () => {
-      const res = await api.adminDeleteProduct(p.id);
+  const performDeleteProduct = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeletingProduct(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminDeleteProduct(target.id);
+      setDeleteTarget(null);
+      setEditing((e) => (e !== 'new' && e?.id === target.id ? null : e));
       await reloadAll();
-      setNotice(res.archived ? `"${p.name}" tem pedidos, então foi arquivado.` : `"${p.name}" excluído.`);
-    });
+      setNotice(res.archived ? `"${target.name}" tem pedidos, então foi arquivado.` : `"${target.name}" excluído.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeletingProduct(false);
+    }
   };
 
   const changeOrderStatus = (id: string, status: OrderStatus) =>
@@ -1722,7 +1741,7 @@ function AdminPanel() {
                   </div>
                 </div>
                 <Chips options={PRODUCT_FILTERS.map((f) => ({ ...f, count: productCount(f.id) }))} value={productFilter} onChange={setProductFilter} />
-                <ProductTable rows={productsPage.items} empty="Nenhum produto encontrado." onStatus={changeProductStatus} onEdit={(p) => setEditing(p)} onDelete={deleteProduct} />
+                <ProductTable rows={productsPage.items} empty="Nenhum produto encontrado." onStatus={changeProductStatus} onEdit={(p) => setEditing(p)} onDelete={setDeleteTarget} />
                 <Pager page={productsPage.page} pageCount={productsPage.pageCount} onChange={productsPage.setPage} total={productRows.length} />
                 <p className="table-foot">Mostrando {productsPage.items.length} de {productRows.length} · {products.length} no total</p>
               </div>
@@ -1853,12 +1872,32 @@ function AdminPanel() {
           product={editing === 'new' ? null : editing}
           sellers={sellers}
           onClose={() => setEditing(null)}
+          onDelete={setDeleteTarget}
           onSaved={async (saved) => {
             setEditing(null);
             await reloadAll();
             setNotice(`"${saved.name}" salvo.`);
           }}
         />
+      )}
+      {deleteTarget && (
+        <Modal labelledBy="confirm-delete-product-title" onClose={() => setDeleteTarget(null)} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-product-title"
+              tone="violet"
+              title="Excluir anúncio?"
+              subtitle={`"${deleteTarget.name}" vai ser removido. Se já tiver pedidos, fica só arquivado.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setDeleteTarget(null)}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingProduct} onClick={performDeleteProduct}>
+                {deletingProduct ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {selling && (
         <SaleModal
