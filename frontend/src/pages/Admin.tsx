@@ -1347,6 +1347,20 @@ function AdminPanel() {
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
+  const adminTopRef = useRef<HTMLElement>(null);
+  const mountedTabRef = useRef(false);
+
+  // Trocar de aba não deve jogar a página pro topo (o header grande fica longe demais) nem
+  // deixar o scroll onde estava (a barra "Painel de Administração" ficaria escondida lá em
+  // cima). O limite é essa barra: ela sobe até ficar no topo da tela, nunca mais que isso.
+  // Pula a primeira renderização pra não rolar a página ao simplesmente abrir o painel.
+  useEffect(() => {
+    if (!mountedTabRef.current) {
+      mountedTabRef.current = true;
+      return;
+    }
+    adminTopRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }, [tab]);
 
   useEffect(() => {
     if (!bellOpen) return;
@@ -1566,7 +1580,7 @@ function AdminPanel() {
       </header>
 
       <div className="admin">
-        <header className="admin-top">
+        <header className="admin-top" ref={adminTopRef}>
           <img src="/logo.webp" alt="Itacaré TCG" />
           <strong className="admin-top-title">Painel de Administração</strong>
           <div className="admin-top-right">
@@ -1688,17 +1702,33 @@ function AdminPanel() {
                     </button>
                   </div>
                 </div>
+                <div className="chip-row">
+                  {[
+                    { id: 'todos' as ChannelFilter, label: 'Todos os canais', count: orders.length },
+                    { id: 'online' as ChannelFilter, label: 'Online', count: orders.filter((o) => o.channel === 'online').length },
+                    { id: 'manual' as ChannelFilter, label: 'Manual', count: orders.filter((o) => o.channel === 'manual').length },
+                  ].map((o) => (
+                    <button key={o.id} type="button" className={`chip${channelFilter === o.id ? ' on' : ''}`} onClick={() => setChannelFilter(o.id)}>
+                      {o.label}
+                      <span className="chip-count">{o.count}</span>
+                    </button>
+                  ))}
+                  {/* Cancelado é status do pedido (não canal), mas fica aqui do lado do Manual pra
+                      não abrir uma segunda linha de chips só por causa dele. */}
+                  <button
+                    type="button"
+                    className={`chip chip-clear${orderFilter === 'cancelado' ? ' on' : ''}`}
+                    onClick={() => setOrderFilter(orderFilter === 'cancelado' ? 'todos' : 'cancelado')}
+                  >
+                    Cancelado
+                    <span className="chip-count">{orderCount('cancelado')}</span>
+                  </button>
+                </div>
                 <Chips
                   options={[
-                    { id: 'todos', label: 'Todos os canais', count: orders.length },
-                    { id: 'online', label: 'Online', count: orders.filter((o) => o.channel === 'online').length },
-                    { id: 'manual', label: 'Manual', count: orders.filter((o) => o.channel === 'manual').length },
+                    { id: 'todos' as OrderFilter, label: 'Todos', count: orderCount('todos') },
+                    ...ORDER_STATUSES.filter((s) => s !== 'cancelado').map((s) => ({ id: s as OrderFilter, label: ORDER_STATUS_LABEL[s], count: orderCount(s) })),
                   ]}
-                  value={channelFilter}
-                  onChange={setChannelFilter}
-                />
-                <Chips
-                  options={[{ id: 'todos' as OrderFilter, label: 'Todos', count: orderCount('todos') }, ...ORDER_STATUSES.map((s) => ({ id: s as OrderFilter, label: ORDER_STATUS_LABEL[s], count: orderCount(s) }))]}
                   value={orderFilter}
                   onChange={setOrderFilter}
                 />
