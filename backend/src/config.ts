@@ -21,8 +21,8 @@ export const config = {
   // URL pública da logo para os e-mails (ideal: hospedada no Cloudinary). Sem ela, cai numa versão
   // embutida em base64 — funciona, mas alguns clientes de e-mail bloqueiam imagens data: URI.
   logoUrl: process.env.LOGO_URL ?? '',
+  // Só o destinatário do aviso de anúncio pendente (ver mail.ts) — não cria/promove conta nenhuma.
   adminEmail: process.env.ADMIN_EMAIL ?? '',
-  adminPassword: process.env.ADMIN_PASSWORD ?? '',
   // Sem JWT_SECRET, gera um segredo por execução (as sessões caem ao reiniciar a API).
   jwtSecret: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   isProd: process.env.NODE_ENV === 'production',

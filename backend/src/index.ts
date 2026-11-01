@@ -10,7 +10,6 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import {
   authRouter,
-  ensureAdmin,
   limiter,
   loadUser,
   orderLimiter,
@@ -2101,7 +2100,6 @@ async function main() {
   console.log('[db] MongoDB conectado');
   await seedIfEmpty();
   await backfillProductDefaults();
-  await ensureAdmin();
   scheduleCommissionSafetyNet();
   app.listen(config.port, () => {
     console.log(`API Itacaré TCG rodando em http://localhost:${config.port}`);

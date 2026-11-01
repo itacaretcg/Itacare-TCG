@@ -353,32 +353,3 @@ authRouter.post(
     res.json({ user });
   }),
 );
-
-/** Cria (ou promove) a conta de admin definida em ADMIN_EMAIL / ADMIN_PASSWORD. */
-export async function ensureAdmin() {
-  const email = config.adminEmail.trim().toLowerCase();
-  if (!email) {
-    console.log('[auth] ADMIN_EMAIL não definido: nenhuma conta de admin será criada.');
-    return;
-  }
-  const existing = await User.findOne({ email });
-  if (existing) {
-    if (existing.role !== 'admin') {
-      existing.role = 'admin';
-      await existing.save();
-      console.log(`[auth] ${email} promovido a admin.`);
-    }
-    return;
-  }
-  if (config.adminPassword.length < 8) {
-    console.log('[auth] Defina ADMIN_PASSWORD (mín. 8 caracteres) para criar a conta de admin.');
-    return;
-  }
-  await User.create({
-    name: 'Administrador',
-    email,
-    passwordHash: await hashPassword(config.adminPassword),
-    role: 'admin',
-  });
-  console.log(`[auth] Conta de admin criada: ${email}`);
-}
