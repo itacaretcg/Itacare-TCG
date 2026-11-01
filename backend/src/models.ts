@@ -114,6 +114,9 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    // Desligado pelo admin ao excluir uma conta que tem loja/pedido (ver DELETE
+    // /api/admin/users/:id) — mantém o histórico, só bloqueia login novo (ver /auth/login).
+    active: { type: Boolean, default: true },
     city: { type: String, default: '', trim: true },
     phone: { type: String, default: '', trim: true },
     birthDate: { type: Date },

@@ -73,7 +73,7 @@ export const loadUser: RequestHandler = async (req, _res, next) => {
     if (token) {
       const payload = jwt.verify(token, config.jwtSecret) as { sub: string; ver?: number };
       const user = await User.findById(payload.sub);
-      if (user && (payload.ver ?? 0) === user.tokenVersion) req.currentUser = user;
+      if (user && user.active && (payload.ver ?? 0) === user.tokenVersion) req.currentUser = user;
     }
   } catch {
     /* token inválido/expirado: segue como visitante */
@@ -204,6 +204,7 @@ authRouter.post(
     const user = await User.findOne({ email: parsed.data.email.toLowerCase() });
     const ok = await verifyPassword(parsed.data.password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !ok) return res.status(401).json({ message: 'E-mail ou senha inválidos' });
+    if (!user.active) return res.status(403).json({ message: 'Esta conta foi desativada.' });
     startSession(res, user);
     res.json({ user });
   }),

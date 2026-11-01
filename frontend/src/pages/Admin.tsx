@@ -268,9 +268,11 @@ function OrderTable({
                     </select>
                   </td>
                   <td data-label="Ação" className="col-order-actions" onClick={(e) => e.stopPropagation()}>
-                    {onDelete && o.channel === 'manual' ? (
-                      <button type="button" className="table-btn danger" onClick={() => onDelete(o)}>Excluir</button>
-                    ) : null}
+                    {onDelete && (
+                      <button type="button" className="icon-btn" onClick={() => onDelete(o)} aria-label={`Excluir pedido ${shortId(o.id)}`} title="Excluir pedido">
+                        <TrashIcon />
+                      </button>
+                    )}
                   </td>
                 </tr>
                 {open && (
@@ -764,7 +766,7 @@ function SaleModal({ products, onSaved, onClose }: { products: Product[]; onSave
   );
 }
 
-function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: () => void; onChanged: () => void }) {
+function UserModal({ userId, onClose, onChanged, onDeleted }: { userId: string; onClose: () => void; onChanged: () => void; onDeleted: () => void }) {
   const { user: me } = useAuth();
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
   const [form, setForm] = useState<AdminUserInput | null>(null);
@@ -772,6 +774,26 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [confirmRoleChange, setConfirmRoleChange] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<'none' | 'confirm' | 'archived'>('none');
+  const [deleting, setDeleting] = useState(false);
+
+  const performDeleteUser = async (force: boolean) => {
+    setDeleting(true);
+    setError('');
+    try {
+      const res = await api.adminDeleteUser(userId, { force });
+      if (res.archived) {
+        setDeleteStep('archived');
+        return;
+      }
+      setDeleteStep('none');
+      onDeleted();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const load = async () => {
     const d = await api.adminUserDetail(userId);
@@ -858,6 +880,11 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
               <div className="modal-actions wide">
                 {error && <p className="error">{error}</p>}
                 {saved && <p className="success">{saved}</p>}
+                {detail.user.id !== me?.id && (
+                  <button type="button" className="icon-btn" onClick={() => setDeleteStep('confirm')} aria-label="Excluir usuário" title="Excluir usuário">
+                    <TrashIcon />
+                  </button>
+                )}
                 <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button>
               </div>
             </form>
@@ -902,6 +929,44 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
                 }}
               >
                 {busy ? 'Salvando…' : 'Confirmar'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteStep === 'confirm' && detail && (
+        <Modal labelledBy="confirm-delete-user-title" onClose={() => setDeleteStep('none')} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-user-title"
+              tone="violet"
+              title="Excluir usuário?"
+              subtitle={`A conta de ${detail.user.name} vai ser removida. Se tiver loja ou pedido, por enquanto só desativa (bloqueia login) — depois dá pra forçar a exclusão definitiva.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setDeleteStep('none')}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deleting} onClick={() => performDeleteUser(false)}>
+                {deleting ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteStep === 'archived' && detail && (
+        <Modal labelledBy="confirm-force-delete-user-title" onClose={() => setDeleteStep('none')} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-force-delete-user-title"
+              tone="violet"
+              title="Essa conta tem loja ou pedido"
+              subtitle={`A conta de ${detail.user.name} foi desativada (login bloqueado) porque tem loja e/ou pedido associado. Forçar a exclusão definitiva apaga a loja, os produtos dela e os pedidos do usuário, desfazendo saldo e avaliações ligadas a eles. Use só pra conta de teste.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setDeleteStep('none')}>Manter desativada</button>
+              <button type="button" className="btn btn-danger" disabled={deleting} onClick={() => performDeleteUser(true)}>
+                {deleting ? 'Excluindo…' : 'Forçar exclusão'}
               </button>
             </div>
           </div>
@@ -1398,6 +1463,8 @@ function AdminPanel() {
     setDeleteTarget(null);
     setArchiveWarning(false);
   };
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState<Order | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
   const [selling, setSelling] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
@@ -1526,13 +1593,22 @@ function AdminPanel() {
       window.open(labelUrl, '_blank');
     });
 
-  const deleteSale = (o: Order) => {
-    if (!window.confirm(`Excluir a venda manual de ${o.customerName}? O estoque volta.`)) return;
-    run(async () => {
-      await api.adminDeleteOrder(o.id);
+  const performDeleteOrder = async () => {
+    if (!deleteOrderTarget) return;
+    const target = deleteOrderTarget;
+    setDeletingOrder(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.adminDeleteOrder(target.id, { force: target.channel !== 'manual' });
+      setDeleteOrderTarget(null);
       await reloadAll();
-      setNotice('Venda excluída.');
-    });
+      setNotice('Pedido excluído.');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeletingOrder(false);
+    }
   };
 
   // Ligar o selo num vendedor desliga o de outro no servidor: recarrega a lista inteira.
@@ -1803,7 +1879,7 @@ function AdminPanel() {
                   value={orderFilter}
                   onChange={setOrderFilter}
                 />
-                <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={deleteSale} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
+                <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={setDeleteOrderTarget} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
                 <Pager page={ordersPage.page} pageCount={ordersPage.pageCount} onChange={ordersPage.setPage} total={orderRows.length} />
                 <p className="table-foot">Mostrando {ordersPage.items.length} de {orderRows.length} · {orders.length} no total</p>
               </div>
@@ -1933,6 +2009,29 @@ function AdminPanel() {
           </div>
         </Modal>
       )}
+      {deleteOrderTarget && (
+        <Modal labelledBy="confirm-delete-order-title" onClose={() => setDeleteOrderTarget(null)} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-order-title"
+              tone="violet"
+              title="Excluir pedido?"
+              subtitle={
+                deleteOrderTarget.channel === 'manual'
+                  ? `A venda manual de ${deleteOrderTarget.customerName} vai ser removida. O estoque volta.`
+                  : `Esse pedido é online (pago via Mercado Pago). Excluir desfaz o saldo do vendedor (pendente ou já liberado) e remove avaliações ligadas a ele — o pagamento em si NÃO é estornado automaticamente no Mercado Pago. Use só pra pedido de teste.`
+              }
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setDeleteOrderTarget(null)}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingOrder} onClick={performDeleteOrder}>
+                {deletingOrder ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {selling && (
         <SaleModal
           products={products}
@@ -1944,7 +2043,17 @@ function AdminPanel() {
           }}
         />
       )}
-      {openUser && <UserModal userId={openUser} onClose={() => setOpenUser(null)} onChanged={() => void reloadAll()} />}
+      {openUser && (
+        <UserModal
+          userId={openUser}
+          onClose={() => setOpenUser(null)}
+          onChanged={() => void reloadAll()}
+          onDeleted={() => {
+            setOpenUser(null);
+            void reloadAll();
+          }}
+        />
+      )}
     </div>
   );
 }

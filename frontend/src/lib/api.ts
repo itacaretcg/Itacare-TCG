@@ -703,9 +703,12 @@ export const api = {
   adminUserDetail: (id: string) => request<AdminUserDetail>(`/admin/users/${id}`),
   adminUpdateUser: (id: string, data: Partial<AdminUserInput>) =>
     request<unknown>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminDeleteUser: (id: string, opts?: { force?: boolean }) =>
+    request<{ archived?: boolean; deleted?: boolean }>(`/admin/users/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   adminCreateSale: (data: ManualSaleInput) =>
     request<Order>('/admin/orders', { method: 'POST', body: JSON.stringify(data) }),
-  adminDeleteOrder: (id: string) => request<{ ok: boolean }>(`/admin/orders/${id}`, { method: 'DELETE' }),
+  adminDeleteOrder: (id: string, opts?: { force?: boolean }) =>
+    request<{ ok: boolean }>(`/admin/orders/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   adminCreateProduct: (data: AdminProductInput) =>
     request<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
   adminUpdateProduct: (id: string, data: Partial<AdminProductInput>) =>

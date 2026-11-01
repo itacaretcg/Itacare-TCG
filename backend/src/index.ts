@@ -46,7 +46,7 @@ import {
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { CommissionLedgerEntry, Order, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { CommissionLedgerEntry, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
@@ -1864,6 +1864,35 @@ app.post(
   }),
 );
 
+// Desfaz todo efeito colateral de um pedido (saldo do vendedor, extrato de comissão, avaliações,
+// estoque) e apaga o documento — usado tanto pelo DELETE direto abaixo quanto pela exclusão em
+// cascata de usuário (ver DELETE /api/admin/users/:id). Não mexe no pagamento em si no Mercado
+// Pago (sem estorno automático) — é só pra limpar pedido de teste, nunca um "cancelar com
+// reembolso" de pedido real.
+async function reverseAndDeleteOrder(order: OrderDoc) {
+  for (const group of order.paymentGroups) {
+    if (group.method !== 'mercadopago' || group.status !== 'pago') continue;
+    if (group.released) {
+      const entries = await CommissionLedgerEntry.find({ order: order._id, seller: group.seller });
+      const netReleased = round2(group.amount - entries.reduce((s, e) => s + e.commissionAmount, 0));
+      const feeUnits = entries.reduce((s, e) => s + e.qty, 0);
+      await Seller.updateOne({ _id: group.seller }, { $inc: { balanceAvailable: -netReleased, feeUnitsSold: -feeUnits } });
+      await CommissionLedgerEntry.deleteMany({ order: order._id, seller: group.seller });
+    } else {
+      await Seller.updateOne({ _id: group.seller }, { $inc: { balancePending: -group.amount } });
+    }
+  }
+  const reviews = await Review.find({ order: order._id });
+  if (reviews.length) {
+    await Review.deleteMany({ order: order._id });
+    for (const sellerId of new Set(reviews.map((r) => String(r.seller)))) await recomputeSellerRating(sellerId);
+  }
+  await Promise.all(
+    order.items.map((it) => Product.updateOne({ _id: it.product }, { $inc: { stock: it.qty, soldCount: -it.qty } })),
+  );
+  await order.deleteOne();
+}
+
 app.delete(
   '/api/admin/orders/:id',
   wrap(async (req, res) => {
@@ -1871,12 +1900,13 @@ app.delete(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
-    // Pedidos online têm histórico com o cliente e pagamento: só venda manual pode ser apagada.
-    if (order.channel !== 'manual') return res.status(400).json({ message: 'Só vendas manuais podem ser excluídas' });
-    await Promise.all(
-      order.items.map((it) => Product.updateOne({ _id: it.product }, { $inc: { stock: it.qty, soldCount: -it.qty } })),
-    );
-    await order.deleteOne();
+    const force = req.query.force === 'true';
+    // Pedido online tem pagamento/comissão/repasse de verdade: por padrão só venda manual pode
+    // ser apagada. ?force=true (admin confirmando de propósito — ex.: limpar pedido de teste).
+    if (order.channel !== 'manual' && !force) {
+      return res.status(400).json({ message: 'Só vendas manuais podem ser excluídas' });
+    }
+    await reverseAndDeleteOrder(order);
     res.json({ ok: true });
   }),
 );
@@ -2049,6 +2079,50 @@ app.patch(
     Object.assign(user, parsed.data);
     await user.save();
     res.json(user.toJSON());
+  }),
+);
+
+// Usuário com loja ou pedido tem histórico de verdade: por padrão só desativa a conta (bloqueia
+// login, ver /auth/login e loadUser em auth.ts). ?force=true (admin confirmando de propósito —
+// ex.: limpar conta de teste) apaga tudo em cascata: pedidos como comprador (desfazendo saldo e
+// avaliação de cada um, ver reverseAndDeleteOrder), avaliações feitas sobre outros vendedores, e
+// a própria loja com produtos/comissão/saques se ela existir.
+app.delete(
+  '/api/admin/users/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Usuário não encontrado' });
+    if (String(req.currentUser!._id) === id) return res.status(400).json({ message: 'Você não pode excluir a própria conta' });
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
+    const force = req.query.force === 'true';
+    const seller = await Seller.findOne({ userId: id });
+    const hasOrders = await Order.exists({ buyer: id });
+    if ((seller || hasOrders) && !force) {
+      user.active = false;
+      await user.save();
+      return res.json({ archived: true });
+    }
+
+    const orders = await Order.find({ buyer: id });
+    for (const order of orders) await reverseAndDeleteOrder(order);
+
+    const reviewsAsBuyer = await Review.find({ buyer: id });
+    if (reviewsAsBuyer.length) {
+      await Review.deleteMany({ buyer: id });
+      for (const sellerId of new Set(reviewsAsBuyer.map((r) => String(r.seller)))) await recomputeSellerRating(sellerId);
+    }
+
+    if (seller) {
+      await Product.deleteMany({ seller: seller._id });
+      await Review.deleteMany({ seller: seller._id });
+      await CommissionLedgerEntry.deleteMany({ seller: seller._id });
+      await WithdrawalRequest.deleteMany({ seller: seller._id });
+      await seller.deleteOne();
+    }
+    await Notification.deleteMany({ user: id });
+    await user.deleteOne();
+    res.json({ deleted: true });
   }),
 );
 
