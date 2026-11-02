@@ -466,6 +466,34 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
 .checkbox-field input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .panel-head h3 { margin: 0; font-size: 1rem; }
+
+/* Ícone "i" com balão de texto — hover/foco (mouse/teclado) mostram; toque alterna via clique
+   (JS adiciona/tira .open), já que celular não tem hover. Usado pra tirar texto de apoio longo
+   de dentro de um card pequeno (ver "Recebimento via Pix" no painel de vendedor). */
+.info-tooltip { position: relative; display: inline-flex; vertical-align: middle; }
+.info-tooltip-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  border-radius: 50%; border: none; padding: 0; background: #eef1f4; color: var(--muted); cursor: pointer;
+}
+.info-tooltip-btn svg { width: 13px; height: 13px; }
+.info-tooltip-btn:hover, .info-tooltip-btn:focus-visible { background: var(--blue); color: #fff; }
+.info-tooltip-bubble {
+  position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: 260px; max-width: 70vw; background: #11283b; color: #fff; font-size: 0.78rem; font-weight: 400;
+  line-height: 1.4; text-align: left; white-space: normal; padding: 10px 12px; border-radius: 10px;
+  box-shadow: 0 10px 24px -10px rgba(10, 30, 50, 0.4);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.info-tooltip-bubble::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: #11283b;
+}
+.info-tooltip:hover .info-tooltip-bubble,
+.info-tooltip:focus-within .info-tooltip-bubble,
+.info-tooltip-bubble.open {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0);
+}
 /* ---------- Buscador avançado do Painel Admin (estilo premium igual ao do usuário comum) ---------- */
 .admin-search-form {
   display: flex;

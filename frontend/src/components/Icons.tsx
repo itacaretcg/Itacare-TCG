@@ -152,6 +152,7 @@ export const HeartIcon = ({ filled = false }: { filled?: boolean }) =>
   line(<path d="M12 20.5S3.5 15.2 3.5 9.200A4.700 4.700 0 0 1 12 6.400a4.700 4.700 0 0 1 8.500 2.800C20.500 15.2 12 20.5 12 20.5z" fill={filled ? 'currentColor' : 'none'} />);
 export const PackageIcon = () =>
   line(<><path d="M3.500 7.500 12 3l8.500 4.500V16.5L12 21l-8.500-4.5z" /><path d="M3.500 7.500 12 12l8.500-4.500M12 12v9" /></>);
+export const InfoIcon = () => line(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none" /></>, { strokeWidth: 2 });
 export const ShopIcon = () =>
   line(<><path d="M3 9.500 4.500 3.500h15L21 9.500" /><path d="M3.500 9.500v11h17v-11" /><path d="M9 20.500v-6h6v6" /><path d="M3 9.500a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /></>);
 export const FilterIcon = () => line(<path d="M4 6h16M7 12h10M10 18h4" />);

@@ -35,7 +35,7 @@ import CatalogPicker from '../components/CatalogPicker';
 import ImageZoom from '../components/ImageZoom';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
-import { CloseIcon, EditIcon, GridIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -393,6 +393,28 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
   );
 }
 
+/** Ícone de "i" que mostra um texto de apoio num balão — no hover/foco (mouse/teclado) e no
+ * toque (clique alterna, já que celular não tem hover). Pensado pra tirar texto explicativo
+ * grande de dentro de um card pequeno sem perder a explicação. */
+function InfoTooltip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="info-tooltip">
+      <button
+        type="button"
+        className="info-tooltip-btn"
+        aria-label="Mais informações"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        onBlur={() => setOpen(false)}
+      >
+        <InfoIcon />
+      </button>
+      <span className={`info-tooltip-bubble${open ? ' open' : ''}`} role="tooltip">{text}</span>
+    </span>
+  );
+}
+
 /** Painel separado do resto do dashboard: é o que o checkout usa pra gerar o QR Pix do vendedor. */
 function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [pixKey, setPixKey] = useState(seller.pixKey);
@@ -419,11 +441,12 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
 
   return (
     <div className="panel">
-      <div className="panel-head centered"><h3>Recebimento via Pix</h3></div>
-      <p className="muted small">
-        Pra carta avulsa, usamos essa chave só pra gerar o QR Code de cobrança — o dinheiro cai direto na sua conta, a plataforma não participa.
-        Já em produto lacrado e deck, é também pra essa chave que mandamos o Pix quando você solicita um saque do saldo liberado.
-      </p>
+      <div className="panel-head centered">
+        <h3>
+          Recebimento via Pix
+          <InfoTooltip text="Pra carta avulsa, usamos essa chave só pra gerar o QR Code de cobrança — o dinheiro cai direto na sua conta, a plataforma não participa. Já em produto lacrado e deck, é também pra essa chave que mandamos o Pix quando você solicita um saque do saldo liberado." />
+        </h3>
+      </div>
       <form onSubmit={submit} className="form seller-form">
         <div className="form-grid">
           <label>
