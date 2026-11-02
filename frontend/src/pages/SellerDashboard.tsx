@@ -440,7 +440,7 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
   };
 
   return (
-    <div className="panel">
+    <div className="panel pix-settings-panel">
       <div className="panel-head centered">
         <h3>
           Recebimento via Pix

@@ -1248,8 +1248,12 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
    da mesma altura do card de comissão, em vez de cada painel ocupar a largura inteira sozinho
    (ficava grande demais pra tão pouco conteúdo). auto-fit também cobre o caso da loja oficial,
    que não tem CommissionPanel — sobra só a coluna "Nome da loja"/Pix sozinha na linha. */
-.seller-dash-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: start; }
+.seller-dash-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: stretch; }
 .seller-dash-col { display: flex; flex-direction: column; gap: 14px; }
+/* Pix é o card que sobra espaço embaixo — cresce pra fechar a coluna na mesma altura do card de
+   Comissão e saldo ao lado (que normalmente é o mais alto, com stats + progresso + saque), em
+   vez de deixar a coluna mais curta terminando antes da outra. */
+.seller-dash-col .pix-settings-panel { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .seller-dash-row .panel { padding: 16px 18px; }
 .seller-dash-row .panel-head { margin-bottom: 10px; padding-bottom: 10px; }
 /* "Nome da loja" é só um campo — sobrava espaço vazio embaixo. Encolhe o texto de apoio e a
