@@ -941,9 +941,10 @@ export default function SellerDashboard() {
       <div className="seller-dash">
         <SalesPanel />
 
-        {!seller.isOfficial && <CommissionPanel seller={seller} />}
-
-        <StoreNamePanel seller={seller} onSaved={setSeller} />
+        <div className="seller-dash-row">
+          {!seller.isOfficial && <CommissionPanel seller={seller} />}
+          <StoreNamePanel seller={seller} onSaved={setSeller} />
+        </div>
 
         <PixSettingsPanel seller={seller} onSaved={setSeller} />
 
