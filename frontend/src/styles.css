@@ -1506,10 +1506,17 @@ p { line-height: 1.55; }
 .intro-art { position: relative; height: 390px; }
 .art-glow { position: absolute; inset: 6% 6%; border-radius: 50%; background: radial-gradient(circle, rgba(0, 183, 201, 0.5), rgba(123, 92, 255, 0.28) 50%, transparent 72%); filter: blur(14px); animation: logo-pulse 6s ease-in-out infinite; }
 .art-card { position: absolute; filter: drop-shadow(0 24px 22px rgba(10, 50, 120, 0.38)); animation: card-float 6s ease-in-out infinite; }
-.art-card svg { display: block; width: 100%; height: auto; }
-.intro-art .a1 { width: 215px; left: 3%; top: 24%; rotate: -14deg; animation-delay: -1s; }
+.art-card svg, .art-card img { display: block; width: 100%; height: auto; }
+/* Box e booster são fotos de produto (fundo branco opaco), não SVG de borda transparente —
+   ganham uma moldura de "cartão" pra não flutuar como um retângulo branco cru sobre o gradiente. */
+.art-photo { background: #fff; border-radius: 14px; padding: 8px; }
+.art-photo img { border-radius: 8px; }
+/* Larguras recalculadas pra cada foto real ter a MESMA altura aproximada que o ícone SVG
+   genérico tinha antes (proporção real difere: box agora é quadrado 1:1, booster é um pacote
+   alto e estreito ~0.56:1) — sem isso a composição ficava desbalanceada/vazando do container. */
+.intro-art .a1 { width: 172px; left: 3%; top: 24%; rotate: -14deg; animation-delay: -1s; }
 .intro-art .a2 { width: 195px; left: 34%; top: 3%; rotate: 4deg; z-index: 2; animation-delay: -3s; }
-.intro-art .a3 { width: 175px; right: 3%; top: 26%; rotate: 16deg; animation-delay: -5s; }
+.intro-art .a3 { width: 138px; right: 3%; top: 26%; rotate: 16deg; animation-delay: -5s; }
 @keyframes card-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
 .star { position: absolute; width: 20px; height: 20px; background: #ffd34d; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: star-twinkle 2.6s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255, 190, 40, 0.9)); }
 .star.s1 { top: 6%; left: 8%; }
@@ -1927,7 +1934,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .intro .row { justify-content: center; }
   .stat-chips { justify-content: center; }
   .intro-art { height: 300px; max-width: 520px; margin: 0 auto; width: 100%; }
-  .intro-art .a1 { width: 165px; } .intro-art .a2 { width: 150px; } .intro-art .a3 { width: 135px; }
+  .intro-art .a1 { width: 132px; } .intro-art .a2 { width: 150px; } .intro-art .a3 { width: 106px; }
   .sell-hero { grid-template-columns: 1fr; padding: 32px 26px; }
   .sell-art { height: 210px; }
   .page-title { padding: 20px 24px; }

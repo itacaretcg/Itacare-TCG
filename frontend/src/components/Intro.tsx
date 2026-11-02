@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import ProductArt from './Art';
 import { BoltIcon, HandshakeIcon, PinTruckIcon, ShieldIcon, SparkleIcon } from './Icons';
+
+// Produtos de verdade (Lugia, o mascote da loja) em vez dos ícones genéricos de categoria —
+// a Build & Battle Box e o booster são fotos reais da coleção Silver Tempest (CDN da
+// TCGplayer, a mesma fonte já usada em todo o catálogo de produto lacrado via sealedCatalog.ts);
+// a carta é a Lugia VSTAR secreta full art (CDN oficial da pokemontcg.io, já usada em toda
+// carta avulsa do site via cardSearch.ts).
+const HERO_BOX_IMG = 'https://tcgplayer-cdn.tcgplayer.com/product/285776_400w.jpg';
+const HERO_CARD_IMG = 'https://images.pokemontcg.io/swsh12/211_hires.png';
+const HERO_BOOSTER_IMG = 'https://tcgplayer-cdn.tcgplayer.com/product/283397_400w.jpg';
 
 const TRUST = [
   {
@@ -99,9 +107,9 @@ export default function Intro() {
 
         <div className="intro-art" aria-hidden>
           <span className="art-glow" />
-          <div className="art-card a1"><ProductArt category="box" type="water" /></div>
-          <div className="art-card a2"><ProductArt category="single" type="psychic" /></div>
-          <div className="art-card a3"><ProductArt category="booster" type="fire" /></div>
+          <div className="art-card a1 art-photo"><img src={HERO_BOX_IMG} alt="" loading="lazy" /></div>
+          <div className="art-card a2"><img src={HERO_CARD_IMG} alt="" loading="lazy" /></div>
+          <div className="art-card a3 art-photo"><img src={HERO_BOOSTER_IMG} alt="" loading="lazy" /></div>
           <i className="star s1" /><i className="star s2" /><i className="star s3" />
         </div>
       </section>
