@@ -729,6 +729,8 @@ export const api = {
     request<{ labelUrl: string }>(`/admin/orders/${orderId}/payment-groups/${sellerId}/label-url`, { method: 'POST' }),
   setSellerOfficial: (id: string, isOfficial: boolean) =>
     request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ isOfficial }) }),
+  adminDeleteSeller: (id: string, opts?: { force?: boolean }) =>
+    request<{ hasOrders?: boolean; deleted?: boolean }>(`/admin/sellers/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   adminCommissionLedger: (sellerId?: string) =>
     request<CommissionLedgerEntry[]>(`/admin/commission/ledger${sellerId ? `?sellerId=${sellerId}` : ''}`),
   adminWithdrawals: () => request<WithdrawalRequest[]>('/admin/withdrawals'),

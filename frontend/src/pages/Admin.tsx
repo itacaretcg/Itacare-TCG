@@ -766,7 +766,7 @@ function SaleModal({ products, onSaved, onClose }: { products: Product[]; onSave
   );
 }
 
-function UserModal({ userId, onClose, onChanged, onDeleted }: { userId: string; onClose: () => void; onChanged: () => void; onDeleted: () => void }) {
+function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: () => void; onChanged: () => void }) {
   const { user: me } = useAuth();
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
   const [form, setForm] = useState<AdminUserInput | null>(null);
@@ -774,26 +774,6 @@ function UserModal({ userId, onClose, onChanged, onDeleted }: { userId: string; 
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [confirmRoleChange, setConfirmRoleChange] = useState(false);
-  const [deleteStep, setDeleteStep] = useState<'none' | 'confirm' | 'archived'>('none');
-  const [deleting, setDeleting] = useState(false);
-
-  const performDeleteUser = async (force: boolean) => {
-    setDeleting(true);
-    setError('');
-    try {
-      const res = await api.adminDeleteUser(userId, { force });
-      if (res.archived) {
-        setDeleteStep('archived');
-        return;
-      }
-      setDeleteStep('none');
-      onDeleted();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   const load = async () => {
     const d = await api.adminUserDetail(userId);
@@ -880,11 +860,6 @@ function UserModal({ userId, onClose, onChanged, onDeleted }: { userId: string; 
               <div className="modal-actions wide">
                 {error && <p className="error">{error}</p>}
                 {saved && <p className="success">{saved}</p>}
-                {detail.user.id !== me?.id && (
-                  <button type="button" className="icon-btn" onClick={() => setDeleteStep('confirm')} aria-label="Excluir usuário" title="Excluir usuário">
-                    <TrashIcon />
-                  </button>
-                )}
                 <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button>
               </div>
             </form>
@@ -929,44 +904,6 @@ function UserModal({ userId, onClose, onChanged, onDeleted }: { userId: string; 
                 }}
               >
                 {busy ? 'Salvando…' : 'Confirmar'}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-      {deleteStep === 'confirm' && detail && (
-        <Modal labelledBy="confirm-delete-user-title" onClose={() => setDeleteStep('none')} panelClassName="modal-tone-violet">
-          <div className="admin-form">
-            <ModalHero
-              titleId="confirm-delete-user-title"
-              tone="violet"
-              title="Excluir usuário?"
-              subtitle={`A conta de ${detail.user.name} vai ser removida. Se tiver loja ou pedido, por enquanto só desativa (bloqueia login) — depois dá pra forçar a exclusão definitiva.`}
-              icon={<TrashIcon />}
-            />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setDeleteStep('none')}>Cancelar</button>
-              <button type="button" className="btn btn-danger" disabled={deleting} onClick={() => performDeleteUser(false)}>
-                {deleting ? 'Excluindo…' : 'Excluir'}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-      {deleteStep === 'archived' && detail && (
-        <Modal labelledBy="confirm-force-delete-user-title" onClose={() => setDeleteStep('none')} panelClassName="modal-tone-violet">
-          <div className="admin-form">
-            <ModalHero
-              titleId="confirm-force-delete-user-title"
-              tone="violet"
-              title="Essa conta tem loja ou pedido"
-              subtitle={`A conta de ${detail.user.name} foi desativada (login bloqueado) porque tem loja e/ou pedido associado. Forçar a exclusão definitiva apaga a loja, os produtos dela e os pedidos do usuário, desfazendo saldo e avaliações ligadas a eles. Use só pra conta de teste.`}
-              icon={<TrashIcon />}
-            />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setDeleteStep('none')}>Manter desativada</button>
-              <button type="button" className="btn btn-danger" disabled={deleting} onClick={() => performDeleteUser(true)}>
-                {deleting ? 'Excluindo…' : 'Forçar exclusão'}
               </button>
             </div>
           </div>
@@ -1465,6 +1402,28 @@ function AdminPanel() {
   };
   const [deleteOrderTarget, setDeleteOrderTarget] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
+  const [deleteSellerTarget, setDeleteSellerTarget] = useState<AdminSeller | null>(null);
+  const [sellerHasOrders, setSellerHasOrders] = useState(false);
+  const [deletingSeller, setDeletingSeller] = useState(false);
+  const openDeleteSeller = (s: AdminSeller) => {
+    setDeleteSellerTarget(s);
+    setSellerHasOrders(false);
+  };
+  const closeDeleteSeller = () => {
+    setDeleteSellerTarget(null);
+    setSellerHasOrders(false);
+  };
+  const [deleteUserTarget, setDeleteUserTarget] = useState<AdminUser | null>(null);
+  const [userArchived, setUserArchived] = useState(false);
+  const [deletingUser, setDeletingUser] = useState(false);
+  const openDeleteUser = (u: AdminUser) => {
+    setDeleteUserTarget(u);
+    setUserArchived(false);
+  };
+  const closeDeleteUser = () => {
+    setDeleteUserTarget(null);
+    setUserArchived(false);
+  };
   const [selling, setSelling] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
@@ -1617,6 +1576,54 @@ function AdminPanel() {
       await api.setSellerOfficial(id, isOfficial);
       setSellers(await api.adminSellers());
     });
+
+  const performDeleteSeller = async (force = false) => {
+    if (!deleteSellerTarget) return;
+    const target = deleteSellerTarget;
+    setDeletingSeller(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminDeleteSeller(target.id, { force });
+      if (res.hasOrders && !force) {
+        setSellerHasOrders(true);
+        return;
+      }
+      setDeleteSellerTarget(null);
+      setSellerHasOrders(false);
+      await reloadAll();
+      setNotice(`Loja "${target.name}" excluída.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeletingSeller(false);
+    }
+  };
+
+  const performDeleteUser = async (force = false) => {
+    if (!deleteUserTarget) return;
+    const target = deleteUserTarget;
+    setDeletingUser(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminDeleteUser(target.id, { force });
+      if (res.archived) {
+        setUserArchived(true);
+        await reloadAll();
+        return;
+      }
+      setDeleteUserTarget(null);
+      setUserArchived(false);
+      if (openUser === target.id) setOpenUser(null);
+      await reloadAll();
+      setNotice(force ? `Conta de "${target.name}" excluída definitivamente.` : `Conta de "${target.name}" excluída.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeletingUser(false);
+    }
+  };
 
   const pendingProducts = products.filter((p) => p.status === 'pendente');
   const pendingOrders = orders.filter((o) => o.status === 'pendente');
@@ -1894,7 +1901,7 @@ function AdminPanel() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Comissão</th><th>Desde</th><th>Loja oficial</th></tr>
+                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Comissão</th><th>Desde</th><th>Loja oficial</th><th /></tr>
                     </thead>
                     <tbody>
                       {sellersPage.items.map((s) => (
@@ -1908,9 +1915,14 @@ function AdminPanel() {
                           <td>
                             <input type="checkbox" checked={s.isOfficial} aria-label={`Loja oficial: ${s.name}`} onChange={(e) => toggleOfficial(s.id, e.target.checked)} />
                           </td>
+                          <td>
+                            <button type="button" className="icon-btn" onClick={() => openDeleteSeller(s)} aria-label={`Excluir loja ${s.name}`} title="Excluir loja">
+                              <TrashIcon />
+                            </button>
+                          </td>
                         </tr>
                       ))}
-                      {sellersPage.items.length === 0 && <tr><td colSpan={7} className="empty">Nenhum vendedor encontrado.</td></tr>}
+                      {sellersPage.items.length === 0 && <tr><td colSpan={8} className="empty">Nenhum vendedor encontrado.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1933,7 +1945,7 @@ function AdminPanel() {
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Pedidos</th><th>Cadastro</th><th>Papel</th></tr>
+                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Pedidos</th><th>Cadastro</th><th>Papel</th><th /></tr>
                     </thead>
                     <tbody>
                       {usersPage.items.map((u) => (
@@ -1944,9 +1956,16 @@ function AdminPanel() {
                           <td>{u.orders}</td>
                           <td>{dateBR(u.createdAt)}</td>
                           <td><span className={`pill role-${u.role}`}>{u.role === 'admin' ? 'admin' : 'cliente'}</span></td>
+                          <td onClick={(e) => e.stopPropagation()}>
+                            {u.id !== user?.id && (
+                              <button type="button" className="icon-btn" onClick={() => openDeleteUser(u)} aria-label={`Excluir usuário ${u.name}`} title="Excluir usuário">
+                                <TrashIcon />
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ))}
-                      {usersPage.items.length === 0 && <tr><td colSpan={6} className="empty">Nenhum usuário encontrado.</td></tr>}
+                      {usersPage.items.length === 0 && <tr><td colSpan={7} className="empty">Nenhum usuário encontrado.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -2044,15 +2063,83 @@ function AdminPanel() {
         />
       )}
       {openUser && (
-        <UserModal
-          userId={openUser}
-          onClose={() => setOpenUser(null)}
-          onChanged={() => void reloadAll()}
-          onDeleted={() => {
-            setOpenUser(null);
-            void reloadAll();
-          }}
-        />
+        <UserModal userId={openUser} onClose={() => setOpenUser(null)} onChanged={() => void reloadAll()} />
+      )}
+      {deleteSellerTarget && !sellerHasOrders && (
+        <Modal labelledBy="confirm-delete-seller-title" onClose={closeDeleteSeller} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-seller-title"
+              tone="violet"
+              title="Excluir loja?"
+              subtitle={`A loja "${deleteSellerTarget.name}" e os anúncios dela vão ser removidos. Se já tiver pedido de verdade, avisamos antes de apagar.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeDeleteSeller}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingSeller} onClick={() => performDeleteSeller(false)}>
+                {deletingSeller ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteSellerTarget && sellerHasOrders && (
+        <Modal labelledBy="confirm-force-delete-seller-title" onClose={closeDeleteSeller} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-force-delete-seller-title"
+              tone="violet"
+              title="Essa loja tem pedido de verdade"
+              subtitle={`A loja "${deleteSellerTarget.name}" tem pedido associado. Forçar a exclusão desfaz o saldo/comissão desses pedidos e apaga a loja com todos os anúncios, avaliações e extrato. Use só pra loja de teste.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeDeleteSeller}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingSeller} onClick={() => performDeleteSeller(true)}>
+                {deletingSeller ? 'Excluindo…' : 'Forçar exclusão'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteUserTarget && !userArchived && (
+        <Modal labelledBy="confirm-delete-user-title" onClose={closeDeleteUser} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-user-title"
+              tone="violet"
+              title="Excluir usuário?"
+              subtitle={`A conta de ${deleteUserTarget.name} vai ser removida. Se tiver loja ou pedido, por enquanto só desativa (bloqueia login) — depois dá pra forçar a exclusão definitiva.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeDeleteUser}>Cancelar</button>
+              <button type="button" className="btn btn-danger" disabled={deletingUser} onClick={() => performDeleteUser(false)}>
+                {deletingUser ? 'Excluindo…' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleteUserTarget && userArchived && (
+        <Modal labelledBy="confirm-force-delete-user-title" onClose={closeDeleteUser} panelClassName="modal-tone-violet">
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-force-delete-user-title"
+              tone="violet"
+              title="Essa conta tem loja ou pedido"
+              subtitle={`A conta de ${deleteUserTarget.name} foi desativada (login bloqueado) porque tem loja e/ou pedido associado. Forçar a exclusão definitiva apaga a loja, os produtos dela e os pedidos do usuário, desfazendo saldo e avaliações ligadas a eles. Use só pra conta de teste.`}
+              icon={<TrashIcon />}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeDeleteUser}>Manter desativada</button>
+              <button type="button" className="btn btn-danger" disabled={deletingUser} onClick={() => performDeleteUser(true)}>
+                {deletingUser ? 'Excluindo…' : 'Forçar exclusão'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

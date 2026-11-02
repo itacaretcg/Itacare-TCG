@@ -1911,6 +1911,36 @@ app.delete(
   }),
 );
 
+// Loja (vendedor) com pedido de verdade: por padrão só avisa (hasOrders) sem apagar nada.
+// ?force=true desfaz o saldo/comissão desses pedidos e apaga tudo (produtos, avaliações, extrato,
+// saques, a loja). Pedido com item de OUTRO vendedor junto (carrinho misto) não é tocado — recusa
+// a exclusão forçada nesse caso em vez de arriscar apagar histórico de um vendedor diferente.
+app.delete(
+  '/api/admin/sellers/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Loja não encontrada' });
+    const seller = await Seller.findById(id);
+    if (!seller) return res.status(404).json({ message: 'Loja não encontrada' });
+    const force = req.query.force === 'true';
+    const orders = await Order.find({ 'items.seller': seller._id });
+    if (orders.length && !force) return res.json({ hasOrders: true });
+    if (orders.length) {
+      const mixed = orders.some((o) => o.items.some((it) => String(it.seller) !== id));
+      if (mixed) {
+        return res.status(400).json({ message: 'Essa loja tem pedido com item de outro vendedor junto — não dá pra forçar a exclusão com segurança.' });
+      }
+      for (const order of orders) await reverseAndDeleteOrder(order);
+    }
+    await Product.deleteMany({ seller: seller._id });
+    await Review.deleteMany({ seller: seller._id });
+    await CommissionLedgerEntry.deleteMany({ seller: seller._id });
+    await WithdrawalRequest.deleteMany({ seller: seller._id });
+    await seller.deleteOne();
+    res.json({ deleted: true });
+  }),
+);
+
 const deliveryOptionInput = z.object({
   id: z.string().trim().min(1).max(40).regex(/^[a-z0-9-]+$/, 'Identificador inválido'),
   region: z.string().trim().min(2).max(80),
