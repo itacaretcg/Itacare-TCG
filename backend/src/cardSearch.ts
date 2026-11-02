@@ -67,21 +67,28 @@ const cache = new Map<string, { at: number; value: CardSearchResult[] }>();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-let localJpCards: LocalJpCard[] = [];
-try {
-  const candidatePaths = [
-    path.resolve(__dirname, './jpCards.json'),
-    path.resolve(__dirname, '../src/jpCards.json'),
-    path.resolve(process.cwd(), 'src/jpCards.json'),
-    path.resolve(process.cwd(), 'dist/jpCards.json'),
-  ];
-  const found = candidatePaths.find((p) => fs.existsSync(p));
-  if (found) {
-    localJpCards = JSON.parse(fs.readFileSync(found, 'utf8'));
+function loadLocalCards(filename: string): LocalJpCard[] {
+  try {
+    const candidatePaths = [
+      path.resolve(__dirname, `./${filename}`),
+      path.resolve(__dirname, `../src/${filename}`),
+      path.resolve(process.cwd(), `src/${filename}`),
+      path.resolve(process.cwd(), `dist/${filename}`),
+    ];
+    const found = candidatePaths.find((p) => fs.existsSync(p));
+    return found ? JSON.parse(fs.readFileSync(found, 'utf8')) : [];
+  } catch (e) {
+    console.warn(`Falha ao carregar ${filename}:`, e);
+    return [];
   }
-} catch (e) {
-  console.warn('Falha ao carregar jpCards.json:', e);
 }
+
+// jpCards.json: exportado automaticamente do poke-folio (catálogo japonês), sobrescrito
+// a cada reexport — nunca editar à mão. manualPromoCards.json: cartas específicas (ex:
+// promos "30th Celebration" do set mep) que a pokemontcg.io/tcgdex não indexam e a API
+// do MYP também não devolve pra esses nomes — adicionadas manualmente, mesma curadoria
+// já feita no poke-folio (nosso app irmão), em arquivo separado pra sobreviver a reexports.
+const localJpCards: LocalJpCard[] = [...loadLocalCards('jpCards.json'), ...loadLocalCards('manualPromoCards.json')];
 
 const NUMBER_RX = /^([A-Za-z]*\d+[A-Za-z]*)(?:\s*\/\s*[A-Za-z]*\d+[A-Za-z]*)?$/;
 
