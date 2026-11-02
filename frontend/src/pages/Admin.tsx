@@ -865,7 +865,7 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
             </form>
 
             <h3 className="user-orders-title">Pedidos recentes</h3>
-            {detail.orders.length === 0 && <p className="muted">Nenhum pedido ainda.</p>}
+            {detail.orders.length === 0 && <p className="muted" style={{ textAlign: 'center' }}>Nenhum pedido ainda.</p>}
             <ul className="user-orders">
               {detail.orders.slice(0, 8).map((o) => (
                 <li key={o.id}>

@@ -101,15 +101,20 @@ const wrap =
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// Loja oficial (a do próprio site) mostra esse nome pro comprador, não o nome da conta admin que
+// é dona dela (Seller.name vem de User.name na criação — ver POST /api/sellers).
+const OFFICIAL_SELLER_DISPLAY_NAME = 'Itacaré TCG';
+
 // Devolve o produto com `seller` como {id, name} (o que o frontend espera).
 const presentProduct = (doc: any) => {
   const { seller, ...rest } = doc.toJSON();
   const isPopulated = seller && typeof seller === 'object' && 'name' in seller;
+  const isOfficial = isPopulated && Boolean(seller.isOfficial);
   return {
     ...rest,
-    seller: isPopulated ? seller.name : 'Vendedor',
+    seller: isPopulated ? (isOfficial ? OFFICIAL_SELLER_DISPLAY_NAME : seller.name) : 'Vendedor',
     sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller),
-    sellerIsOfficial: isPopulated ? Boolean(seller.isOfficial) : false,
+    sellerIsOfficial: isOfficial,
   };
 };
 
@@ -740,7 +745,7 @@ app.post(
     const status = isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
     const product = await Product.create({ ...parsed.data, seller: seller._id, status });
     if (status === 'pendente') void notifyPendingProduct(product, seller.name);
-    res.status(201).json(presentProduct(await product.populate('seller', 'name')));
+    res.status(201).json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
 );
 
@@ -771,7 +776,7 @@ app.post(
         continue;
       }
       const product = await Product.create({ ...parsed.data, category: 'single', seller: seller._id, status: 'ativo' });
-      created.push(presentProduct(await product.populate('seller', 'name')));
+      created.push(presentProduct(await product.populate('seller', 'name isOfficial')));
     }
     res.status(created.length > 0 ? 201 : 400).json({ created, errors });
   }),
@@ -783,7 +788,7 @@ app.get(
   wrap(async (req, res) => {
     const seller = await ownSeller(req);
     if (!seller) return res.json([]);
-    const docs = await Product.find({ seller: seller._id }).sort({ createdAt: -1 }).populate('seller', 'name');
+    const docs = await Product.find({ seller: seller._id }).sort({ createdAt: -1 }).populate('seller', 'name isOfficial');
     res.json(docs.map(presentProduct));
   }),
 );
@@ -805,7 +810,7 @@ app.patch(
     }
     Object.assign(product, parsed.data);
     await product.save();
-    res.json(presentProduct(await product.populate('seller', 'name')));
+    res.json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
 );
 
@@ -1431,7 +1436,7 @@ app.get(
 );
 
 app.get('/api/admin/products', wrap(async (_req, res) => {
-  const docs = await Product.find().sort({ createdAt: -1 }).populate('seller', 'name');
+  const docs = await Product.find().sort({ createdAt: -1 }).populate('seller', 'name isOfficial');
   res.json(docs.map(presentProduct));
 }));
 
@@ -2013,7 +2018,7 @@ app.post(
     const seller = await Seller.findById(parsed.data.seller);
     if (!seller) return res.status(400).json({ message: 'Vendedor não encontrado' });
     const product = await Product.create({ ...parsed.data, seller: seller._id });
-    res.status(201).json(presentProduct(await product.populate('seller', 'name')));
+    res.status(201).json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
 );
 
@@ -2035,7 +2040,7 @@ app.patch(
     const previousStatus = doc.status;
     Object.assign(doc, fields);
     await doc.save();
-    await doc.populate('seller', 'name email userId');
+    await doc.populate('seller', 'name email userId isOfficial');
     if (fields.status && previousStatus !== doc.status) {
       const seller = doc.seller as unknown as { name: string; email: string; userId?: string };
       void mails.productStatus(seller.email, seller.name, { name: doc.name, price: doc.price, category: doc.category }, doc.status);

@@ -749,6 +749,10 @@ export const CONDITION_LABEL: Record<Condition, string> = {
   DMG: 'Danificada',
 };
 
+// Condição (NM/LP/MP/...) só faz sentido pra carta avulsa e deck — produto lacrado (booster/box/
+// acessório) é sempre novo, não tem o que avaliar.
+export const hasCondition = (category: Category) => category === 'single' || category === 'deck';
+
 export const RARITY_LABEL: Record<Rarity, string> = {
   common: 'Comum',
   uncommon: 'Incomum',

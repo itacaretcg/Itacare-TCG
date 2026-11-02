@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { brl, CONDITION_LABEL, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
+import { brl, CONDITION_LABEL, hasCondition, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { useWishlist } from '../lib/wishlist';
@@ -121,7 +121,9 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
         <h3 title={product.name}>{product.name}</h3>
       </Link>
       <p className="meta-line">
-        <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
+        {hasCondition(product.category) && (
+          <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
+        )}
         {langVariant && <span className="muted small">{langVariant}</span>}
         <span className="muted">{product.seller}</span>
       </p>
@@ -145,8 +147,11 @@ export function ProductRow({ product }: { product: Product }) {
       <div className="row-info">
         <Link to={`/produtos/${product.id}`}><strong title={product.name}>{product.name}</strong></Link>
         <span className="muted">
-          <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
-          {langVariant && <> · {langVariant}</>} · {product.seller}
+          {hasCondition(product.category) && (
+            <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
+          )}
+          {langVariant && <> · {langVariant}</>}
+          {(hasCondition(product.category) || langVariant) ? ' · ' : ''}{product.seller}
         </span>
         <span className="price">{brl(product.price)}</span>
         <OffersBadge product={product} />
