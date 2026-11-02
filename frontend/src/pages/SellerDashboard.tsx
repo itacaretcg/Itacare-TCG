@@ -350,6 +350,49 @@ function SalesPanel() {
   );
 }
 
+/** Nome da loja: nasce igual ao nome da conta (ver POST /api/sellers) — sem isso, vira o nome
+ * pessoal do vendedor exposto em todo anúncio/catálogo em vez de um nome de loja de verdade. */
+function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
+  const [name, setName] = useState(seller.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await api.updateMySeller({ name: name.trim() });
+      onSaved(updated);
+      setNotice('Nome da loja salvo.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o nome da loja.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-head centered"><h3>Nome da loja</h3></div>
+      <p className="muted small">É esse nome que aparece nos seus anúncios e na sua vitrine — pode ser diferente do seu nome de usuário.</p>
+      <form onSubmit={submit} className="form seller-form">
+        <div className="form-grid">
+          <label>
+            Nome da loja
+            <input required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {notice && <p className="success">{notice}</p>}
+        <button className="btn btn-blue" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar nome da loja'}</button>
+      </form>
+    </div>
+  );
+}
+
 /** Painel separado do resto do dashboard: é o que o checkout usa pra gerar o QR Pix do vendedor. */
 function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [pixKey, setPixKey] = useState(seller.pixKey);
@@ -899,6 +942,8 @@ export default function SellerDashboard() {
         <SalesPanel />
 
         {!seller.isOfficial && <CommissionPanel seller={seller} />}
+
+        <StoreNamePanel seller={seller} onSaved={setSeller} />
 
         <PixSettingsPanel seller={seller} onSaved={setSeller} />
 

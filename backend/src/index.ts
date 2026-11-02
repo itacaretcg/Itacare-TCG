@@ -101,20 +101,15 @@ const wrap =
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// Loja oficial (a do próprio site) mostra esse nome pro comprador, não o nome da conta admin que
-// é dona dela (Seller.name vem de User.name na criação — ver POST /api/sellers).
-const OFFICIAL_SELLER_DISPLAY_NAME = 'Itacaré TCG';
-
 // Devolve o produto com `seller` como {id, name} (o que o frontend espera).
 const presentProduct = (doc: any) => {
   const { seller, ...rest } = doc.toJSON();
   const isPopulated = seller && typeof seller === 'object' && 'name' in seller;
-  const isOfficial = isPopulated && Boolean(seller.isOfficial);
   return {
     ...rest,
-    seller: isPopulated ? (isOfficial ? OFFICIAL_SELLER_DISPLAY_NAME : seller.name) : 'Vendedor',
+    seller: isPopulated ? seller.name : 'Vendedor',
     sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller),
-    sellerIsOfficial: isOfficial,
+    sellerIsOfficial: isPopulated ? Boolean(seller.isOfficial) : false,
   };
 };
 
@@ -393,12 +388,15 @@ app.get('/api/meta', (_req, res) => {
 });
 
 // ---- Vendedores (loja vinculada à conta) ----
+// `name` só entra no PATCH (abaixo), nunca no POST: a loja nasce com o nome do dono
+// (ver Seller.create) e só pode ser renomeada depois, no painel de vendedor.
 const sellerSchema = z.object({
   city: z.string().trim().min(2, 'Informe sua cidade').max(80),
   bio: z.string().trim().max(400).default(''),
   pixKey: z.string().trim().max(80).refine((v) => v === '' || isValidPixKey(v), 'Chave Pix inválida').default(''),
   pixKeyType: z.enum(PIX_KEY_TYPES).default('random'),
 });
+const sellerNameSchema = z.string().trim().min(2, 'O nome da loja precisa ter pelo menos 2 caracteres').max(60);
 
 app.post(
   '/api/sellers',
@@ -444,8 +442,15 @@ app.patch(
   wrap(async (req, res) => {
     const parsed = sellerSchema.partial().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    let name: string | undefined;
+    if (req.body?.name !== undefined) {
+      const parsedName = sellerNameSchema.safeParse(req.body.name);
+      if (!parsedName.success) return res.status(400).json({ message: parsedName.error.issues[0]?.message ?? 'Nome inválido' });
+      name = parsedName.data;
+    }
     const seller = await Seller.findOne({ userId: req.currentUser!._id });
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
+    if (name !== undefined) seller.name = name;
     if (parsed.data.city !== undefined) seller.city = parsed.data.city;
     if (parsed.data.bio !== undefined) seller.bio = parsed.data.bio;
     if (parsed.data.pixKey !== undefined) seller.pixKey = parsed.data.pixKey;

@@ -630,7 +630,7 @@ export const api = {
   registerSeller: (data: { city: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),
-  updateMySeller: (data: { city?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
+  updateMySeller: (data: { name?: string; city?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers/me', { method: 'PATCH', body: JSON.stringify(data) }),
   sellerStorefront: (id: string) => request<SellerStorefront>(`/sellers/${id}`),
   sellerReviews: (id: string, page = 1) => request<ReviewPage>(`/sellers/${id}/reviews?page=${page}`),
