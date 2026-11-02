@@ -375,9 +375,9 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
   };
 
   return (
-    <div className="panel">
+    <div className="panel store-name-panel">
       <div className="panel-head centered"><h3>Nome da loja</h3></div>
-      <p className="muted small">É esse nome que aparece nos seus anúncios e na sua vitrine — pode ser diferente do seu nome de usuário.</p>
+      <p className="muted small">Aparece nos seus anúncios e na vitrine da loja.</p>
       <form onSubmit={submit} className="form seller-form">
         <div className="form-grid">
           <label>
@@ -943,10 +943,11 @@ export default function SellerDashboard() {
 
         <div className="seller-dash-row">
           {!seller.isOfficial && <CommissionPanel seller={seller} />}
-          <StoreNamePanel seller={seller} onSaved={setSeller} />
+          <div className="seller-dash-col">
+            <StoreNamePanel seller={seller} onSaved={setSeller} />
+            <PixSettingsPanel seller={seller} onSaved={setSeller} />
+          </div>
         </div>
-
-        <PixSettingsPanel seller={seller} onSaved={setSeller} />
 
         <div className="panel">
           <div className="panel-head">

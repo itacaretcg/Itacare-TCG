@@ -1216,12 +1216,20 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
    texto solto flutuando, sem separação visual alguma entre "Logo", "Vendas", "Pix" etc. Dá o
    mesmo tratamento de cartão (fundo branco + sombra) que o resto do site já usa em `.card`. */
 .seller-dash { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; }
-/* Saldo/saque e nome da loja: dois cards pequenos lado a lado em vez de cada um ocupando a
-   largura inteira (ficava grande demais pra tão pouco conteúdo). auto-fit também cobre o caso
-   da loja oficial, que não tem CommissionPanel — sobra só "Nome da loja" sozinho na linha. */
+/* Saldo/saque de um lado, nome da loja + Pix empilhados do outro — acoplados pra fechar perto
+   da mesma altura do card de comissão, em vez de cada painel ocupar a largura inteira sozinho
+   (ficava grande demais pra tão pouco conteúdo). auto-fit também cobre o caso da loja oficial,
+   que não tem CommissionPanel — sobra só a coluna "Nome da loja"/Pix sozinha na linha. */
 .seller-dash-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: start; }
+.seller-dash-col { display: flex; flex-direction: column; gap: 14px; }
 .seller-dash-row .panel { padding: 16px 18px; }
 .seller-dash-row .panel-head { margin-bottom: 10px; padding-bottom: 10px; }
+/* "Nome da loja" é só um campo — sobrava espaço vazio embaixo. Encolhe o texto de apoio e a
+   margem do form pra não destacar tanto do Pix logo abaixo, e pra fechar mais perto da altura
+   do card de comissão ao lado. */
+.seller-dash-col .store-name-panel { padding-bottom: 14px; }
+.seller-dash-col .store-name-panel .panel-head.centered + p.muted.small { margin-bottom: 8px; }
+.seller-dash-col .store-name-panel .form-grid { margin-bottom: 10px; }
 .seller-dash .panel {
   background: #fff; border: 1px solid rgba(17, 40, 59, 0.06); border-radius: var(--radius);
   padding: 20px 22px; box-shadow: var(--shadow);
