@@ -892,8 +892,8 @@ function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: (
       <td data-label="Vendidos">{product.soldCount}</td>
       <td data-label="Status"><span className={`pill ${product.status}`}>{product.status}</span></td>
       <td className="row-actions">
-        <button className="icon-btn" onClick={onEdit} aria-label={`Editar ${product.name}`}><EditIcon /></button>
-        <button className="icon-btn" onClick={onDelete} aria-label={`Desativar ${product.name}`}><TrashIcon /></button>
+        <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Editar ${product.name}`}><EditIcon /></button>
+        <button type="button" className="icon-btn" onClick={onDelete} aria-label={`Excluir ${product.name}`}><TrashIcon /></button>
       </td>
     </tr>
   );
@@ -906,6 +906,9 @@ export default function SellerDashboard() {
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
@@ -931,9 +934,27 @@ export default function SellerDashboard() {
   }
   if (seller === null) return <p className="empty">Carregando...</p>;
 
-  const deactivate = async (id: string) => {
-    await api.deleteProduct(id).catch(() => undefined);
-    load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeletingProduct(true);
+    setDeleteError('');
+    try {
+      const res = await api.deleteProduct(target.id);
+      setDeleteTarget(null);
+      if (res.archived) {
+        setNotice(`"${target.name}" possui histórico de vendas e foi desativado/arquivado.`);
+        setProducts((prev) => prev.map((p) => (p.id === target.id ? { ...p, status: 'inativo' } : p)));
+      } else {
+        setNotice(`"${target.name}" foi excluído com sucesso.`);
+        setProducts((prev) => prev.filter((p) => p.id !== target.id));
+      }
+      load();
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir o anúncio.');
+    } finally {
+      setDeletingProduct(false);
+    }
   };
 
   const active = products.filter((p) => p.status === 'ativo').length;
@@ -992,7 +1013,15 @@ export default function SellerDashboard() {
               </thead>
               <tbody>
                 {products.map((p) => (
-                  <ProductRow key={p.id} product={p} onEdit={() => setEditing(p)} onDelete={() => deactivate(p.id)} />
+                  <ProductRow
+                    key={p.id}
+                    product={p}
+                    onEdit={() => setEditing(p)}
+                    onDelete={() => {
+                      setDeleteError('');
+                      setDeleteTarget(p);
+                    }}
+                  />
                 ))}
                 {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
               </tbody>
@@ -1000,6 +1029,51 @@ export default function SellerDashboard() {
           </div>
         </div>
       </div>
+
+      {deleteTarget && (
+        <Modal
+          labelledBy="confirm-delete-product-title"
+          onClose={() => {
+            if (!deletingProduct) {
+              setDeleteTarget(null);
+              setDeleteError('');
+            }
+          }}
+          panelClassName="modal-tone-violet"
+        >
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-delete-product-title"
+              tone="violet"
+              title="Excluir anúncio?"
+              subtitle={`"${deleteTarget.name}" será removido da sua loja. Se já tiver histórico de vendas, ele será apenas desativado.`}
+              icon={<TrashIcon />}
+            />
+            {deleteError && <p className="error">{deleteError}</p>}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError('');
+                }}
+                disabled={deletingProduct}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deletingProduct}
+                onClick={confirmDelete}
+              >
+                {deletingProduct ? 'Excluindo…' : 'Excluir anúncio'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {editing && (
         <SellerProductModal

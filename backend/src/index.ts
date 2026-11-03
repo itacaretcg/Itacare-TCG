@@ -819,7 +819,8 @@ app.patch(
   }),
 );
 
-// "Excluir" apenas desativa o anúncio: pedidos antigos continuam referenciando o produto.
+// Excluir anúncio do próprio vendedor: remove fisicamente se ainda não teve vendas;
+// se já constar em pedidos anteriores, apenas desativa (arquiva) para preservar o histórico.
 app.delete(
   '/api/products/:id',
   requireAuth,
@@ -831,9 +832,14 @@ app.delete(
     if (!product || !seller || String(product.seller) !== String(seller._id)) {
       return res.status(404).json({ message: 'Produto não encontrado' });
     }
-    product.status = 'inativo';
-    await product.save();
-    res.json({ ok: true });
+    const hasOrders = await Order.exists({ 'items.product': product._id });
+    if (hasOrders) {
+      product.status = 'inativo';
+      await product.save();
+      return res.json({ ok: true, archived: true });
+    }
+    await product.deleteOne();
+    res.json({ ok: true, deleted: true });
   }),
 );
 

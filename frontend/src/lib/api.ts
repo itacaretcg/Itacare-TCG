@@ -666,7 +666,8 @@ export const api = {
     request<BulkCreateResult>('/products/bulk', { method: 'POST', body: JSON.stringify({ items }) }),
   updateProduct: (id: string, data: Partial<SellerProductInput>) =>
     request<Product>(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  deleteProduct: (id: string) => request<{ ok: true }>(`/products/${id}`, { method: 'DELETE' }),
+  deleteProduct: (id: string) =>
+    request<{ ok: true; deleted?: boolean; archived?: boolean }>(`/products/${id}`, { method: 'DELETE' }),
 
   // Favoritos
   wishlist: () => request<Product[]>('/wishlist'),
