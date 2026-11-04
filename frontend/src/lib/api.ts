@@ -715,8 +715,8 @@ export const api = {
   ) => request<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
   deleteAccount: (password: string) =>
     request<{ ok: true }>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
-  cardSearch: (q: string, page = 1, pageSize = 40) =>
-    request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
+  cardSearch: (q: string, page = 1, pageSize = 40, game = 'pokemon') =>
+    request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&game=${encodeURIComponent(game)}`),
   cardsBySet: (setRef: string, page = 1, pageSize = 60) =>
     request<CardSetPage>(`/cards/set/${encodeURIComponent(setRef)}?page=${page}&pageSize=${pageSize}`),
   catalogSearch: (q: string, page = 1, pageSize = 40) =>
