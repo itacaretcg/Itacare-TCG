@@ -19,7 +19,7 @@ export function Thumb({ product, zoom = false }: { product: Product; zoom?: bool
     <ProductArt category={product.category} type={product.type} />
   );
   return (
-    <div className={`thumb thumb-${product.category}`} style={{ ['--tc' as string]: TYPE_META[product.type].color }}>
+    <div className={`thumb thumb-${product.category}`} style={{ ['--tc' as string]: (TYPE_META[product.type] || TYPE_META.colorless).color }}>
       {art}
     </div>
   );

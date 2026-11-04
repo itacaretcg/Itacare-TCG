@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react';
 import type { CardType } from '../lib/api';
 
-export const TYPE_META: Record<CardType, { label: string; color: string }> = {
+export const TYPE_META: Record<string, { label: string; color: string }> = {
   grass: { label: 'Grama', color: '#4caf50' },
   fire: { label: 'Fogo', color: '#f0642a' },
   water: { label: 'Água', color: '#1e88d5' },
@@ -76,7 +76,8 @@ export function EnergyIcon({
   gold?: boolean;
   active?: boolean;
 }) {
-  const color = TYPE_META[type].color;
+  const meta = TYPE_META[type] || TYPE_META.colorless;
+  const color = meta.color;
   if (gold) {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="#e0a95f" aria-hidden>
@@ -88,7 +89,7 @@ export function EnergyIcon({
     <span
       className="energy"
       style={{ width: size, height: size, background: color, opacity: active ? 1 : 0.55 }}
-      title={TYPE_META[type].label}
+      title={meta.label}
     >
       <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 24 24" fill="#fff" aria-hidden>
         <Glyph type={type} bg={color} />

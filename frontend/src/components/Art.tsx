@@ -23,7 +23,7 @@ function Gradient({ id, color }: { id: string; color: string }) {
 function Symbol({ type, x, y, size }: { type: CardType; x: number; y: number; size: number }) {
   return (
     <svg x={x} y={y} width={size} height={size} viewBox="0 0 24 24" fill="#fff">
-      <Glyph type={type} bg={TYPE_META[type].color} />
+      <Glyph type={type} bg={(TYPE_META[type] || TYPE_META.colorless).color} />
     </svg>
   );
 }
@@ -37,7 +37,7 @@ const zigzag = (x0: number, x1: number, yA: number, yB: number, reverse = false)
 
 function Booster({ type }: { type: CardType }) {
   const id = useId();
-  const c = TYPE_META[type].color;
+  const c = (TYPE_META[type] || TYPE_META.colorless).color;
   return (
     <svg viewBox="0 0 100 140" role="img" aria-label="Booster">
       <defs>
@@ -66,7 +66,7 @@ function Booster({ type }: { type: CardType }) {
 
 function SingleCard({ type }: { type: CardType }) {
   const id = useId();
-  const c = TYPE_META[type].color;
+  const c = (TYPE_META[type] || TYPE_META.colorless).color;
   return (
     <svg viewBox="0 0 100 140" role="img" aria-label="Carta">
       <defs>
@@ -102,7 +102,7 @@ function SingleCard({ type }: { type: CardType }) {
 
 function Box({ type }: { type: CardType }) {
   const id = useId();
-  const c = TYPE_META[type].color;
+  const c = (TYPE_META[type] || TYPE_META.colorless).color;
   return (
     <svg viewBox="0 0 150 120" role="img" aria-label="Box">
       <defs>
@@ -125,7 +125,7 @@ function Box({ type }: { type: CardType }) {
 
 function Accessory({ type }: { type: CardType }) {
   const id = useId();
-  const c = TYPE_META[type].color;
+  const c = (TYPE_META[type] || TYPE_META.colorless).color;
   return (
     <svg viewBox="0 0 100 120" role="img" aria-label="Acessório">
       <defs>

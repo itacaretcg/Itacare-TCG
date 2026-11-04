@@ -1,14 +1,144 @@
+export const TOP_GAMES = [
+  { id: 'pokemon', label: 'Pokémon TCG', icon: '⚡' },
+  { id: 'onepiece', label: 'One Piece', icon: '🏴‍☠️' },
+  { id: 'yugioh', label: 'Yu-Gi-Oh!', icon: '👁️' },
+  { id: 'magic', label: 'Magic: The Gathering', icon: '🔮' },
+  { id: 'lorcana', label: 'Disney Lorcana', icon: '✨' },
+  { id: 'digimon', label: 'Digimon', icon: '🦖' },
+  { id: 'dbsfusion', label: 'Dragon Ball Super', icon: '🐉' },
+  { id: 'gundam', label: 'Gundam', icon: '🤖' },
+] as const;
+
+export const EXTENDED_GAMES = [
+  { id: 'riftbound', label: 'Riftbound' },
+  { id: 'dbsmasters', label: 'DBS: Masters' },
+  { id: 'swunlimited', label: 'Star Wars: Unlimited' },
+  { id: 'swdestiny', label: 'Star Wars: Destiny' },
+  { id: 'fab', label: 'Flesh & Blood' },
+  { id: 'vanguard', label: 'Cardfight!! Vanguard' },
+  { id: 'unionarena', label: 'Union Arena' },
+  { id: 'weissschwarz', label: 'Weiss Schwarz' },
+  { id: 'grandarchive', label: 'Grand Archive' },
+  { id: 'battlescenes', label: 'Battle Scenes' },
+  { id: 'hp', label: 'Harry Potter' },
+  { id: 'lotr', label: 'Lord of the Rings' },
+  { id: 'sorcery', label: 'Sorcery: Contested Realm' },
+  { id: 'warlord', label: 'Warlord' },
+  { id: 'cyberpunk', label: 'Cyberpunk TCG' },
+] as const;
+
+export const GAME_IDS = [
+  'pokemon',
+  'onepiece',
+  'yugioh',
+  'magic',
+  'lorcana',
+  'digimon',
+  'dbsfusion',
+  'gundam',
+  'riftbound',
+  'dbsmasters',
+  'swunlimited',
+  'swdestiny',
+  'fab',
+  'vanguard',
+  'unionarena',
+  'weissschwarz',
+  'grandarchive',
+  'battlescenes',
+  'hp',
+  'lotr',
+  'sorcery',
+  'warlord',
+  'cyberpunk',
+] as const;
+
+export type GameId = (typeof GAME_IDS)[number];
+
+export type GameCardAttributeOption = {
+  id: string;
+  label: string;
+  color?: string;
+};
+
+export const GAME_CARD_ATTRIBUTES: Record<string, { label: string; values: GameCardAttributeOption[] }> = {
+  pokemon: {
+    label: 'Tipo de Energia',
+    values: [
+      { id: 'grass', label: 'Planta', color: '#78C850' },
+      { id: 'fire', label: 'Fogo', color: '#F08030' },
+      { id: 'water', label: 'Água', color: '#6890F0' },
+      { id: 'lightning', label: 'Elétrico', color: '#F8D030' },
+      { id: 'psychic', label: 'Psíquico', color: '#F85888' },
+      { id: 'fighting', label: 'Luta', color: '#C03028' },
+      { id: 'darkness', label: 'Escuridão', color: '#705848' },
+      { id: 'metal', label: 'Metal', color: '#B8B8D0' },
+      { id: 'colorless', label: 'Incolor', color: '#A8A878' },
+    ],
+  },
+  onepiece: {
+    label: 'Cor da Carta',
+    values: [
+      { id: 'red', label: 'Vermelho', color: '#E53E3E' },
+      { id: 'green', label: 'Verde', color: '#38A169' },
+      { id: 'blue', label: 'Azul', color: '#3182CE' },
+      { id: 'purple', label: 'Roxo', color: '#805AD5' },
+      { id: 'black', label: 'Preto', color: '#1A202C' },
+      { id: 'yellow', label: 'Amarelo', color: '#D69E2E' },
+    ],
+  },
+  yugioh: {
+    label: 'Atributo / Tipo',
+    values: [
+      { id: 'dark', label: 'Trevas', color: '#553C9A' },
+      { id: 'light', label: 'Luz', color: '#D69E2E' },
+      { id: 'earth', label: 'Terra', color: '#B7791F' },
+      { id: 'water', label: 'Água', color: '#3182CE' },
+      { id: 'fire', label: 'Fogo', color: '#DD6B20' },
+      { id: 'wind', label: 'Vento', color: '#38A169' },
+      { id: 'divine', label: 'Divino', color: '#E2E8F0' },
+      { id: 'spell', label: 'Magia', color: '#319795' },
+      { id: 'trap', label: 'Armadilha', color: '#D53F8C' },
+    ],
+  },
+  magic: {
+    label: 'Cor de Mana',
+    values: [
+      { id: 'white', label: 'Branco (W)', color: '#F7FAFC' },
+      { id: 'blue', label: 'Azul (U)', color: '#3182CE' },
+      { id: 'black', label: 'Preto (B)', color: '#1A202C' },
+      { id: 'red', label: 'Vermelho (R)', color: '#E53E3E' },
+      { id: 'green', label: 'Verde (G)', color: '#38A169' },
+      { id: 'colorless', label: 'Incolor (C)', color: '#A0AEC0' },
+    ],
+  },
+  lorcana: {
+    label: 'Tinta (Ink)',
+    values: [
+      { id: 'amber', label: 'Âmbar', color: '#DD6B20' },
+      { id: 'amethyst', label: 'Ametista', color: '#805AD5' },
+      { id: 'emerald', label: 'Esmeralda', color: '#38A169' },
+      { id: 'ruby', label: 'Rubi', color: '#E53E3E' },
+      { id: 'sapphire', label: 'Safira', color: '#3182CE' },
+      { id: 'steel', label: 'Aço', color: '#718096' },
+    ],
+  },
+  digimon: {
+    label: 'Cor',
+    values: [
+      { id: 'red', label: 'Vermelho', color: '#E53E3E' },
+      { id: 'blue', label: 'Azul', color: '#3182CE' },
+      { id: 'yellow', label: 'Amarelo', color: '#D69E2E' },
+      { id: 'green', label: 'Verde', color: '#38A169' },
+      { id: 'black', label: 'Preto', color: '#1A202C' },
+      { id: 'purple', label: 'Roxo', color: '#805AD5' },
+      { id: 'white', label: 'Branco', color: '#F7FAFC' },
+    ],
+  },
+};
+
 export type Category = 'booster' | 'single' | 'box' | 'acessorio' | 'deck';
-export type CardType =
-  | 'grass'
-  | 'fire'
-  | 'water'
-  | 'lightning'
-  | 'psychic'
-  | 'fighting'
-  | 'darkness'
-  | 'metal'
-  | 'colorless';
+export type CardType = string;
 export type ProductStatus = 'ativo' | 'pendente' | 'inativo';
 export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'ultra' | 'secret';
@@ -22,8 +152,9 @@ export interface Product {
   name: string;
   description: string;
   price: number;
+  game?: string;
   category: Category;
-  type: CardType;
+  type: string;
   condition: Condition;
   rarity: Rarity;
   cardLanguage: string;
@@ -331,6 +462,7 @@ export interface ManualSaleInput {
 }
 
 export interface AdminProductInput {
+  game?: string;
   name: string;
   description: string;
   price: number;
@@ -349,6 +481,7 @@ export interface AdminProductInput {
 }
 
 export interface SellerProductInput {
+  game?: string;
   name: string;
   description: string;
   price: number;
@@ -399,6 +532,8 @@ export interface CardHit {
   imageUrl: string;
   imageLarge: string;
   setRef?: string;
+  game?: string;
+  marketPrice?: { min: number; avg: number; currency: 'BRL' };
 }
 
 export interface CardSearchPage {
