@@ -3216,3 +3216,130 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   color: #059669;
   margin-top: 2px;
 }
+
+/* Catalog Multi-TCG Filter Bar */
+.catalog-tcg-filter-bar {
+  margin-bottom: 14px;
+}
+.catalog-tcg-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.catalog-tcg-pills::-webkit-scrollbar {
+  height: 4px;
+}
+.catalog-tcg-pills::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.catalog-tcg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.catalog-tcg-pill:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.catalog-tcg-pill.is-active {
+  background: linear-gradient(135deg, #0b6fd6, #0284c7);
+  border-color: #0b6fd6;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(11, 111, 214, 0.35);
+}
+.catalog-tcg-more-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.catalog-tcg-more-select {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px dashed #94a3b8;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+.catalog-tcg-more-select:hover {
+  background: #f8fafc;
+  border-color: #64748b;
+}
+.catalog-tcg-more-select.is-active {
+  background: #0b6fd6;
+  border-color: #0b6fd6;
+  color: #ffffff;
+  border-style: solid;
+}
+
+/* Badges de TCG no Card de Produto */
+.product-card-game-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  z-index: 2;
+  letter-spacing: 0.02em;
+}
+.product-row-game-badge {
+  display: inline-block;
+  background: #f1f5f9;
+  color: #0b6fd6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 6px;
+}
+
+/* Botão de cotação de mercado nos formulários */
+.price-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.apply-market-price-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ecfdf5;
+  border: 1px solid #10b981;
+  color: #047857;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.apply-market-price-pill:hover {
+  background: #10b981;
+  color: #ffffff;
+  transform: scale(1.02);
+}
