@@ -19,3 +19,4 @@ test('TCG data definitions exist and contain expected games', () => {
   assert.ok(GAME_CARD_ATTRIBUTES.lorcana);
   assert.ok(GAME_CARD_ATTRIBUTES.digimon);
 });
+

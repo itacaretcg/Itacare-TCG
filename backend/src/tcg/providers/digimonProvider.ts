@@ -79,3 +79,4 @@ export class DigimonProvider implements TcgCardProvider {
     return null;
   }
 }
+

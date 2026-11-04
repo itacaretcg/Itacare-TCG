@@ -14,3 +14,4 @@ export class PokemonProvider implements TcgCardProvider {
     return card ? { ...card, game: 'pokemon' } : null;
   }
 }
+

@@ -80,3 +80,4 @@ export class YugiohProvider implements TcgCardProvider {
     return null;
   }
 }
+

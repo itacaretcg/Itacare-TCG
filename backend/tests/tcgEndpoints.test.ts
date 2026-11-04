@@ -15,3 +15,4 @@ test('Games catalog exports consistent list of games', () => {
   assert.ok(EXTENDED_GAMES.length >= 10);
   assert.equal(GAME_IDS.length, TOP_GAMES.length + EXTENDED_GAMES.length);
 });
+

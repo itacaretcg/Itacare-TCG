@@ -81,3 +81,4 @@ export class MagicProvider implements TcgCardProvider {
     return null;
   }
 }
+

@@ -102,3 +102,4 @@ export class LorcanaProvider implements TcgCardProvider {
     return null;
   }
 }
+

@@ -20,3 +20,4 @@ export class GenericMypProvider implements TcgCardProvider {
     return card ? { ...card, game: this.gameId } : null;
   }
 }
+

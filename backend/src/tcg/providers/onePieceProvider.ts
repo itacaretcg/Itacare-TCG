@@ -36,3 +36,4 @@ export class OnePieceProvider implements TcgCardProvider {
     return res ? { ...res, game: 'onepiece' } : null;
   }
 }
+

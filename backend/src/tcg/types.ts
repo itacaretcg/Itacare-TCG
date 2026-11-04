@@ -24,3 +24,4 @@ export interface TcgCardProvider {
   searchCards(q: string): Promise<CardSearchResult[]>;
   resolveCardById?(id: string): Promise<CardSearchResult | null>;
 }
+
