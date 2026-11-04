@@ -262,3 +262,4 @@ export interface TcgCardProvider {
    - Garantia de que produtos Pokémon sem o campo explícito continuam válidos.
 2. **Build Verification**:
    - `npm run build` tanto no backend quanto no frontend passando com zero erros de tipo TypeScript.
+
