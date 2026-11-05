@@ -6,7 +6,10 @@ import { CARD_RARITY_MAP } from './data.js';
 import { getCardNameAliases } from './cardNameAliases.js';
 import { fromMyp, resolveMypById } from './mypCards.js';
 
+export type { MarketPrice } from './tcg/types.js';
 export type CardSearchResult = {
+  game?: string;
+  marketPrice?: import('./tcg/types.js').MarketPrice;
   id: string;
   name: string;
   set: string;

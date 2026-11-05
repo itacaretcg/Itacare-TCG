@@ -4,6 +4,7 @@ import {
   CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  GAME_IDS,
   LANGUAGES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
@@ -60,8 +61,9 @@ const productSchema = new Schema(
     name: { type: String, required: true, trim: true },
     description: { type: String, default: '' },
     price: { type: Number, required: true, min: 0 },
+    game: { type: String, enum: GAME_IDS, default: 'pokemon', required: true, index: true },
     category: { type: String, enum: CATEGORIES, required: true },
-    type: { type: String, enum: CARD_TYPES, required: true },
+    type: { type: String, required: true, default: 'colorless' },
     condition: { type: String, enum: CONDITIONS, default: 'NM' },
     rarity: { type: String, enum: RARITIES, default: 'common' },
     setName: { type: String, default: '', trim: true },
@@ -91,6 +93,7 @@ const productSchema = new Schema(
 );
 productSchema.index({ status: 1, createdAt: -1 });
 productSchema.index({ status: 1, category: 1 });
+productSchema.index({ status: 1, game: 1 });
 productSchema.index({ status: 1, price: 1 });
 productSchema.index({ status: 1, catalogRef: 1 });
 productSchema.index({ name: 'text', description: 'text' });

@@ -3118,3 +3118,228 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 }
 .legal-content a.whatsapp-link:hover { transform: translateY(-2px); filter: brightness(1.05); text-decoration: none; }
 .whatsapp-link svg { font-size: 1.3rem; }
+
+/* Multi-TCG CardPicker Game Tabs & Market Price Badges */
+.card-picker-game-tabs-container {
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+}
+.card-picker-game-tabs-container::-webkit-scrollbar {
+  height: 4px;
+}
+.card-picker-game-tabs-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.card-picker-game-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: max-content;
+}
+.card-picker-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.card-picker-tab-btn:hover {
+  background: #edf2f7;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+.card-picker-tab-btn.is-active {
+  background: linear-gradient(135deg, #0b6fd6, #1e88e5);
+  border-color: #0b6fd6;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(11, 111, 214, 0.28);
+}
+.card-picker-tab-btn .tab-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.card-picker-other-games {
+  display: inline-flex;
+  align-items: center;
+}
+.card-picker-other-select {
+  padding: 6px 10px;
+  border-radius: 20px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+.card-picker-other-select:hover {
+  background: #edf2f7;
+  border-color: #94a3b8;
+}
+.card-picker-other-select.is-active {
+  background: #0b6fd6;
+  border-color: #0b6fd6;
+  color: #fff;
+  border-style: solid;
+}
+.card-pick-market-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: linear-gradient(135deg, #065f46, #047857);
+  color: #ecfdf5;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(167, 243, 208, 0.4);
+  letter-spacing: 0.02em;
+  z-index: 1;
+}
+.card-pick-meta-price {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #059669;
+  margin-top: 2px;
+}
+
+/* Catalog Multi-TCG Filter Bar */
+.catalog-tcg-filter-bar {
+  margin-bottom: 14px;
+}
+.catalog-tcg-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.catalog-tcg-pills::-webkit-scrollbar {
+  height: 4px;
+}
+.catalog-tcg-pills::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.catalog-tcg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.catalog-tcg-pill:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.catalog-tcg-pill.is-active {
+  background: linear-gradient(135deg, #0b6fd6, #0284c7);
+  border-color: #0b6fd6;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(11, 111, 214, 0.35);
+}
+.catalog-tcg-more-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.catalog-tcg-more-select {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px dashed #94a3b8;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+.catalog-tcg-more-select:hover {
+  background: #f8fafc;
+  border-color: #64748b;
+}
+.catalog-tcg-more-select.is-active {
+  background: #0b6fd6;
+  border-color: #0b6fd6;
+  color: #ffffff;
+  border-style: solid;
+}
+
+/* Badges de TCG no Card de Produto */
+.product-card-game-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  z-index: 2;
+  letter-spacing: 0.02em;
+}
+.product-row-game-badge {
+  display: inline-block;
+  background: #f1f5f9;
+  color: #0b6fd6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 6px;
+}
+
+/* Botão de cotação de mercado nos formulários */
+.price-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.apply-market-price-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ecfdf5;
+  border: 1px solid #10b981;
+  color: #047857;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.apply-market-price-pill:hover {
+  background: #10b981;
+  color: #ffffff;
+  transform: scale(1.02);
+}

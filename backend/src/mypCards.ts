@@ -20,7 +20,7 @@ async function throttle(): Promise<void> {
   callTimestamps.push(now);
 }
 
-type MypCard = {
+export type MypCard = {
   internal_code: number;
   card_code: string;
   name_pt: string | null;
@@ -30,9 +30,11 @@ type MypCard = {
   img_pt: string | null;
   img_en: string | null;
   link: string | null;
+  min_price?: string | number | null;
+  avg_price?: string | number | null;
 };
 
-async function mypApiGet(path: string): Promise<{ cards?: MypCard[] } | null> {
+export async function mypApiGet(path: string): Promise<{ cards?: MypCard[] } | null> {
   if (!process.env.MYP_API_TOKEN) return null;
   try {
     await throttle();
@@ -47,6 +49,12 @@ async function mypApiGet(path: string): Promise<{ cards?: MypCard[] } | null> {
   }
 }
 
+function parsePrice(val: string | number | null | undefined): number | null {
+  if (val === null || val === undefined) return null;
+  const num = typeof val === 'number' ? val : parseFloat(String(val).replace(',', '.'));
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 /** Nome da carta -> slug que a API do MYP aceita em /pokemon/carta/{slug}: tira prefixo de
  * variante (Mega/Dark/Shadow) e sufixo de forma (ex/GX/V/VMAX/VSTAR...), fica só com a
  * primeira palavra — o endpoint deles busca por UM Pokémon, não pelo nome completo da carta.
@@ -58,10 +66,14 @@ function toSlug(name: string): string {
 }
 
 function mapMypCard(c: MypCard, slug: string): CardSearchResult {
-  const rawNum = c.card_code.split('_').pop() ?? '';
+  const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
+  const min = parsePrice(c.min_price);
+  const avg = parsePrice(c.avg_price);
+  const marketPrice = (min !== null || avg !== null)
+    ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
+    : undefined;
+
   return {
-    // Guarda o slug usado na busca junto do id — a API do MYP não tem endpoint "por id", só
-    // por nome, então resolveMypById precisa refazer a mesma busca pra achar esse card de novo.
     id: `myp:${slug}__${c.internal_code}`,
     name: c.name_en || c.name_pt || '',
     set: c.edition_en || c.edition_pt || '',
@@ -71,6 +83,8 @@ function mapMypCard(c: MypCard, slug: string): CardSearchResult {
     imageUrl: c.img_en || c.img_pt || '',
     imageLarge: c.img_en || c.img_pt || '',
     sourceUrl: c.link || undefined,
+    game: 'pokemon',
+    marketPrice,
   };
 }
 
@@ -89,11 +103,68 @@ export async function fromMyp(q: string): Promise<CardSearchResult[]> {
   return (data?.cards ?? []).map((c) => mapMypCard(c, slug));
 }
 
-/** Resolve 1 carta específica do MYP pelo id (`myp:<slug>__<internal_code>`) — usado na ficha
- * de "carta sem vendedor ainda" quando ela veio da busca global. */
+/** Busca genérica por jogo no catálogo do MYP Cards */
+export async function searchMypByGame(gameSlug: string, name: string): Promise<CardSearchResult[]> {
+  if (!name.trim() || !process.env.MYP_API_TOKEN) return [];
+  const data = await mypApiGet(`/${gameSlug}/carta/${encodeURIComponent(name.trim())}`);
+  return (data?.cards ?? []).map((c) => {
+    const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
+    const min = parsePrice(c.min_price);
+    const avg = parsePrice(c.avg_price);
+    const marketPrice = (min !== null || avg !== null)
+      ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
+      : undefined;
+
+    return {
+      id: `myp:${gameSlug}__${encodeURIComponent(name.trim())}__${c.internal_code}`,
+      name: c.name_en || c.name_pt || name,
+      set: c.edition_en || c.edition_pt || '',
+      number: rawNum,
+      rarity: '',
+      artist: '',
+      imageUrl: c.img_en || c.img_pt || '',
+      imageLarge: c.img_en || c.img_pt || '',
+      sourceUrl: c.link || undefined,
+      game: gameSlug,
+      marketPrice,
+    };
+  });
+}
+
+/** Resolve 1 carta específica do MYP pelo id (`myp:<slug>__<internal_code>` ou `myp:<game>__<query>__<internal_code>`) */
 export async function resolveMypById(id: string): Promise<CardSearchResult | null> {
-  if (!process.env.MYP_API_TOKEN) return null;
+  if (!process.env.MYP_API_TOKEN || !id.startsWith('myp:')) return null;
   const raw = id.slice('myp:'.length);
+  const parts = raw.split('__');
+  
+  if (parts.length >= 3) {
+    const [gameSlug, rawQuery, internalCode] = parts;
+    const query = decodeURIComponent(rawQuery);
+    const data = await mypApiGet(`/${gameSlug}/carta/${encodeURIComponent(query)}`);
+    const hit = (data?.cards ?? []).find((c) => String(c.internal_code) === internalCode);
+    if (!hit) return null;
+    const rawNum = hit.card_code ? (hit.card_code.split('_').pop() ?? '') : '';
+    const min = parsePrice(hit.min_price);
+    const avg = parsePrice(hit.avg_price);
+    const marketPrice = (min !== null || avg !== null)
+      ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
+      : undefined;
+    return {
+      id,
+      name: hit.name_en || hit.name_pt || query,
+      set: hit.edition_en || hit.edition_pt || '',
+      number: rawNum,
+      rarity: '',
+      artist: '',
+      imageUrl: hit.img_en || hit.img_pt || '',
+      imageLarge: hit.img_en || hit.img_pt || '',
+      sourceUrl: hit.link || undefined,
+      game: gameSlug,
+      marketPrice,
+    };
+  }
+
+  // Formato legacy pokemon (slug__code)
   const sep = raw.lastIndexOf('__');
   if (sep === -1) return null;
   const slug = raw.slice(0, sep);

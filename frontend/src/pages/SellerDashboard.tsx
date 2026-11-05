@@ -28,6 +28,9 @@ import {
   type SellerOrder,
   type SellerProductInput,
   type WithdrawalRequest,
+  TOP_GAMES,
+  EXTENDED_GAMES,
+  GAME_CARD_ATTRIBUTES,
 } from '../lib/api';
 import ProductArt from '../components/Art';
 import CardPicker from '../components/CardPicker';
@@ -486,12 +489,12 @@ function SellerProductModal({
           type: product.type, condition: product.condition, rarity: product.rarity, setName: product.setName,
           cardNumber: product.cardNumber, imageUrl: product.imageUrl, imageZoomUrl: product.imageZoomUrl,
           catalogRef: product.catalogRef, stock: product.stock,
-          cardLanguage: product.cardLanguage, variant: product.variant || 'normal',
+          cardLanguage: product.cardLanguage, variant: product.variant || 'normal', game: product.game || 'pokemon',
         }
       : {
           name: '', description: '', price: 0, category: 'single', type: 'colorless', condition: 'NM', rarity: 'common',
           setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', catalogRef: '', stock: 1,
-          cardLanguage: '', variant: 'normal',
+          cardLanguage: '', variant: 'normal', game: 'pokemon',
         },
   );
   const [busy, setBusy] = useState(false);
@@ -501,6 +504,7 @@ function SellerProductModal({
   const set = <K extends keyof SellerProductInput>(key: K, value: SellerProductInput[K]) => setForm((f) => ({ ...f, [key]: value }));
   const [isPickingCard, setIsPickingCard] = useState<boolean>(!product);
   const hasSelectedCard = Boolean(form.imageUrl && form.name);
+  const [marketPriceSuggestion, setMarketPriceSuggestion] = useState<CardHit['marketPrice'] | null>(null);
 
   const switchKind = (next: ProductKind) => {
     if (next === 'single' || next === 'deck') set('category', next);
@@ -512,13 +516,16 @@ function SellerProductModal({
     setForm((f) => ({
       ...f,
       name: c.name,
+      game: c.game || f.game || 'pokemon',
       setName: c.set,
       cardNumber: c.number,
       rarity: c.rarity,
       imageUrl: c.imageUrl,
       imageZoomUrl: c.imageLarge,
       catalogRef: `card:${c.id}`,
+      price: f.price > 0 ? f.price : (c.marketPrice?.avg ?? f.price),
     }));
+    setMarketPriceSuggestion(c.marketPrice || null);
     setIsPickingCard(false);
   };
 
@@ -687,6 +694,25 @@ function SellerProductModal({
         )}
 
         <div className="admin-form-grid">
+          <label className="admin-field">Card Game (TCG)
+            <select
+              value={form.game || 'pokemon'}
+              onChange={(e) => {
+                const nextGame = e.target.value;
+                set('game', nextGame);
+                const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
+                set('type', firstAttr);
+              }}
+            >
+              <optgroup label="Principais TCGs">
+                {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
+              </optgroup>
+              <optgroup label="Outros TCGs">
+                {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+              </optgroup>
+            </select>
+          </label>
+
           {kind === 'produto' && (
             <label className="admin-field">Tipo de produto
               <select value={form.category} onChange={(e) => set('category', e.target.value as Category)}>
@@ -728,15 +754,30 @@ function SellerProductModal({
             </>
           )}
           {kind === 'single' && (
-            <label className="admin-field">Tipo (cor)
-              <select value={form.type} onChange={(e) => set('type', e.target.value as CardType)}>
-                {(Object.keys(TYPE_LABEL) as CardType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+            <label className="admin-field">{GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.label ?? 'Tipo / Atributo'}
+              <select value={form.type} onChange={(e) => set('type', e.target.value)}>
+                {(GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.values ?? GAME_CARD_ATTRIBUTES.pokemon.values).map((v) => (
+                  <option key={v.id} value={v.id}>{v.label}</option>
+                ))}
               </select>
             </label>
           )}
-          <label className="admin-field">Preço (R$)
-            <input type="number" required min={0.01} step="0.01" value={form.price} onChange={(e) => set('price', Number(e.target.value))} />
-          </label>
+          <div className="admin-field">
+            <div className="price-label-row">
+              <label htmlFor="seller-price">Preço (R$)</label>
+              {marketPriceSuggestion && (
+                <button
+                  type="button"
+                  className="apply-market-price-pill"
+                  title="Aplicar preço médio sugerido pelo MYP Cards"
+                  onClick={() => set('price', marketPriceSuggestion.avg)}
+                >
+                  ✨ Cotação MYP: R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
+                </button>
+              )}
+            </div>
+            <input id="seller-price" type="number" required min={0.01} step="0.01" value={form.price || ''} onChange={(e) => set('price', Number(e.target.value))} />
+          </div>
           <label className="admin-field">Estoque
             <input type="number" required min={1} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
           </label>
@@ -788,8 +829,10 @@ function BulkSingleModal({ onClose, onDone }: { onClose: () => void; onDone: (re
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const addCard = (hit: CardHit) =>
-    setRows((list) => [...list, { uid: `${hit.id}-${Date.now()}-${Math.random()}`, hit, price: defaultPrice, stock: 1, condition: 'NM' }]);
+  const addCard = (hit: CardHit) => {
+    const price = hit.marketPrice ? hit.marketPrice.avg : (defaultPrice > 0 ? defaultPrice : 0);
+    setRows((list) => [...list, { uid: `${hit.id}-${Date.now()}-${Math.random()}`, hit: { ...hit, game: hit.game || 'pokemon' }, price, stock: 1, condition: 'NM' }]);
+  };
 
   const updateRow = <K extends keyof BulkRow>(uid: string, key: K, value: BulkRow[K]) =>
     setRows((list) => list.map((r) => (r.uid === uid ? { ...r, [key]: value } : r)));

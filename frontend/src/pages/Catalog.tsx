@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, type CardType, type Condition, type Product, type ProductPage } from '../lib/api';
+import { api, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, type CardType, type Condition, type Product, type ProductPage } from '../lib/api';
 import ProductCard, { ProductRow } from '../components/ProductCard';
 import { ChevronDown, GridIcon, MenuIcon, SearchIcon, TagIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
@@ -39,6 +39,7 @@ export default function Catalog() {
   const [view, setView] = useState<View>('grid');
 
   const q = params.get('q') ?? '';
+  const game = params.get('game') ?? '';
   const category = params.get('category') ?? '';
   const type = params.get('type') ?? '';
   const condition = params.get('condition') ?? '';
@@ -63,7 +64,7 @@ export default function Catalog() {
   useEffect(() => {
     setLoading(true);
     api
-      .products({ q, category, type, condition, sort, minPrice, maxPrice, page, limit: 24 })
+      .products({ q, game, category, type, condition, sort, minPrice, maxPrice, page, limit: 24 })
       .then((r) => {
         setProducts(r.items);
         setTotal(r.total);
@@ -73,7 +74,7 @@ export default function Catalog() {
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [q, category, type, condition, sort, minPrice, maxPrice, page]);
+  }, [q, game, category, type, condition, sort, minPrice, maxPrice, page]);
 
   const setFilter = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -96,6 +97,7 @@ export default function Catalog() {
   const applyPrice = () => setFilter({ minPrice: priceDraft.min, maxPrice: priceDraft.max });
 
   const activeFilters = [
+    game && { key: 'game', label: `Jogo: ${[...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === game)?.label || game}` },
     q && { key: 'q', label: `Busca: ${q}` },
     condition && { key: 'condition', label: CONDITION_LABEL[condition as Condition] },
     (minPrice || maxPrice) && { key: 'price', label: `R$ ${minPrice || '0'} – ${maxPrice || '∞'}` },
@@ -113,6 +115,44 @@ export default function Catalog() {
         title={category ? CATEGORIES.find((c) => c.id === category)?.label : 'Todos os produtos'}
         subtitle="Cartas, boosters, boxes e acessórios de vendedores de Itacaré e região."
       />
+
+      {/* Barra de Filtro de Card Games (Multi-TCG) */}
+      <div className="catalog-tcg-filter-bar">
+        <div className="catalog-tcg-pills" role="tablist" aria-label="Filtrar por jogo">
+          <button
+            type="button"
+            className={`catalog-tcg-pill ${!game ? 'is-active' : ''}`}
+            onClick={() => setFilter({ game: '' })}
+          >
+            ⚡ Todos os TCGs
+          </button>
+          {TOP_GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className={`catalog-tcg-pill ${game === g.id ? 'is-active' : ''}`}
+              onClick={() => setFilter({ game: game === g.id ? '' : g.id })}
+            >
+              <span className="tcg-pill-icon">{g.icon}</span>
+              <span>{g.label}</span>
+            </button>
+          ))}
+          <div className="catalog-tcg-more-wrap">
+            <select
+              aria-label="Mais jogos"
+              className={`catalog-tcg-more-select ${EXTENDED_GAMES.some((eg) => eg.id === game) ? 'is-active' : ''}`}
+              value={EXTENDED_GAMES.some((eg) => eg.id === game) ? game : ''}
+              onChange={(e) => setFilter({ game: e.target.value })}
+            >
+              <option value="">Mais TCGs…</option>
+              {EXTENDED_GAMES.map((eg) => (
+                <option key={eg.id} value={eg.id}>{eg.label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div className="tabs">
         {CATEGORIES.map((c) => {
           const count = c.id ? facets.category[c.id] ?? 0 : Object.values(facets.category).reduce((n, v) => n + v, 0);

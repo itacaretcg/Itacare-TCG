@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { brl, CONDITION_LABEL, hasCondition, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
+import { brl, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, hasCondition, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { useWishlist } from '../lib/wishlist';
@@ -19,7 +19,7 @@ export function Thumb({ product, zoom = false }: { product: Product; zoom?: bool
     <ProductArt category={product.category} type={product.type} />
   );
   return (
-    <div className={`thumb thumb-${product.category}`} style={{ ['--tc' as string]: TYPE_META[product.type].color }}>
+    <div className={`thumb thumb-${product.category}`} style={{ ['--tc' as string]: (TYPE_META[product.type] || TYPE_META.colorless).color }}>
       {art}
     </div>
   );
@@ -106,12 +106,19 @@ function AddToCart({ product, compact = false }: { product: Product; compact?: b
 export default function ProductCard({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const lowStock = product.stock > 0 && product.stock <= 2;
   const langVariant = langVariantLabel(product);
+  const isNonPokemon = product.game && product.game !== 'pokemon';
+  const gameInfo = isNonPokemon ? [...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game) : null;
   return (
     <article className="card product-card">
       <Link to={`/produtos/${product.id}`} className="product-card-media">
         <div className="thumb-wrap">
           <Thumb product={product} zoom={zoom} />
           <WishlistButton product={product} className="on-thumb" />
+          {gameInfo && (
+            <span className="product-card-game-badge" title={gameInfo.label}>
+              {'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}
+            </span>
+          )}
           {product.sellerIsOfficial ? (
             <span className="official-badge">Oficial</span>
           ) : (
@@ -139,13 +146,15 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
  * direto, só que num formato mais denso/escaneável (igual "Últimas ofertas locais" na Home). */
 export function ProductRow({ product }: { product: Product }) {
   const langVariant = langVariantLabel(product);
+  const isNonPokemon = product.game && product.game !== 'pokemon';
+  const gameInfo = isNonPokemon ? [...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game) : null;
   return (
     <article className="card row-card product-row">
       <Link to={`/produtos/${product.id}`} className="row-thumb-link">
         <Thumb product={product} />
       </Link>
       <div className="row-info">
-        <Link to={`/produtos/${product.id}`}><strong title={product.name}>{product.name}</strong></Link>
+        <Link to={`/produtos/${product.id}`}><strong title={product.name}>{gameInfo && <span className="product-row-game-badge">{'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}</span>}{product.name}</strong></Link>
         <span className="muted">
           {hasCondition(product.category) && (
             <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>

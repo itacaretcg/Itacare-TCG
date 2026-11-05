@@ -54,7 +54,7 @@ export default function ProductPage() {
           <h1>{product.name}</h1>
           <p className="type-line">
             {product.category === 'single' && (
-              <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type].label}</>
+              <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type]?.label ?? product.type}</>
             )}
             <span className="badge-group">
               {hasCondition(product.category) && (

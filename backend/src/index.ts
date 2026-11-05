@@ -21,6 +21,7 @@ import {
 } from './auth.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
+import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
   autoConfirmOverdueDeliveries,
@@ -37,11 +38,15 @@ import {
   CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  EXTENDED_GAMES,
+  GAME_CARD_ATTRIBUTES,
+  GAME_IDS,
   LANGUAGES,
   ORDER_STATUSES,
   PIX_KEY_TYPES,
   PRODUCT_STATUSES,
   RARITIES,
+  TOP_GAMES,
   deliveryOptions,
   type Category,
 } from './data.js';
@@ -192,6 +197,7 @@ app.get(
     if (q.type) filter.type = String(q.type);
     if (q.condition) filter.condition = String(q.condition);
     if (q.rarity) filter.rarity = String(q.rarity);
+    if (q.game) filter.game = String(q.game);
     if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) filter.seller = q.sellerId;
     if (q.q?.trim()) {
       const searchTerm = q.q.trim().slice(0, 60);
@@ -290,7 +296,7 @@ app.get(
         const prefix = sep === -1 ? '' : ref.slice(0, sep);
         const rawId = sep === -1 ? '' : ref.slice(sep + 1);
         if (prefix === 'card') {
-          const hit = await resolveCardById(rawId);
+          const hit = await resolveTcgCardById(rawId);
           if (hit) {
             reference = {
               name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageLarge, setName: hit.set,
@@ -654,8 +660,9 @@ const productSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).default(''),
   price: z.number().positive().max(1_000_000),
+  game: z.enum(GAME_IDS).default('pokemon'),
   category: z.enum(CATEGORIES),
-  type: z.enum(CARD_TYPES),
+  type: z.string().trim().min(1).max(40).default('colorless'),
   condition: z.enum(CONDITIONS).default('NM'),
   rarity: z.enum(RARITIES).default('common'),
   setName: z.string().trim().max(80).default(''),
@@ -670,6 +677,15 @@ const productSchema = z.object({
   variant: z.enum(CARD_VARIANTS).default('normal'),
 });
 
+
+app.get('/api/cards/games', (_req, res) => {
+  res.json({
+    topGames: TOP_GAMES,
+    extendedGames: EXTENDED_GAMES,
+    gameAttributes: GAME_CARD_ATTRIBUTES,
+  });
+});
+
 app.get(
   '/api/cards/search',
   searchLimiter,
@@ -678,7 +694,8 @@ app.get(
     if (!parsed.success) return res.json({ items: [], total: 0, hasMore: false });
     const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1);
     const pageSize = Math.min(60, Math.max(1, Math.trunc(Number(req.query.pageSize)) || 40));
-    const all = await searchCards(parsed.data);
+    const game = String(req.query.game ?? 'pokemon');
+    const all = await searchTcgCards(game, parsed.data);
     const start = (page - 1) * pageSize;
     const items = all.slice(start, start + pageSize);
     res.json({ items, total: all.length, hasMore: start + items.length < all.length });

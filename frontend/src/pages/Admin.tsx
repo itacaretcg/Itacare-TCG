@@ -28,6 +28,9 @@ import {
   type Rarity,
   type WithdrawalRequest,
   RARITY_CLASS,
+  TOP_GAMES,
+  EXTENDED_GAMES,
+  GAME_CARD_ATTRIBUTES,
 } from '../lib/api';
 import { BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
@@ -407,6 +410,7 @@ function ProductModal({
   const set = <K extends keyof AdminProductInput>(key: K, value: AdminProductInput[K]) => setForm((f) => ({ ...f, [key]: value }));
   const [isPickingCard, setIsPickingCard] = useState<boolean>(!product);
   const hasSelectedCard = Boolean(form.imageUrl && form.name);
+  const [marketPriceSuggestion, setMarketPriceSuggestion] = useState<CardHit['marketPrice'] | null>(null);
 
   const switchKind = (next: ProductKind) => {
     if (next === 'single' || next === 'deck') set('category', next);
@@ -418,13 +422,16 @@ function ProductModal({
     setForm((f) => ({
       ...f,
       name: c.name,
+      game: c.game || f.game || 'pokemon',
       setName: c.set,
       cardNumber: c.number,
       rarity: c.rarity,
       imageUrl: c.imageUrl,
       imageZoomUrl: c.imageLarge,
       catalogRef: `card:${c.id}`,
+      price: f.price > 0 ? f.price : (c.marketPrice?.avg ?? f.price),
     }));
+    setMarketPriceSuggestion(c.marketPrice || null);
     setIsPickingCard(false);
   };
 
@@ -591,6 +598,25 @@ function ProductModal({
         )}
 
         <div className="admin-form-grid">
+          <label className="admin-field">Card Game (TCG)
+            <select
+              value={form.game || 'pokemon'}
+              onChange={(e) => {
+                const nextGame = e.target.value;
+                set('game', nextGame);
+                const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
+                set('type', firstAttr);
+              }}
+            >
+              <optgroup label="Principais TCGs">
+                {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
+              </optgroup>
+              <optgroup label="Outros TCGs">
+                {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+              </optgroup>
+            </select>
+          </label>
+
           {kind === 'produto' && (
             <label className="admin-field">Tipo de produto
               <select value={form.category} onChange={(e) => set('category', e.target.value as Category)}>
@@ -622,15 +648,30 @@ function ProductModal({
             </>
           )}
           {kind === 'single' && (
-            <label className="admin-field">Tipo (cor)
-              <select value={form.type} onChange={(e) => set('type', e.target.value as CardType)}>
-                {(Object.keys(TYPE_LABEL) as CardType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+            <label className="admin-field">{GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.label ?? 'Tipo / Atributo'}
+              <select value={form.type} onChange={(e) => set('type', e.target.value)}>
+                {(GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.values ?? GAME_CARD_ATTRIBUTES.pokemon.values).map((v) => (
+                  <option key={v.id} value={v.id}>{v.label}</option>
+                ))}
               </select>
             </label>
           )}
-          <label className="admin-field">Preço (R$)
-            <input type="number" required min={0.01} step="0.01" value={form.price} onChange={(e) => set('price', Number(e.target.value))} />
-          </label>
+          <div className="admin-field">
+            <div className="price-label-row">
+              <label htmlFor="admin-price">Preço (R$)</label>
+              {marketPriceSuggestion && (
+                <button
+                  type="button"
+                  className="apply-market-price-pill"
+                  title="Aplicar preço médio sugerido pelo MYP Cards"
+                  onClick={() => set('price', marketPriceSuggestion.avg)}
+                >
+                  ✨ Cotação MYP: R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
+                </button>
+              )}
+            </div>
+            <input id="admin-price" type="number" required min={0.01} step="0.01" value={form.price || ''} onChange={(e) => set('price', Number(e.target.value))} />
+          </div>
           <label className="admin-field">Estoque
             <input type="number" required min={0} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
           </label>
