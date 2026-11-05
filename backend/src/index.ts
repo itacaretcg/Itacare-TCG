@@ -343,12 +343,35 @@ const DEFAULT_CONTACT_EMAIL = 'itacaretcg@gmail.com';
 
 async function getSettings() {
   const existing = await Settings.findOne({ key: 'platform' });
-  if (existing) return existing;
+  if (existing) {
+    let changed = false;
+    if (!existing.deliveryOptions.some((d) => d.id === 'retirada')) {
+      const defaultRetirada = deliveryOptions.find((d) => d.id === 'retirada');
+      if (defaultRetirada) {
+        existing.deliveryOptions.unshift(defaultRetirada);
+        changed = true;
+      }
+    }
+    if (!existing.pickupAddress) {
+      existing.pickupAddress = 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000';
+      changed = true;
+    }
+    if (!existing.pickupInstructions) {
+      existing.pickupInstructions = 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.';
+      changed = true;
+    }
+    if (changed) {
+      await existing.save();
+    }
+    return existing;
+  }
   return Settings.create({
     key: 'platform',
     deliveryOptions,
     contactEmail: DEFAULT_CONTACT_EMAIL,
     city: 'Itacaré, Bahia',
+    pickupAddress: 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
+    pickupInstructions: 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
   });
 }
 
@@ -359,6 +382,8 @@ function publicSettings(s: Awaited<ReturnType<typeof getSettings>>) {
     city: s.city,
     instagramUrl: s.instagramUrl,
     whatsappCommunityUrl: s.whatsappCommunityUrl,
+    pickupAddress: s.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
+    pickupInstructions: s.pickupInstructions || 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
   };
 }
 
@@ -380,12 +405,11 @@ app.get(
 app.get(
   '/api/stats',
   wrap(async (_req, res) => {
-    const [products, sellers, orders] = await Promise.all([
+    const [products, sellers] = await Promise.all([
       Product.countDocuments({ status: 'ativo' }),
       Seller.countDocuments(),
-      Order.countDocuments(),
     ]);
-    res.json({ products, sellers, orders });
+    res.json({ products, sellers, games: 24 });
   }),
 );
 
@@ -900,7 +924,7 @@ const checkoutSchema = z.object({
   items: z
     .array(z.object({ productId: z.string().refine((v) => mongoose.isValidObjectId(v)), qty: z.number().int().min(1).max(99) }))
     .min(1, 'Carrinho vazio'),
-  deliveryId: z.enum(['itacare', 'costa']),
+  deliveryId: z.string().trim().min(1).max(40),
   notes: z.string().trim().max(300).default(''),
   // CEP informado na calculadora de frete do carrinho (ver POST /api/delivery/quote) — usado
   // pra recotar o frete real na hora de fechar o pedido. Sem isso, cai no CEP do perfil.
@@ -2012,6 +2036,8 @@ const settingsInput = z.object({
   originNeighborhood: z.string().trim().max(80).default(''),
   originCity: z.string().trim().max(80).default(''),
   originState: z.string().trim().max(2).default(''),
+  pickupAddress: z.string().trim().max(300).default('Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'),
+  pickupInstructions: z.string().trim().max(500).default('Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.'),
 });
 
 app.get(

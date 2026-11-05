@@ -359,6 +359,8 @@ export interface AdminSettings {
   originNeighborhood: string;
   originCity: string;
   originState: string;
+  pickupAddress?: string;
+  pickupInstructions?: string;
 }
 
 export interface AdminSettingsInput {
@@ -381,6 +383,8 @@ export interface AdminSettingsInput {
   originNeighborhood: string;
   originCity: string;
   originState: string;
+  pickupAddress?: string;
+  pickupInstructions?: string;
 }
 
 export interface AdminStats {
@@ -749,14 +753,14 @@ export const api = {
 
   // Catálogo
   meta: () => request<Meta>('/meta'),
-  stats: () => request<{ products: number; sellers: number; orders: number }>('/stats'),
+  stats: () => request<{ products: number; sellers: number; orders?: number; games?: number }>('/stats'),
   products: (params: Record<string, string | number | undefined> = {}) => request<ProductPage>(`/products?${qs(params)}`),
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
   productOffers: (catalogRef: string) =>
     request<{ reference: ReferenceData | null; offers: Product[] }>(`/products/offers/${encodeURIComponent(catalogRef)}`),
-  site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string }>('/site'),
+  site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string; pickupAddress?: string; pickupInstructions?: string }>('/site'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
   deliveryQuote: (deliveryId: string, zip: string, items: { category: string; qty: number }[]) =>
     request<DeliveryQuote>('/delivery/quote', { method: 'POST', body: JSON.stringify({ deliveryId, zip, items }) }),

@@ -261,6 +261,7 @@ export default function OrderDetail() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [order, setOrder] = useState<Order | null>(null);
+  const [siteSettings, setSiteSettings] = useState<{ pickupAddress?: string; pickupInstructions?: string } | null>(null);
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState<Review[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -312,6 +313,7 @@ export default function OrderDetail() {
       }
     }).catch((e: Error) => setError(e.message));
     api.orderReviews(id).then(setReviews).catch(() => undefined);
+    api.site().then((s) => setSiteSettings(s)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -356,11 +358,21 @@ export default function OrderDetail() {
           <ol className="tracker">
             {STEPS.map((s, i) => (
               <li key={s.id} className={i <= stepIndex ? 'done' : ''}>
-                <span className="tracker-dot">{i < stepIndex ? <CheckIcon /> : i === stepIndex ? <TruckIcon /> : <ClockIcon />}</span>
-                <span>{s.label}</span>
+                <span className="tracker-dot">{i < stepIndex ? <CheckIcon /> : i === stepIndex ? (order.deliveryId === 'retirada' ? <ShopIcon /> : <TruckIcon />) : <ClockIcon />}</span>
+                <span>{order.deliveryId === 'retirada' && s.id === 'a_caminho' ? 'Pronto para retirada' : s.label}</span>
               </li>
             ))}
           </ol>
+        )}
+
+        {order.deliveryId === 'retirada' && (
+          <div className="pickup-info-box">
+            <div className="pickup-header"><ShopIcon /> <strong>Retirada no Balcão da Loja</strong></div>
+            <p className="pickup-address"><strong>Endereço:</strong> {siteSettings?.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'}</p>
+            {siteSettings?.pickupInstructions && (
+              <p className="pickup-instructions muted small">{siteSettings.pickupInstructions}</p>
+            )}
+          </div>
         )}
 
         {(order.status === 'confirmado' || order.status === 'a_caminho') && (

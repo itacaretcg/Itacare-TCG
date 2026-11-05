@@ -75,7 +75,7 @@ function CountUp({ value }: { value: number }) {
 
 /** Substitui o antigo texto do header: agora é uma seção de verdade, com números reais e cartas em destaque. */
 export default function Intro() {
-  const [stats, setStats] = useState<{ products: number; sellers: number; orders: number } | null>(null);
+  const [stats, setStats] = useState<{ products: number; sellers: number; games?: number } | null>(null);
 
   useEffect(() => {
     api.stats().then(setStats).catch(() => undefined);
@@ -100,7 +100,7 @@ export default function Intro() {
             <ul className="stat-chips" aria-label="Números do marketplace">
               <li><strong><CountUp value={stats.products} /></strong><span>produtos ativos</span></li>
               <li><strong><CountUp value={stats.sellers} /></strong><span>lojas locais</span></li>
-              <li><strong><CountUp value={stats.orders} /></strong><span>pedidos feitos</span></li>
+              <li><strong><CountUp value={stats.games ?? 24} /></strong><span>card games</span></li>
             </ul>
           )}
         </div>

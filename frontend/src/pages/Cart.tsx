@@ -4,7 +4,7 @@ import { api, ApiError, brl, type DeliveryOption, type DeliveryQuote } from '../
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import CartRow from '../components/CartRow';
-import { CartIcon, MapIcon, TrashIcon, TruckIcon } from '../components/Icons';
+import { CartIcon, MapIcon, ShopIcon, TrashIcon, TruckIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 export default function Cart() {
@@ -13,6 +13,7 @@ export default function Cart() {
   const navigate = useNavigate();
   const location = useLocation();
   const [options, setOptions] = useState<DeliveryOption[]>([]);
+  const [siteSettings, setSiteSettings] = useState<{ pickupAddress?: string; pickupInstructions?: string } | null>(null);
   const [deliveryId, setDeliveryId] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -30,6 +31,7 @@ export default function Cart() {
         setDeliveryId((cur) => cur || list[0]?.id || '');
       })
       .catch(() => undefined);
+    api.site().then((s) => setSiteSettings(s)).catch(() => undefined);
   }, []);
 
   // Trocou de região (ou o CEP mudou): a cotação anterior não vale mais, tem que calcular de novo.
@@ -112,16 +114,28 @@ export default function Cart() {
             {options.map((o, i) => (
               <label key={o.id} className={o.id === deliveryId ? 'on' : ''}>
                 <input type="radio" name="delivery" checked={o.id === deliveryId} onChange={() => setDeliveryId(o.id)} />
-                <span className="pick-icon">{i === 0 ? <TruckIcon /> : <MapIcon />}</span>
+                <span className="pick-icon">
+                  {o.id === 'retirada' ? <ShopIcon /> : i === 0 ? <TruckIcon /> : <MapIcon />}
+                </span>
                 <span>
                   <strong>{o.region}</strong>
-                  <small>{o.time} · {o.quotedByCep ? 'frete calculado pelo CEP' : `frete ${brl(o.fee)}`}</small>
+                  <small>{o.time} · {o.quotedByCep ? 'frete calculado pelo CEP' : o.fee === 0 ? 'Grátis' : `frete ${brl(o.fee)}`}</small>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          {delivery && freeAbove != null && (
+          {delivery?.id === 'retirada' && (
+            <div className="pickup-info-box">
+              <div className="pickup-header"><ShopIcon /> <strong>Retirada no Balcão da Loja</strong></div>
+              <p className="pickup-address"><strong>Endereço:</strong> {siteSettings?.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'}</p>
+              {siteSettings?.pickupInstructions && (
+                <p className="pickup-instructions muted small">{siteSettings.pickupInstructions}</p>
+              )}
+            </div>
+          )}
+
+          {delivery && delivery.id !== 'retirada' && freeAbove != null && (
             <div className="free-ship">
               <div className="bar"><span style={{ width: `${progress}%` }} /></div>
               <small>
