@@ -975,6 +975,8 @@ type SettingsDraft = {
   originNeighborhood: string;
   originCity: string;
   originState: string;
+  pickupAddress: string;
+  pickupInstructions: string;
 };
 
 function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
@@ -1015,6 +1017,8 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
           originNeighborhood: s.originNeighborhood,
           originCity: s.originCity,
           originState: s.originState,
+          pickupAddress: s.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
+          pickupInstructions: s.pickupInstructions || 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
         }),
       )
       .catch((e: Error) => onError(e.message));
@@ -1049,7 +1053,9 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
       | 'originComplement'
       | 'originNeighborhood'
       | 'originCity'
-      | 'originState',
+      | 'originState'
+      | 'pickupAddress'
+      | 'pickupInstructions',
   >(
     key: K,
     value: string,
@@ -1114,6 +1120,8 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
         originNeighborhood: draft.originNeighborhood.trim(),
         originCity: draft.originCity.trim(),
         originState: draft.originState.trim().toUpperCase(),
+        pickupAddress: draft.pickupAddress.trim(),
+        pickupInstructions: draft.pickupInstructions.trim(),
       });
       setSavedOpen(true);
     } catch (err) {
@@ -1150,6 +1158,32 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             <button type="button" className="table-btn danger" disabled={draft.deliveryOptions.length === 1} onClick={() => removeRow(i)}>Remover</button>
           </div>
         ))}
+      </section>
+
+      <section className="panel config-section">
+        <div className="panel-head">
+          <div>
+            <h3>Retirada no Balcão (Loja Física)</h3>
+            <p className="muted config-lead">Endereço e orientações exibidos para o comprador que escolhe "Retirada na Loja" no carrinho e no pedido.</p>
+          </div>
+        </div>
+        <div className="admin-form-grid">
+          <label className="admin-field wide">Endereço completo de retirada
+            <input
+              placeholder="Ex.: Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000"
+              value={draft.pickupAddress}
+              onChange={(e) => setField('pickupAddress', e.target.value)}
+            />
+          </label>
+          <label className="admin-field wide">Instruções e horários de retirada
+            <textarea
+              rows={3}
+              placeholder="Ex.: Retirada no balcão da loja de seg a sex das 10h às 18h. Apresente o comprovante ou número do pedido ao chegar."
+              value={draft.pickupInstructions}
+              onChange={(e) => setField('pickupInstructions', e.target.value)}
+            />
+          </label>
+        </div>
       </section>
 
       <section className="panel config-section">

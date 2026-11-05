@@ -392,6 +392,16 @@ const settingsSchema = new Schema(
     originNeighborhood: { type: String, default: '', trim: true },
     originCity: { type: String, default: '', trim: true },
     originState: { type: String, default: '', trim: true },
+    pickupAddress: {
+      type: String,
+      default: 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
+      trim: true,
+    },
+    pickupInstructions: {
+      type: String,
+      default: 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
+      trim: true,
+    },
   },
   { timestamps: true },
 );

@@ -233,12 +233,22 @@ export const seedProducts: SeedProduct[] = [
 
 export const deliveryOptions = [
   {
+    id: 'retirada',
+    region: 'Retirada na loja (Itacaré)',
+    time: 'A combinar / Imediato',
+    fee: 0,
+    freeAbove: 0,
+    description: 'Retire diretamente no balcão da loja em Itacaré sem custos de frete.',
+    quotedByCep: false,
+  },
+  {
     id: 'itacare',
-    region: 'Itacaré',
+    region: 'Itacaré (Moto-entrega)',
     time: '30 min',
     fee: 10,
     freeAbove: 150,
-    description: 'Entrega local por moto ou retirada com o vendedor.',
+    description: 'Entrega local por moto em Itacaré.',
+    quotedByCep: false,
   },
   {
     id: 'costa',
