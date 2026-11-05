@@ -735,6 +735,9 @@ function SellerProductModal({
               <optgroup label="Outros TCGs">
                 {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
               </optgroup>
+              <optgroup label="Acessórios e Geral">
+                <option value="universal">🌐 Universal / Multijogos (Sleeves, Toploaders etc.)</option>
+              </optgroup>
             </select>
           </label>
 

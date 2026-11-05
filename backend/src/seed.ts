@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { seedProducts, seedSellers } from './data.js';
+import { type GameId, seedProducts, seedSellers } from './data.js';
 import { Product, Seller } from './models.js';
 
 // Dados de demonstração (vendedores @exemplo.com, cartas fictícias) — só fazem sentido em
@@ -23,26 +23,53 @@ export async function seedIfEmpty() {
   console.log('[seed] Banco populado com vendedores e produtos de exemplo.');
 }
 
-/** Preenche condition/rarity em produtos antigos que existiam antes desses campos (idempotente). */
+/** Preenche condition/rarity e game em produtos antigos que existiam antes desses campos (idempotente). */
 export async function backfillProductDefaults() {
-  // .lean() lê o documento bruto do Mongo, sem os defaults do schema aplicados em memória
-  // (com um doc "hidratado" normal, `condition`/`rarity` nunca pareceriam undefined).
-  const missing = await Product.find({ $or: [{ condition: { $exists: false } }, { rarity: { $exists: false } }] }).lean();
-  if (missing.length === 0) return;
-  const conditions = ['NM', 'NM', 'NM', 'LP', 'MP'] as const;
-  const rarities = ['common', 'uncommon', 'rare', 'holo', 'ultra'] as const;
-  await Promise.all(
-    missing.map((doc, i) =>
-      Product.updateOne(
-        { _id: doc._id },
-        {
-          $set: {
-            condition: doc.condition ?? conditions[i % conditions.length],
-            rarity: doc.rarity ?? rarities[i % rarities.length],
+  // 1. Preenche condition e rarity em produtos antigos
+  const missingCond = await Product.find({ $or: [{ condition: { $exists: false } }, { rarity: { $exists: false } }] }).lean();
+  if (missingCond.length > 0) {
+    const conditions = ['NM', 'NM', 'NM', 'LP', 'MP'] as const;
+    const rarities = ['common', 'uncommon', 'rare', 'holo', 'ultra'] as const;
+    await Promise.all(
+      missingCond.map((doc, i) =>
+        Product.updateOne(
+          { _id: doc._id },
+          {
+            $set: {
+              condition: doc.condition ?? conditions[i % conditions.length],
+              rarity: doc.rarity ?? rarities[i % rarities.length],
+            },
           },
-        },
+        ),
       ),
-    ),
-  );
-  console.log(`[seed] ${missing.length} produto(s) atualizado(s) com condição/raridade padrão.`);
+    );
+    console.log(`[seed] ${missingCond.length} produto(s) atualizado(s) com condição/raridade padrão.`);
+  }
+
+  // 2. Preenche game para produtos legados que não possuíam o campo game no banco
+  const missingGame = await Product.find({
+    $or: [{ game: { $exists: false } }, { game: null }],
+  }).lean();
+
+  if (missingGame.length > 0) {
+    const ops = missingGame.map((doc) => {
+      const isAcessorio = doc.category === 'acessorio';
+      const nameLower = (doc.name || '').toLowerCase();
+      const isPokemonThemed =
+        nameLower.includes('pokemon') ||
+        nameLower.includes('pokémon') ||
+        nameLower.includes('treinador avançado') ||
+        nameLower.includes('escuridão absoluta') ||
+        nameLower.includes('caos ascendente');
+      const game: GameId = isAcessorio && !isPokemonThemed ? 'universal' : 'pokemon';
+      return {
+        updateOne: {
+          filter: { _id: doc._id },
+          update: { $set: { game } },
+        },
+      };
+    });
+    await Product.bulkWrite(ops);
+    console.log(`[seed] ${missingGame.length} produto(s) atualizado(s) com campo de jogo (game) padrão.`);
+  }
 }

@@ -251,37 +251,57 @@ app.get(
   productLimiter,
   wrap(async (req, res) => {
     const q = req.query as Record<string, string | undefined>;
-    const filter: Record<string, unknown> = { status: 'ativo' };
-    if (q.category) filter.category = String(q.category);
-    if (q.type) filter.type = String(q.type);
-    if (q.condition) filter.condition = String(q.condition);
-    if (q.rarity) filter.rarity = String(q.rarity);
-    if (q.game) filter.game = String(q.game);
-    if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) filter.seller = q.sellerId;
+    const andClauses: Record<string, unknown>[] = [{ status: 'ativo' }];
+
+    if (q.category) andClauses.push({ category: String(q.category) });
+    if (q.type) andClauses.push({ type: String(q.type) });
+    if (q.condition) andClauses.push({ condition: String(q.condition) });
+    if (q.rarity) andClauses.push({ rarity: String(q.rarity) });
+    if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) andClauses.push({ seller: q.sellerId });
+
+    if (q.game) {
+      const g = String(q.game);
+      if (q.category === 'acessorio') {
+        // Na categoria acessórios, inclui tanto os acessórios do jogo quanto os universais (sleeves, toploaders etc.)
+        andClauses.push({ $or: [{ game: g }, { game: 'universal' }] });
+      } else if (g === 'pokemon') {
+        // Suporte a pokemon + fallback defensivo para qualquer documento legado sem game
+        andClauses.push({
+          $or: [{ game: 'pokemon' }, { game: { $exists: false } }, { game: null }, { game: '' }],
+        });
+      } else {
+        andClauses.push({ game: g });
+      }
+    }
+
     if (q.q?.trim()) {
       const searchTerm = q.q.trim().slice(0, 60);
       const rx = new RegExp(escapeRegex(searchTerm), 'i');
-      filter.$or = [{ name: rx }, { description: rx }, { setName: rx }];
+      andClauses.push({ $or: [{ name: rx }, { description: rx }, { setName: rx }] });
     }
+
     const min = q.minPrice ? Number(q.minPrice) : undefined;
     const max = q.maxPrice ? Number(q.maxPrice) : undefined;
     if (Number.isFinite(min) || Number.isFinite(max)) {
-      filter.price = {
-        ...(Number.isFinite(min) ? { $gte: min } : {}),
-        ...(Number.isFinite(max) ? { $lte: max } : {}),
-      };
+      andClauses.push({
+        price: {
+          ...(Number.isFinite(min) ? { $gte: min } : {}),
+          ...(Number.isFinite(max) ? { $lte: max } : {}),
+        },
+      });
     }
+
+    const filter = andClauses.length === 1 ? andClauses[0]! : { $and: andClauses };
 
     const page = clampInt(q.page, 1, 1, 10_000);
     const pageSize = clampInt(q.limit, 24, 1, 60);
     const sort = SORTS[q.sort ?? ''] ?? SORTS.newest!;
 
     // Conta quantos produtos cada opção de um filtro traria, dado o resto dos filtros já ativos
-    // (mas sem contar esse mesmo filtro) — é o "Rara (30)" ao lado da opção, não precisa clicar
-    // pra descobrir que não tem nada lá.
     const countBy = async (field: 'category' | 'condition') => {
-      const { [field]: _omit, ...rest } = filter;
-      const rows = await Product.aggregate<{ _id: string; n: number }>([{ $match: rest }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }]);
+      const clausesWithoutField = andClauses.filter((c) => !Object.prototype.hasOwnProperty.call(c, field));
+      const matchFilter = clausesWithoutField.length === 1 ? clausesWithoutField[0]! : { $and: clausesWithoutField };
+      const rows = await Product.aggregate<{ _id: string; n: number }>([{ $match: matchFilter }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }]);
       return Object.fromEntries(rows.map((r) => [r._id, r.n]));
     };
 
@@ -295,6 +315,28 @@ app.get(
       countBy('category'),
       countBy('condition'),
     ]);
+
+    // Se houver filtro de jogo ativo, ajusta a contagem de acessórios para também contabilizar os universais
+    if (q.game) {
+      const g = String(q.game);
+      const accFilterClauses = andClauses.filter((c) => {
+        if (Object.prototype.hasOwnProperty.call(c, 'category')) return false;
+        if (Object.prototype.hasOwnProperty.call(c, 'game')) return false;
+        if (c.$or && Array.isArray(c.$or)) {
+          const hasGameCondition = c.$or.some((item) => item && typeof item === 'object' && 'game' in item);
+          if (hasGameCondition) return false;
+        }
+        return true;
+      });
+      const accCount = await Product.countDocuments({
+        $and: [
+          ...accFilterClauses,
+          { category: 'acessorio' },
+          { $or: [{ game: g }, { game: 'universal' }] },
+        ],
+      });
+      categoryFacet.acessorio = accCount;
+    }
 
     res.json({
       items: await attachOffers(items.map(presentProduct)),

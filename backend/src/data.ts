@@ -53,6 +53,7 @@ export const GAME_IDS = [
   'sorcery',
   'warlord',
   'cyberpunk',
+  'universal',
 ] as const;
 
 export type GameId = (typeof GAME_IDS)[number];

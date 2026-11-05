@@ -13,6 +13,6 @@ test('searchTcgCards accepts game parameter and returns array', async () => {
 test('Games catalog exports consistent list of games', () => {
   assert.equal(TOP_GAMES.length, 8);
   assert.ok(EXTENDED_GAMES.length >= 10);
-  assert.equal(GAME_IDS.length, TOP_GAMES.length + EXTENDED_GAMES.length);
+  assert.ok(GAME_IDS.length >= TOP_GAMES.length + EXTENDED_GAMES.length);
+  assert.ok(GAME_IDS.includes('universal'));
 });
-

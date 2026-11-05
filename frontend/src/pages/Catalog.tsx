@@ -97,7 +97,7 @@ export default function Catalog() {
   const applyPrice = () => setFilter({ minPrice: priceDraft.min, maxPrice: priceDraft.max });
 
   const activeFilters = [
-    game && { key: 'game', label: `Jogo: ${[...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === game)?.label || game}` },
+    game && { key: 'game', label: `Jogo: ${[...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal / Multijogos' }].find((g) => g.id === game)?.label || game}` },
     q && { key: 'q', label: `Busca: ${q}` },
     condition && { key: 'condition', label: CONDITION_LABEL[condition as Condition] },
     (minPrice || maxPrice) && { key: 'price', label: `R$ ${minPrice || '0'} – ${maxPrice || '∞'}` },
@@ -155,7 +155,7 @@ export default function Catalog() {
 
       <div className="tabs">
         {CATEGORIES.map((c) => {
-          const count = c.id ? facets.category[c.id] ?? 0 : Object.values(facets.category).reduce((n, v) => n + v, 0);
+          const count = c.id ? facets.category[c.id] ?? 0 : (!category ? total : Object.values(facets.category).reduce((n, v) => n + v, 0));
           return (
             <button key={c.id} className={category === c.id ? 'tab on' : 'tab'} onClick={() => setFilter({ category: c.id })}>
               {c.label} <span className="tab-count">({count})</span>
