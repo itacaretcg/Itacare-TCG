@@ -16,3 +16,4 @@ test('Host canonical redirect detects itacaretcg.com and www.itacaretcg.com', ()
     assert.equal(isTarget, false, `host ${h} should not be redirected`);
   }
 });
+
