@@ -65,6 +65,15 @@ const app = express();
 // cliente, e o rate-limiter por IP de auth.ts passaria a tratar todo mundo como o mesmo IP.
 if (config.isProd) app.set('trust proxy', 1);
 
+// Redirecionamento canônico de itacaretcg.com para itacaretcg.com.br
+app.use((req, res, next) => {
+  const host = ((req.headers['x-forwarded-host'] as string) || req.headers.host || '').split(':')[0]?.toLowerCase();
+  if (host === 'itacaretcg.com' || host === 'www.itacaretcg.com') {
+    return res.redirect(301, `https://itacaretcg.com.br${req.originalUrl}`);
+  }
+  next();
+});
+
 // Security Headers HTTP (HSTS, No-Sniff, X-Frame-Options) com liberação para recursos cruzados
 app.use(
   helmet({
