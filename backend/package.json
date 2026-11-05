@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "test": "tsx --test tests/**/*.test.ts",
     "upload-logo": "tsx scripts/upload-logo.ts",
-    "sync-sealed-products": "tsx scripts/sync-sealed-products.ts"
+    "sync-sealed-products": "tsx scripts/sync-sealed-products.ts",
+    "sync-tcg-catalogs": "tsx scripts/sync-tcg-catalogs.ts"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

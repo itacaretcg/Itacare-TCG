@@ -8,7 +8,9 @@ export class DigimonProvider implements TcgCardProvider {
     const trimmed = q.trim();
     if (!trimmed) return [];
 
-    const [mypHits, digiHits] = await Promise.all([
+    const isCode = /^[a-zA-Z]{1,4}\d{0,3}[-_ ]\d{1,4}/i.test(trimmed);
+
+    const [mypHits, digiNameHits, digiCodeHits] = await Promise.all([
       searchMypByGame('digimon', trimmed).catch(() => []),
       fetch(`https://digimoncard.io/api-public/search.php?n=${encodeURIComponent(trimmed)}`, {
         signal: AbortSignal.timeout(4000),
@@ -16,12 +18,46 @@ export class DigimonProvider implements TcgCardProvider {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => (Array.isArray(data) ? data : []))
         .catch(() => []),
+      isCode
+        ? fetch(`https://digimoncard.io/api-public/search.php?card=${encodeURIComponent(trimmed)}`, {
+            signal: AbortSignal.timeout(4000),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => (Array.isArray(data) ? data : data ? [data] : []))
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
-    const combined: CardSearchResult[] = [...mypHits];
-    const seenCodes = new Set(mypHits.map((m) => m.number.toLowerCase()));
+    const combined: CardSearchResult[] = [];
+    const seenCodes = new Set<string>();
 
-    for (const card of digiHits) {
+    // Se bateu na busca direta por código (ex: BT1-010), coloca no topo
+    for (const card of digiCodeHits) {
+      const code = card.id ?? '';
+      if (code && !seenCodes.has(code.toLowerCase())) {
+        seenCodes.add(code.toLowerCase());
+        const img = `https://images.digimoncard.io/images/cards/${code}.jpg`;
+        const set = Array.isArray(card.set_name) ? card.set_name[0] : card.set_name;
+        combined.push({
+          id: `digi:${code}`,
+          name: card.name,
+          set: set || 'Digimon Card Game',
+          number: code,
+          rarity: card.rarity ?? '',
+          artist: card.artist ?? '',
+          imageUrl: img,
+          imageLarge: img,
+          game: 'digimon',
+        });
+      }
+    }
+
+    for (const m of mypHits) {
+      combined.push(m);
+      if (m.number) seenCodes.add(m.number.toLowerCase());
+    }
+
+    for (const card of digiNameHits) {
       const code = card.id ?? '';
       if (!seenCodes.has(code.toLowerCase())) {
         seenCodes.add(code.toLowerCase());
@@ -79,4 +115,3 @@ export class DigimonProvider implements TcgCardProvider {
     return null;
   }
 }
-

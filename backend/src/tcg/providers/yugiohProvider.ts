@@ -8,8 +8,10 @@ export class YugiohProvider implements TcgCardProvider {
     const trimmed = q.trim();
     if (!trimmed) return [];
 
-    // Busca no MYP e na API aberta do YGOPRODeck em paralelo
-    const [mypHits, ygoHits] = await Promise.all([
+    const isCode = /^[a-zA-Z0-9]{2,5}[-_ ][a-zA-Z0-9]{2,6}$/i.test(trimmed);
+
+    // Busca no MYP, no cardsetsinfo (se for código como LOB-005), e na busca por nome
+    const [mypHits, ygoHits, setCodeHit] = await Promise.all([
       searchMypByGame('yugioh', trimmed).catch(() => []),
       fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${encodeURIComponent(trimmed)}`, {
         signal: AbortSignal.timeout(4000),
@@ -17,10 +19,34 @@ export class YugiohProvider implements TcgCardProvider {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => (data?.data ?? []) as any[])
         .catch(() => []),
+      isCode
+        ? fetch(`https://db.ygoprodeck.com/api/v7/cardsetsinfo.php?setcode=${encodeURIComponent(trimmed)}`, {
+            signal: AbortSignal.timeout(4000),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
 
-    const combined: CardSearchResult[] = [...mypHits];
-    const seenNames = new Set(mypHits.map((m) => m.name.toLowerCase()));
+    const combined: CardSearchResult[] = [];
+
+    // Se bateu direto no setcode (ex: LOB-005)
+    if (setCodeHit && setCodeHit.id) {
+      combined.push({
+        id: `ygopd:${setCodeHit.id}`,
+        name: setCodeHit.name,
+        set: setCodeHit.set_name ?? 'Yu-Gi-Oh!',
+        number: setCodeHit.set_code ?? String(setCodeHit.id),
+        rarity: setCodeHit.set_rarity ?? '',
+        artist: '',
+        imageUrl: `https://images.ygoprodeck.com/images/cards_small/${setCodeHit.id}.jpg`,
+        imageLarge: `https://images.ygoprodeck.com/images/cards/${setCodeHit.id}.jpg`,
+        game: 'yugioh',
+      });
+    }
+
+    combined.push(...mypHits);
+    const seenNames = new Set(combined.map((m) => m.name.toLowerCase()));
 
     for (const card of ygoHits) {
       const name = card.name ?? '';
@@ -80,4 +106,3 @@ export class YugiohProvider implements TcgCardProvider {
     return null;
   }
 }
-

@@ -6,6 +6,7 @@ import { MagicProvider } from './providers/magicProvider.js';
 import { LorcanaProvider } from './providers/lorcanaProvider.js';
 import { DigimonProvider } from './providers/digimonProvider.js';
 import { GenericMypProvider } from './providers/genericMypProvider.js';
+import { resolveLocalCatalogCardById } from './localCatalog.js';
 import type { CardSearchResult, TcgCardProvider } from './types.js';
 
 const pokemonProvider = new PokemonProvider();
@@ -71,6 +72,7 @@ export async function resolveTcgCardById(id: string, gameHint?: string): Promise
     }
   }
 
+  if (id.startsWith('tcg:')) return resolveLocalCatalogCardById(id, gameHint);
   if (id.startsWith('myp:')) {
     const parts = id.slice('myp:'.length).split('__');
     if (parts.length >= 3) {

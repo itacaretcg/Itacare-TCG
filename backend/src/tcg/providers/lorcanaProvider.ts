@@ -45,6 +45,9 @@ export class LorcanaProvider implements TcgCardProvider {
     const trimmed = q.trim().toLowerCase();
     if (!trimmed) return [];
 
+    const cleanNum = trimmed.replace(/^(?:0+)?(\d+)(?:\/\d+)?$/, '$1');
+    const isNumSearch = /^\d+$/.test(cleanNum);
+
     const [mypHits, allLorcana] = await Promise.all([
       searchMypByGame('lorcana', q.trim()).catch(() => []),
       getLorcanaAllCards(),
@@ -54,8 +57,14 @@ export class LorcanaProvider implements TcgCardProvider {
     const seenNames = new Set(mypHits.map((m) => m.name.toLowerCase()));
 
     const filtered = allLorcana
-      .filter((c) => c.Name && (c.Name.toLowerCase().includes(trimmed) || c.Unique_ID?.toLowerCase().includes(trimmed)))
-      .slice(0, 30);
+      .filter((c) => {
+        if (!c.Name) return false;
+        if (c.Name.toLowerCase().includes(trimmed)) return true;
+        if (c.Unique_ID && c.Unique_ID.toLowerCase().includes(trimmed)) return true;
+        if (isNumSearch && String(c.Card_Num) === cleanNum) return true;
+        return false;
+      })
+      .slice(0, 40);
 
     for (const card of filtered) {
       if (!seenNames.has(card.Name.toLowerCase())) {
@@ -102,4 +111,3 @@ export class LorcanaProvider implements TcgCardProvider {
     return null;
   }
 }
-

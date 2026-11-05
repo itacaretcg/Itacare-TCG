@@ -14,3 +14,16 @@ for (const name of files) {
     console.warn(`[build] Aviso: src/${name} não encontrado para cópia.`);
   }
 }
+
+// Copia o catálogo de cards dos novos TCGs (One Piece, DBS, Gundam, etc.)
+const catalogsSrcDir = path.resolve('src/catalogs');
+const catalogsDestDir = path.resolve('dist/catalogs');
+
+if (fs.existsSync(catalogsSrcDir)) {
+  fs.mkdirSync(catalogsDestDir, { recursive: true });
+  const catalogFiles = fs.readdirSync(catalogsSrcDir).filter((f) => f.endsWith('.json'));
+  for (const file of catalogFiles) {
+    fs.copyFileSync(path.join(catalogsSrcDir, file), path.join(catalogsDestDir, file));
+    console.log(`[build] Catálogo (${file}) copiado com sucesso para dist/catalogs/`);
+  }
+}
