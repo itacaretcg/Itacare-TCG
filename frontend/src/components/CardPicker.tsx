@@ -15,26 +15,33 @@ export interface CardPickerProps {
   onPick: (card: CardHit) => void;
   selectedId?: string;
   initialGame?: string;
+  onGameChange?: (gameId: string) => void;
 }
 
 const GAME_PLACEHOLDERS: Record<string, string> = {
   pokemon: 'Número (025/165), nome (Pikachu, Charizard) ou ilustrador…',
-  onepiece: 'Nome da carta (Luffy, Zoro, Nami) ou código (OP01-001)…',
-  yugioh: 'Nome da carta (Dark Magician, Blue-Eyes) ou código (LOB-005)…',
+  onepiece: 'Código (OP01-001) ou nome da carta (Luffy, Zoro, Nami)…',
+  yugioh: 'Código (LOB-005) ou nome da carta (Dark Magician, Blue-Eyes)…',
   magic: 'Nome da carta (Black Lotus, Lightning Bolt) ou edição…',
   lorcana: 'Nome do personagem (Elsa, Mickey, Stitch) ou número…',
-  digimon: 'Nome do Digimon (Agumon, Greymon) ou código (BT1-010)…',
-  dbsfusion: 'Nome da carta (Goku, Vegeta) ou código…',
-  gundam: 'Nome da unidade (Gundam, Zaku) ou código…',
+  digimon: 'Código (BT1-010) ou nome do Digimon (Agumon, Greymon)…',
+  dbsfusion: 'Código (FB04-129) ou nome da carta (Goku, Vegeta)…',
+  dbsmasters: 'Código (BT7-001) ou nome da carta (Goku, Vegeta)…',
+  gundam: 'Código (ST01-001) ou nome da unidade (Gundam, Zaku)…',
 };
 
-export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon' }: CardPickerProps) {
+export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon', onGameChange }: CardPickerProps) {
   const [selectedGame, setSelectedGame] = useState<string>(initialGame);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<CardHit[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState('');
+
+  const changeGame = (g: string) => {
+    setSelectedGame(g);
+    onGameChange?.(g);
+  };
 
   // Sincroniza se o initialGame mudar externamente
   useEffect(() => {
@@ -76,7 +83,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
     };
   }, [q, selectedGame]);
 
-  const placeholder = GAME_PLACEHOLDERS[selectedGame] || 'Nome da carta, personagem ou código oficial…';
+  const placeholder = GAME_PLACEHOLDERS[selectedGame] || 'Código da carta, personagem ou nome oficial…';
   const isExtendedSelected = EXTENDED_GAMES.some((g) => g.id === selectedGame);
 
   return (
@@ -93,7 +100,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                 role="tab"
                 aria-selected={isActive}
                 className={`card-picker-tab-btn ${isActive ? 'is-active' : ''}`}
-                onClick={() => setSelectedGame(game.id)}
+                onClick={() => changeGame(game.id)}
               >
                 <span className="tab-icon">{game.icon}</span>
                 <span className="tab-label">{game.label}</span>
@@ -106,7 +113,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
               className={`card-picker-other-select ${isExtendedSelected ? 'is-active' : ''}`}
               value={isExtendedSelected ? selectedGame : ''}
               onChange={(e) => {
-                if (e.target.value) setSelectedGame(e.target.value);
+                if (e.target.value) changeGame(e.target.value);
               }}
             >
               <option value="" disabled>
@@ -158,33 +165,25 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                         <span className="card-pick-art">
                           <img src={c.imageUrl} alt="" loading="lazy" />
                           {rarityLabel && c.rarity !== 'common' && (
-                            <span className={`rarity-tag ${rarityClass}`}>{rarityLabel}</span>
+                            <span className="card-pick-rarity-badge">{rarityLabel}</span>
                           )}
-                          {c.marketPrice && (
-                            <span
-                              className="card-pick-market-badge"
-                              title={`Cotação MYP Cards BR: Méd R$ ${c.marketPrice.avg.toFixed(2)} | Mín R$ ${c.marketPrice.min.toFixed(2)}`}
-                            >
-                              💎 R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
-                            </span>
-                          )}
+                          <ImageZoom
+                            src={c.imageLarge || c.imageUrl}
+                            alt={c.name}
+                            className="card-pick-zoom-btn"
+                          />
                         </span>
                         <span className="card-pick-name">{c.name}</span>
                         <span className="card-pick-meta">
-                          {c.number}
-                          {c.marketPrice && (
-                            <span className="card-pick-meta-price">
-                              Méd: R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
-                            </span>
-                          )}
+                          {c.number && <span>#{c.number}</span>}
+                          {c.set && <span>{c.set}</span>}
                         </span>
+                        {c.marketPrice && (
+                          <span className="card-pick-price-pill" title="Preço médio no mercado">
+                            R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
+                          </span>
+                        )}
                       </button>
-                      <ImageZoom
-                        src={c.imageUrl}
-                        zoomSrc={c.imageLarge}
-                        alt={`${c.name} · ${c.set}`}
-                        className="card-pick-zoom"
-                      />
                     </li>
                   );
                 })}

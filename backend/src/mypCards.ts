@@ -34,7 +34,7 @@ export type MypCard = {
   avg_price?: string | number | null;
 };
 
-export async function mypApiGet(path: string): Promise<{ cards?: MypCard[] } | null> {
+export async function mypApiGet(path: string): Promise<any> {
   if (!process.env.MYP_API_TOKEN) return null;
   try {
     await throttle();
@@ -43,7 +43,7 @@ export async function mypApiGet(path: string): Promise<{ cards?: MypCard[] } | n
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    return (await res.json()) as { cards?: MypCard[] };
+    return await res.json();
   } catch {
     return null;
   }
@@ -88,6 +88,66 @@ function mapMypCard(c: MypCard, slug: string): CardSearchResult {
   };
 }
 
+function mapMypCardFromProduct(c: MypCard, gameSlug: string, query: string): CardSearchResult {
+  const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
+  const min = parsePrice(c.min_price);
+  const avg = parsePrice(c.avg_price);
+  const marketPrice = (min !== null || avg !== null)
+    ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
+    : undefined;
+
+  return {
+    id: `myp:${gameSlug}__${encodeURIComponent(query.trim())}__${c.internal_code}`,
+    name: c.name_en || c.name_pt || query,
+    set: c.edition_en || c.edition_pt || '',
+    number: rawNum,
+    rarity: '',
+    artist: '',
+    imageUrl: c.img_en || c.img_pt || '',
+    imageLarge: c.img_en || c.img_pt || '',
+    sourceUrl: c.link || undefined,
+    game: gameSlug,
+    marketPrice,
+  };
+}
+
+const GAME_CODE_PREFIXES: Record<string, string> = {
+  dbsfusion: 'dbsf',
+  dbsmasters: 'dbsm',
+  onepiece: 'one',
+  gundam: 'gundam',
+  digimon: 'digimon',
+  lorcana: 'lorcana',
+  yugioh: 'yugioh',
+  pokemon: 'pokemon',
+};
+
+/** Busca carta pelo código do jogo no MYP usando o endpoint /{jogo}/precos/{base64(codigo)} */
+export async function findMypCardByCode(gameSlug: string, query: string): Promise<MypCard | null> {
+  const trimmed = query.trim();
+  const codeMatch = trimmed.match(/([a-zA-Z]{1,6}\d{0,3})[-_ ]+(\d{1,4}[a-zA-Z0-9]*)/i);
+  if (!codeMatch) return null;
+
+  const setPart = codeMatch[1]!.toLowerCase();
+  const numPart = codeMatch[2]!.toLowerCase();
+  const fullCode = `${setPart}-${numPart}`;
+  const prefix = GAME_CODE_PREFIXES[gameSlug] || gameSlug;
+
+  const candidates = [
+    `${prefix}_${setPart}_${fullCode}`,
+    `${prefix}_${fullCode}`,
+    `${prefix}_${setPart}_${numPart}`,
+    fullCode,
+  ];
+
+  for (const c of candidates) {
+    const b64 = Buffer.from(c).toString('base64');
+    const hit = await mypApiGet(`/${gameSlug}/precos/${encodeURIComponent(b64)}`);
+    if (hit && hit.internal_code) return hit as MypCard;
+  }
+  return null;
+}
+
 /** Catálogo oficial do MYP Cards (mercado BR) via API autenticada — 4ª fonte de busca, além
  * de PokemonTCG/Tcgdex/catálogo local JP, pra cobrir sets muito recentes (ex: "SV: White
  * Flare", 2025) que as outras ainda não indexaram. A API deles só busca por nome de Pokémon
@@ -100,35 +160,29 @@ export async function fromMyp(q: string): Promise<CardSearchResult[]> {
   const slug = toSlug(q);
   if (!slug) return [];
   const data = await mypApiGet(`/pokemon/carta/${encodeURIComponent(slug)}`);
-  return (data?.cards ?? []).map((c) => mapMypCard(c, slug));
+  return ((data?.cards ?? []) as MypCard[]).map((c) => mapMypCard(c, slug));
 }
 
-/** Busca genérica por jogo no catálogo do MYP Cards */
+/** Busca genérica por jogo no catálogo do MYP Cards com suporte a busca por código (ex: FB04-129, OP01-024) e por nome */
 export async function searchMypByGame(gameSlug: string, name: string): Promise<CardSearchResult[]> {
-  if (!name.trim() || !process.env.MYP_API_TOKEN) return [];
-  const data = await mypApiGet(`/${gameSlug}/carta/${encodeURIComponent(name.trim())}`);
-  return (data?.cards ?? []).map((c) => {
-    const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
-    const min = parsePrice(c.min_price);
-    const avg = parsePrice(c.avg_price);
-    const marketPrice = (min !== null || avg !== null)
-      ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
-      : undefined;
+  const trimmed = name.trim();
+  if (!trimmed || !process.env.MYP_API_TOKEN) return [];
 
-    return {
-      id: `myp:${gameSlug}__${encodeURIComponent(name.trim())}__${c.internal_code}`,
-      name: c.name_en || c.name_pt || name,
-      set: c.edition_en || c.edition_pt || '',
-      number: rawNum,
-      rarity: '',
-      artist: '',
-      imageUrl: c.img_en || c.img_pt || '',
-      imageLarge: c.img_en || c.img_pt || '',
-      sourceUrl: c.link || undefined,
-      game: gameSlug,
-      marketPrice,
-    };
-  });
+  // 1. Tenta buscar por código da carta (ex: FB04-129, OP01-024, ST01-001)
+  const codeHit = await findMypCardByCode(gameSlug, trimmed);
+  const codeResult = codeHit ? mapMypCardFromProduct(codeHit, gameSlug, trimmed) : null;
+
+  // 2. Busca por nome no catálogo (/carta/{nome})
+  const nameOnly = trimmed.replace(/([a-zA-Z]{1,6}\d{0,3})[-_ ]+(\d{1,4}[a-zA-Z0-9]*)/gi, '').trim() || trimmed;
+  const data = await mypApiGet(`/${gameSlug}/carta/${encodeURIComponent(nameOnly)}`);
+  const nameHits = ((data?.cards ?? []) as MypCard[]).map((c) => mapMypCardFromProduct(c, gameSlug, nameOnly));
+
+  if (codeResult) {
+    const others = nameHits.filter((h) => h.id !== codeResult.id && h.number.toLowerCase() !== codeResult.number.toLowerCase());
+    return [codeResult, ...others];
+  }
+
+  return nameHits;
 }
 
 /** Resolve 1 carta específica do MYP pelo id (`myp:<slug>__<internal_code>` ou `myp:<game>__<query>__<internal_code>`) */
@@ -136,32 +190,23 @@ export async function resolveMypById(id: string): Promise<CardSearchResult | nul
   if (!process.env.MYP_API_TOKEN || !id.startsWith('myp:')) return null;
   const raw = id.slice('myp:'.length);
   const parts = raw.split('__');
-  
+
   if (parts.length >= 3) {
     const [gameSlug, rawQuery, internalCode] = parts;
-    const query = decodeURIComponent(rawQuery);
+    const query = decodeURIComponent(rawQuery!);
+    // 1. Tenta resolver direto pelo endpoint /produto/{internal_code}
+    const directProd = await mypApiGet(`/produto/${internalCode}`);
+    if (directProd && directProd.internal_code) {
+      return mapMypCardFromProduct(directProd as MypCard, gameSlug!, query);
+    }
+
+    // 2. Fallback para busca por /carta/{query}
     const data = await mypApiGet(`/${gameSlug}/carta/${encodeURIComponent(query)}`);
-    const hit = (data?.cards ?? []).find((c) => String(c.internal_code) === internalCode);
-    if (!hit) return null;
-    const rawNum = hit.card_code ? (hit.card_code.split('_').pop() ?? '') : '';
-    const min = parsePrice(hit.min_price);
-    const avg = parsePrice(hit.avg_price);
-    const marketPrice = (min !== null || avg !== null)
-      ? { min: min ?? avg ?? 0, avg: avg ?? min ?? 0, currency: 'BRL' as const }
-      : undefined;
-    return {
-      id,
-      name: hit.name_en || hit.name_pt || query,
-      set: hit.edition_en || hit.edition_pt || '',
-      number: rawNum,
-      rarity: '',
-      artist: '',
-      imageUrl: hit.img_en || hit.img_pt || '',
-      imageLarge: hit.img_en || hit.img_pt || '',
-      sourceUrl: hit.link || undefined,
-      game: gameSlug,
-      marketPrice,
-    };
+    const hit = ((data?.cards ?? []) as MypCard[]).find((c) => String(c.internal_code) === internalCode);
+    if (hit) {
+      return mapMypCardFromProduct(hit, gameSlug!, query);
+    }
+    return null;
   }
 
   // Formato legacy pokemon (slug__code)
@@ -169,7 +214,11 @@ export async function resolveMypById(id: string): Promise<CardSearchResult | nul
   if (sep === -1) return null;
   const slug = raw.slice(0, sep);
   const internalCode = raw.slice(sep + 2);
+  const directProd = await mypApiGet(`/produto/${internalCode}`);
+  if (directProd && directProd.internal_code) {
+    return mapMypCard(directProd as MypCard, slug);
+  }
   const data = await mypApiGet(`/pokemon/carta/${encodeURIComponent(slug)}`);
-  const hit = (data?.cards ?? []).find((c) => String(c.internal_code) === internalCode);
+  const hit = ((data?.cards ?? []) as MypCard[]).find((c) => String(c.internal_code) === internalCode);
   return hit ? mapMypCard(hit, slug) : null;
 }

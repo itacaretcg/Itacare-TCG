@@ -664,6 +664,12 @@ function SellerProductModal({
               </div>
               <CardPicker
                 selectedId={form.catalogRef}
+                initialGame={form.game || 'pokemon'}
+                onGameChange={(g: string) => {
+                  set('game', g);
+                  const firstAttr = GAME_CARD_ATTRIBUTES[g]?.values[0]?.id ?? 'colorless';
+                  set('type', firstAttr);
+                }}
                 onPick={pickCard}
               />
             </div>
@@ -719,27 +725,29 @@ function SellerProductModal({
         )}
 
         <div className="admin-form-grid">
-          <label className="admin-field">Card Game (TCG)
-            <select
-              value={form.game || 'pokemon'}
-              onChange={(e) => {
-                const nextGame = e.target.value;
-                set('game', nextGame);
-                const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
-                set('type', firstAttr);
-              }}
-            >
-              <optgroup label="Principais TCGs">
-                {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
-              </optgroup>
-              <optgroup label="Outros TCGs">
-                {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-              </optgroup>
-              <optgroup label="Acessórios e Geral">
-                <option value="universal">🌐 Universal / Multijogos (Sleeves, Toploaders etc.)</option>
-              </optgroup>
-            </select>
-          </label>
+          {kind !== 'single' && (
+            <label className="admin-field">Card Game (TCG)
+              <select
+                value={form.game || 'pokemon'}
+                onChange={(e) => {
+                  const nextGame = e.target.value;
+                  set('game', nextGame);
+                  const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
+                  set('type', firstAttr);
+                }}
+              >
+                <optgroup label="Principais TCGs">
+                  {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
+                </optgroup>
+                <optgroup label="Outros TCGs">
+                  {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+                </optgroup>
+                <optgroup label="Acessórios e Geral">
+                  <option value="universal">🌐 Universal / Multijogos (Sleeves, Toploaders etc.)</option>
+                </optgroup>
+              </select>
+            </label>
+          )}
 
           {kind === 'produto' && (
             <label className="admin-field">Tipo de produto
