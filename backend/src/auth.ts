@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { AccountGuardError, validateRegistrationEmail, validateRegistrationPhone } from './accountGuard.js';
 import { config } from './config.js';
 import { isValidCnpj, isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
@@ -182,6 +183,14 @@ authRouter.post(
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: firstError(parsed.error) });
     const email = parsed.data.email.toLowerCase();
+    try {
+      await validateRegistrationEmail(email);
+    } catch (err: any) {
+      if (err instanceof AccountGuardError) {
+        return res.status(err.status).json({ message: err.message });
+      }
+      throw err;
+    }
     if (await User.exists({ email })) return res.status(409).json({ message: 'E-mail já cadastrado' });
     const user = await User.create({
       name: parsed.data.name,
@@ -229,6 +238,16 @@ authRouter.patch(
     user.name = parsed.data.name;
     user.nickname = parsed.data.nickname;
     user.city = parsed.data.city;
+    if (parsed.data.phone) {
+      try {
+        parsed.data.phone = validateRegistrationPhone(parsed.data.phone);
+      } catch (err: any) {
+        if (err instanceof AccountGuardError) {
+          return res.status(err.status).json({ message: err.message });
+        }
+        throw err;
+      }
+    }
     user.phone = parsed.data.phone;
     user.bio = parsed.data.bio;
     user.accountType = parsed.data.accountType;
