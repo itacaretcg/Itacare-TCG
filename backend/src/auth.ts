@@ -4,6 +4,7 @@ import { Router, type NextFunction, type Request, type RequestHandler, type Resp
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { AccountGuardError, validateRegistrationEmail, validateRegistrationPhone } from './accountGuard.js';
+import { recordRegistration } from './securitySentinel.js';
 import { config } from './config.js';
 import { isValidCnpj, isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
@@ -187,6 +188,12 @@ authRouter.post(
       await validateRegistrationEmail(email);
     } catch (err: any) {
       if (err instanceof AccountGuardError) {
+        recordRegistration({
+          email,
+          phone: '',
+          ip: req.ip ?? 'unknown',
+          blockedReason: err.message,
+        });
         return res.status(err.status).json({ message: err.message });
       }
       throw err;
@@ -196,6 +203,11 @@ authRouter.post(
       name: parsed.data.name,
       email,
       passwordHash: await hashPassword(parsed.data.password),
+    });
+    recordRegistration({
+      email: user.email,
+      phone: user.phone || '',
+      ip: req.ip ?? 'unknown',
     });
     startSession(res, user);
     void mails.userWelcome(user.name, user.email);

@@ -19,6 +19,7 @@ import {
   requireAuth,
   searchLimiter,
 } from './auth.js';
+import { executeAutoQuarantine } from './securitySentinel.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
 import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
@@ -105,6 +106,23 @@ app.use(loadUser);
 app.use('/api/auth', authRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/payments', paymentsRouter);
+
+app.post('/api/internal/security/quarantine', async (req, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const expectedToken = process.env.INTERNAL_SECURITY_TOKEN || process.env.OPEN_SQUAD_STATUS_TOKEN || process.env.JWT_SECRET || '';
+
+  if (!token || !expectedToken || token !== expectedToken) {
+    return res.status(401).json({ ok: false, error: 'unauthorized' });
+  }
+
+  try {
+    const result = await executeAutoQuarantine(req.body || {});
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err?.message || 'internal_error' });
+  }
+});
 
 // Encaminha erros de handlers async para o middleware de erro.
 const wrap =
