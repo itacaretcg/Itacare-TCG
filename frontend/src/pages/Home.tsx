@@ -91,7 +91,7 @@ export default function Home() {
           <Link to="/vender" className="btn btn-gold btn-lg">Abrir minha loja</Link>
         </div>
         <div className="sell-art" aria-hidden>
-          <img src="/artes/lugia-card.jpg" alt="Lugia segurando carta de Pokémon TCG" className="sell-lugia-art" />
+          <img src="/logo.png" alt="Lugia segurando carta de Pokémon TCG" className="sell-lugia-art" />
 
         </div>
       </section>

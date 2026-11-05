@@ -4,6 +4,7 @@ import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, typ
 import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon } from '../components/Icons';
 import { StarDisplay, StarPicker } from '../components/StarRating';
 import Modal from '../components/Modal';
+import ImageZoom from '../components/ImageZoom';
 
 const STEPS: { id: Order['status']; label: string }[] = [
   { id: 'pendente', label: 'Pedido recebido' },
@@ -384,13 +385,38 @@ export default function OrderDetail() {
           </div>
         )}
 
-        <h3>Itens</h3>
+        <h3>Itens ({order.items.reduce((n, i) => n + i.qty, 0)})</h3>
         <div className="rows">
-          {order.items.map((i) => (
-            <div key={i.product} className="row-card order-item-row">
+          {order.items.map((i, idx) => (
+            <div key={`${i.product}-${idx}`} className="row-card order-item-row">
+              {i.imageUrl ? (
+                <div className="order-item-thumb">
+                  <ImageZoom
+                    src={i.imageUrl}
+                    zoomSrc={i.imageZoomUrl || i.imageUrl}
+                    alt={i.name}
+                    className="order-card-img"
+                  />
+                </div>
+              ) : null}
               <div className="row-info">
-                <strong>{i.name}</strong>
-                <span className="muted">Vendido por {i.sellerName} · {i.qty} × {brl(i.price)}</span>
+                <div className="order-item-title-row">
+                  <strong>{i.name}</strong>
+                  {i.cardNumber && (
+                    <span className="pill pill-num" title="Número da carta">
+                      #{i.cardNumber}
+                    </span>
+                  )}
+                  {i.setName && (
+                    <span className="pill pill-set" title="Coleção / Expansão">
+                      {i.setName}
+                    </span>
+                  )}
+                </div>
+                <span className="muted">
+                  Vendido por {i.sellerName} · {i.qty} × {brl(i.price)}
+                  {i.condition ? ` · ${i.condition}` : ''}
+                </span>
               </div>
               <span className="price">{brl(i.price * i.qty)}</span>
             </div>

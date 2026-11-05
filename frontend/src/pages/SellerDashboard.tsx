@@ -290,9 +290,34 @@ function SalesPanel() {
                   <p>{o.buyer?.name ?? '—'}</p>
                   {o.buyer?.phone && <p className="muted small">{o.buyer.phone}</p>}
                 </div>
-                <div>
-                  <span className="seller-order-label">Itens</span>
-                  <p>{o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</p>
+                <div className="seller-order-items-col">
+                  <span className="seller-order-label">Itens a enviar ({o.items.reduce((s, it) => s + it.qty, 0)})</span>
+                  <div className="seller-order-items-list">
+                    {o.items.map((item, idx) => (
+                      <div key={idx} className="seller-order-item-chip">
+                        {item.imageUrl && (
+                          <div className="seller-item-thumb">
+                            <ImageZoom
+                              src={item.imageUrl}
+                              zoomSrc={item.imageZoomUrl || item.imageUrl}
+                              alt={item.name}
+                              className="order-card-img-small"
+                            />
+                          </div>
+                        )}
+                        <div className="seller-item-details">
+                          <span className="seller-item-name">
+                            <strong>{item.qty}×</strong> {item.name}
+                          </span>
+                          <div className="seller-item-meta">
+                            {item.cardNumber && <span className="pill pill-num" title="Número da carta">#{item.cardNumber}</span>}
+                            {item.setName && <span className="pill pill-set" title="Coleção">{item.setName}</span>}
+                            {item.condition && <span className="pill pill-cond">{item.condition}</span>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <span className="seller-order-label">Entrega</span>

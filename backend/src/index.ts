@@ -139,15 +139,46 @@ async function attachOffers<T extends { catalogRef: string; price: number }>(ite
   });
 }
 
+async function enrichOrderItems<T extends Record<string, any>>(items: T[]): Promise<T[]> {
+  const missingProductIds = items
+    .filter((it) => !it.imageUrl || !it.cardNumber)
+    .map((it) => String(it.product))
+    .filter((id) => mongoose.isValidObjectId(id));
+
+  if (missingProductIds.length === 0) return items;
+
+  const products = await Product.find(
+    { _id: { $in: missingProductIds } },
+    'imageUrl imageZoomUrl cardNumber setName game rarity condition',
+  );
+  const prodById = new Map(products.map((p) => [String(p._id), p]));
+
+  return items.map((it) => {
+    const p = prodById.get(String(it.product));
+    return {
+      ...it,
+      cardNumber: it.cardNumber || p?.cardNumber || '',
+      setName: it.setName || p?.setName || '',
+      imageUrl: it.imageUrl || p?.imageUrl || '',
+      imageZoomUrl: it.imageZoomUrl || p?.imageZoomUrl || p?.imageUrl || '',
+      game: it.game || p?.game || 'pokemon',
+      rarity: it.rarity || p?.rarity || '',
+      condition: it.condition || p?.condition || '',
+    };
+  });
+}
+
 // Calcula o QR do Pix na hora da leitura em vez de guardar a imagem no banco: o texto
 // "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
 const presentOrder = async (doc: InstanceType<typeof Order>) => {
   const json = doc.toJSON() as unknown as ReturnType<typeof doc.toJSON> & {
     paymentGroups: { seller: string; method: string; pixPayload?: string; mpPixQrCode?: string }[];
+    items: Array<any>;
   };
   const sellerIds = [...new Set(json.paymentGroups.map((g) => g.seller))];
   const sellers = sellerIds.length ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl') : [];
   const logoBySeller = new Map(sellers.map((s) => [String(s._id), s.logoUrl]));
+  const items = await enrichOrderItems(json.items || []);
   const paymentGroups = await Promise.all(
     json.paymentGroups.map(async (g) => {
       let result: typeof g & { sellerLogoUrl: string; pixQrDataUrl?: string; mpPixQrDataUrl?: string } = {
@@ -168,7 +199,7 @@ const presentOrder = async (doc: InstanceType<typeof Order>) => {
       return result;
     }),
   );
-  return { ...json, paymentGroups };
+  return { ...json, items, paymentGroups };
 };
 
 const clampInt = (v: unknown, def: number, min: number, max: number) => {
@@ -986,6 +1017,7 @@ app.post(
     const resolvedItems: {
       product: string; name: string; price: number; qty: number; category: Category; seller: string; sellerName: string;
       sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string;
+      cardNumber: string; setName: string; imageUrl: string; imageZoomUrl: string; game: string; rarity: string; condition: string;
     }[] = [];
 
     for (const [productId, qty] of merged) {
@@ -1016,6 +1048,13 @@ app.post(
         sellerCity: seller.city,
         sellerIsOfficial: seller.isOfficial,
         sellerPixKey: seller.pixKey,
+        cardNumber: updated.cardNumber || '',
+        setName: updated.setName || '',
+        imageUrl: updated.imageUrl || '',
+        imageZoomUrl: updated.imageZoomUrl || updated.imageUrl || '',
+        game: updated.game || 'pokemon',
+        rarity: updated.rarity || '',
+        condition: updated.condition || '',
       });
     }
 
@@ -1126,6 +1165,8 @@ app.get(
   requireAuth,
   wrap(async (req, res) => {
     const orders = await Order.find({ buyer: req.currentUser!._id }).sort({ createdAt: -1 });
+    const allItems = orders.flatMap((o) => o.items);
+    await enrichOrderItems(allItems as any[]);
     res.json(orders.map((o) => o.toJSON()));
   }),
 );
@@ -1157,6 +1198,8 @@ app.get(
     const orders = await Order.find({ 'paymentGroups.seller': seller._id, status: { $ne: 'cancelado' } })
       .sort({ createdAt: -1 })
       .limit(50);
+    const allItems = orders.flatMap((o) => o.items);
+    await enrichOrderItems(allItems as any[]);
     const settings = await getSettings();
     const buyerIds = [...new Set(orders.map((o) => String(o.buyer)))];
     const buyers = buyerIds.length ? await User.find({ _id: { $in: buyerIds } }, 'name email phone city address') : [];
@@ -1194,7 +1237,19 @@ app.get(
             : null,
           items: o.items
             .filter((i) => String(i.seller) === String(seller._id))
-            .map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+            .map((i) => ({
+              product: String(i.product),
+              name: i.name,
+              qty: i.qty,
+              price: i.price,
+              cardNumber: i.cardNumber || '',
+              setName: i.setName || '',
+              imageUrl: i.imageUrl || '',
+              imageZoomUrl: i.imageZoomUrl || '',
+              rarity: i.rarity || '',
+              condition: i.condition || '',
+              game: i.game || 'pokemon',
+            })),
           group: {
             method: group.method,
             status: group.status,
@@ -1627,6 +1682,8 @@ app.get(
   '/api/admin/orders',
   wrap(async (_req, res) => {
     const orders = await Order.find().sort({ createdAt: -1 }).limit(500).populate('buyer', 'name email');
+    const allItems = orders.flatMap((o) => o.items);
+    await enrichOrderItems(allItems as any[]);
     res.json(orders.map((o) => o.toJSON()));
   }),
 );
@@ -1645,7 +1702,21 @@ app.post(
       const p = byId.get(it.productId);
       if (!p) return res.status(400).json({ message: 'Produto não encontrado' });
       const seller = p.seller as unknown as { _id: unknown; name: string };
-      lines.push({ product: p._id, name: p.name, price: it.price ?? p.price, qty: it.qty, seller: seller._id, sellerName: seller.name });
+      lines.push({
+        product: p._id,
+        name: p.name,
+        price: it.price ?? p.price,
+        qty: it.qty,
+        seller: seller._id,
+        sellerName: seller.name,
+        cardNumber: p.cardNumber || '',
+        setName: p.setName || '',
+        imageUrl: p.imageUrl || '',
+        imageZoomUrl: p.imageZoomUrl || p.imageUrl || '',
+        game: p.game || 'pokemon',
+        rarity: p.rarity || '',
+        condition: p.condition || '',
+      });
     }
 
     // Mesma baixa atômica do checkout: se faltar estoque em alguma linha, desfaz as anteriores.

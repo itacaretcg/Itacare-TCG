@@ -168,6 +168,13 @@ const orderItemSchema = new Schema(
     // Snapshot da categoria no momento da compra — decide se o item entra na conta de comissão
     // (ver commission.ts); pedidos antigos sem esse campo são tratados como 'single' (sem taxa).
     category: { type: String, enum: CATEGORIES, default: 'single' },
+    cardNumber: { type: String, default: '', trim: true },
+    setName: { type: String, default: '', trim: true },
+    imageUrl: { type: String, default: '' },
+    imageZoomUrl: { type: String, default: '' },
+    game: { type: String, default: 'pokemon' },
+    rarity: { type: String, default: '' },
+    condition: { type: String, default: '' },
   },
   { _id: false },
 );

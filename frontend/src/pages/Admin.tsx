@@ -282,10 +282,30 @@ function OrderTable({
                   <tr className="admin-order-detail">
                     <td colSpan={8}>
                       <div className="admin-order-detail-inner">
-                        <ul>
+                        <ul className="admin-order-items-list">
                           {o.items.map((item, i) => (
-                            <li key={i}>
-                              <span className="order-item-name">{item.qty}× {item.name}</span>
+                            <li key={i} className="admin-order-item-li">
+                              {item.imageUrl && (
+                                <div className="admin-order-item-thumb">
+                                  <ImageZoom
+                                    src={item.imageUrl}
+                                    zoomSrc={item.imageZoomUrl || item.imageUrl}
+                                    alt={item.name}
+                                    className="order-card-img-small"
+                                  />
+                                </div>
+                              )}
+                              <div className="admin-order-item-info">
+                                <span className="order-item-name">
+                                  <strong>{item.qty}×</strong> {item.name}
+                                  {item.cardNumber && <span className="pill pill-num">#{item.cardNumber}</span>}
+                                  {item.setName && <span className="pill pill-set">{item.setName}</span>}
+                                </span>
+                                <span className="muted small">
+                                  {item.sellerName ? `Loja: ${item.sellerName} · ` : ''}{brl(item.price)} cada
+                                  {item.condition ? ` · ${item.condition}` : ''}
+                                </span>
+                              </div>
                               <strong className="order-item-price">{brl(item.price * item.qty)}</strong>
                             </li>
                           ))}

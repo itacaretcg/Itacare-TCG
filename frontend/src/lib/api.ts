@@ -414,6 +414,14 @@ export interface OrderItem {
   qty: number;
   seller: string;
   sellerName: string;
+  category?: Category;
+  cardNumber?: string;
+  setName?: string;
+  imageUrl?: string;
+  imageZoomUrl?: string;
+  rarity?: string;
+  condition?: string;
+  game?: string;
 }
 
 export type PaymentMethod = 'mercadopago' | 'pix_direto';
@@ -607,7 +615,20 @@ export interface SellerOrder {
       zip: string;
     } | null;
   } | null;
-  items: { name: string; qty: number; price: number }[];
+  items: {
+    product?: string;
+    name: string;
+    qty: number;
+    price: number;
+    cardNumber?: string;
+    setName?: string;
+    imageUrl?: string;
+    imageZoomUrl?: string;
+    category?: Category;
+    rarity?: string;
+    condition?: string;
+    game?: string;
+  }[];
   group: {
     method: PaymentMethod;
     status: PaymentStatus;
