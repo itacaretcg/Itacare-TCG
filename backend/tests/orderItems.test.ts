@@ -43,3 +43,4 @@ test('Order item schema supports cardNumber, setName, and image fields', () => {
   assert.equal(item.rarity, 'double-rare');
   assert.equal(item.condition, 'NM');
 });
+
