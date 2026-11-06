@@ -7,3 +7,4 @@ test('bahiaDay formats current date in America/Bahia as YYYY-MM-DD', () => {
   const day = bahiaDay(d);
   assert.equal(day, '2026-11-06');
 });
+

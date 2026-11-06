@@ -1665,7 +1665,6 @@ function AdminPanel() {
   const [analyticsDays, setAnalyticsDays] = useState(30);
   const [analyticsData, setAnalyticsData] = useState<AnalyticsSummary | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
-  const [analyticsSeeding, setAnalyticsSeeding] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
   const adminTopRef = useRef<HTMLElement>(null);
@@ -1736,36 +1735,6 @@ function AdminPanel() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, analyticsDays]);
-
-  const handleSeedAnalytics = async () => {
-    setAnalyticsSeeding(true);
-    setError('');
-    setNotice('');
-    try {
-      await api.adminSeedDemoAnalytics();
-      setNotice('Dados de exemplo do Analytics gerados com sucesso!');
-      await loadAnalytics(analyticsDays);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAnalyticsSeeding(false);
-    }
-  };
-
-  const handleClearAnalytics = async () => {
-    setAnalyticsSeeding(true);
-    setError('');
-    setNotice('');
-    try {
-      await api.adminClearDemoAnalytics();
-      setNotice('Dados de exemplo do Analytics removidos.');
-      await loadAnalytics(analyticsDays);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAnalyticsSeeding(false);
-    }
-  };
 
   useEffect(() => setQuery(''), [tab]);
 
@@ -2146,32 +2115,6 @@ function AdminPanel() {
                           {r.label}
                         </button>
                       ))}
-                    </div>
-                  </div>
-
-                  <div className="analytics-dev-bar">
-                    <span className="muted" style={{ fontSize: '0.82rem' }}>
-                      Ambiente de testes (sem cookies de rastreio):
-                    </span>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button
-                        type="button"
-                        className="table-btn"
-                        disabled={analyticsSeeding}
-                        onClick={handleSeedAnalytics}
-                        title="Preenche visitas e visualizações sintéticas para teste"
-                      >
-                        {analyticsSeeding ? 'Gerando…' : '✨ Gerar dados de exemplo'}
-                      </button>
-                      <button
-                        type="button"
-                        className="table-btn danger"
-                        disabled={analyticsSeeding}
-                        onClick={handleClearAnalytics}
-                        title="Remove os dados de exemplo gerados"
-                      >
-                        Limpar dados
-                      </button>
                     </div>
                   </div>
                 </div>
