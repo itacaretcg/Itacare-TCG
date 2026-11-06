@@ -2435,11 +2435,15 @@ app.get('/sitemap.xml', async (_req, res) => {
   }
 });
 
-// Suporte a arquivo de verificação do Google Search Console (ex: /google123456789.html)
-app.get('/google:code.html', (req, res, next) => {
-  const code = req.params.code;
-  if (!code || !/^[a-zA-Z0-9_-]+$/.test(code)) return next();
-  res.type('text/plain').send(`google-site-verification: google${code}.html`);
+// Verificação do Google Search Console: responde estritamente ao arquivo real do proprietário
+app.get('/googlebbf20ab6fb0606b3.html', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send('google-site-verification: googlebbf20ab6fb0606b3.html\n');
+});
+
+// Rejeita com 404 qualquer outro arquivo google*.html para evitar testes de wildcard do Googlebot
+app.get('/google*.html', (_req, res) => {
+  res.status(404).send('Not found');
 });
 
 // Serve o frontend React SPA (em produção ou quando buildado em dist)
