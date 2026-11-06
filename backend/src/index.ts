@@ -2364,6 +2364,84 @@ app.delete(
   }),
 );
 
+// Helpers de escape para injeção de SEO no HTML e XML
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Endpoint dinâmico de sitemap.xml com produtos ativos e lojas cadastradas
+app.get('/sitemap.xml', async (_req, res) => {
+  try {
+    const baseUrl = 'https://itacaretcg.com.br';
+    const now = new Date().toISOString().split('T')[0];
+
+    const staticPages = [
+      { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily' },
+      { loc: `${baseUrl}/produtos`, priority: '0.9', changefreq: 'daily' },
+      { loc: `${baseUrl}/busca`, priority: '0.8', changefreq: 'daily' },
+      { loc: `${baseUrl}/vender`, priority: '0.8', changefreq: 'weekly' },
+      { loc: `${baseUrl}/entrega`, priority: '0.7', changefreq: 'monthly' },
+      { loc: `${baseUrl}/sobre`, priority: '0.6', changefreq: 'monthly' },
+      { loc: `${baseUrl}/termos`, priority: '0.4', changefreq: 'monthly' },
+      { loc: `${baseUrl}/privacidade`, priority: '0.4', changefreq: 'monthly' },
+      { loc: `${baseUrl}/cookies`, priority: '0.4', changefreq: 'monthly' },
+    ];
+
+    const [products, sellers] = await Promise.all([
+      Product.find({ status: 'ativo' }).select('_id updatedAt createdAt').sort({ updatedAt: -1 }).limit(5000).lean(),
+      Seller.find().select('_id updatedAt createdAt').sort({ updatedAt: -1 }).limit(500).lean(),
+    ]);
+
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+
+    for (const p of staticPages) {
+      xml += '  <url>\n';
+      xml += `    <loc>${p.loc}</loc>\n`;
+      xml += `    <lastmod>${now}</lastmod>\n`;
+      xml += `    <changefreq>${p.changefreq}</changefreq>\n`;
+      xml += `    <priority>${p.priority}</priority>\n`;
+      xml += '  </url>\n';
+    }
+
+    for (const prod of products) {
+      const date = (prod.updatedAt || prod.createdAt || new Date()).toISOString().split('T')[0];
+      xml += '  <url>\n';
+      xml += `    <loc>${baseUrl}/produtos/${prod._id}</loc>\n`;
+      xml += `    <lastmod>${date}</lastmod>\n`;
+      xml += '    <changefreq>weekly</changefreq>\n';
+      xml += '    <priority>0.8</priority>\n';
+      xml += '  </url>\n';
+    }
+
+    for (const s of sellers) {
+      const date = (s.updatedAt || s.createdAt || new Date()).toISOString().split('T')[0];
+      xml += '  <url>\n';
+      xml += `    <loc>${baseUrl}/loja/${s._id}</loc>\n`;
+      xml += `    <lastmod>${date}</lastmod>\n`;
+      xml += '    <changefreq>weekly</changefreq>\n';
+      xml += '    <priority>0.7</priority>\n';
+      xml += '  </url>\n';
+    }
+
+    xml += '</urlset>';
+
+    res.header('Content-Type', 'application/xml; charset=utf-8');
+    res.header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    res.send(xml);
+  } catch (err) {
+    console.error('[sitemap] Falha ao gerar sitemap dinâmico:', err);
+    res.status(500).send('Erro ao gerar sitemap');
+  }
+});
+
+// Suporte a arquivo de verificação do Google Search Console (ex: /google123456789.html)
+app.get('/google:code.html', (req, res, next) => {
+  const code = req.params.code;
+  if (!code || !/^[a-zA-Z0-9_-]+$/.test(code)) return next();
+  res.type('text/plain').send(`google-site-verification: google${code}.html`);
+});
+
 // Serve o frontend React SPA (em produção ou quando buildado em dist)
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2380,13 +2458,103 @@ if (fs.existsSync(frontendDist)) {
       },
     }),
   );
-  app.get('*', (req, res, next) => {
+  app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
-    res.sendFile(path.join(frontendDist, 'index.html'), {
-      headers: {
-        'Cache-Control': 'public, max-age=0, must-revalidate',
-      },
-    });
+    const indexPath = path.join(frontendDist, 'index.html');
+    if (!fs.existsSync(indexPath)) return next();
+
+    try {
+      let html = await fs.promises.readFile(indexPath, 'utf-8');
+
+      // Se configurado no Render via GOOGLE_SITE_VERIFICATION, injeta na meta tag
+      const googleVerification = process.env.GOOGLE_SITE_VERIFICATION;
+      if (googleVerification) {
+        html = html.replace(
+          /<meta name="google-site-verification" content=".*?" \/>/,
+          `<meta name="google-site-verification" content="${escapeHtml(googleVerification)}" />`,
+        );
+      }
+
+      // Injeção dinâmica de SEO para Produtos (/produtos/:id)
+      if (req.path.startsWith('/produtos/')) {
+        const prodId = req.path.replace('/produtos/', '').split('/')[0]?.split('?')[0];
+        if (mongoose.isValidObjectId(prodId)) {
+          const prod = await Product.findById(prodId).populate('seller', 'name').lean();
+          if (prod) {
+            const sellerName = (prod.seller as { name?: string })?.name || 'Itacaré TCG';
+            const pageTitle = `${prod.name} | Itacaré TCG`;
+            const pageDesc = `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
+            const pageImg = prod.imageUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
+            const pageUrl = `https://itacaretcg.com.br/produtos/${prod._id}`;
+
+            html = html
+              .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
+              .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
+              .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
+              .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
+              .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
+              .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
+              .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
+              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${pageImg}" />`)
+              .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}" />`)
+              .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}" />`)
+              .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${pageImg}" />`);
+
+            const schemaProduct = {
+              '@context': 'https://schema.org',
+              '@type': 'Product',
+              name: prod.name,
+              image: [pageImg],
+              description: prod.description || pageDesc,
+              category: prod.category,
+              offers: {
+                '@type': 'Offer',
+                url: pageUrl,
+                priceCurrency: 'BRL',
+                price: prod.price.toFixed(2),
+                availability: prod.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                seller: {
+                  '@type': 'Organization',
+                  name: sellerName,
+                },
+              },
+            };
+            html = html.replace('</head>', `    <script type="application/ld+json">${JSON.stringify(schemaProduct)}</script>\n  </head>`);
+          }
+        }
+      }
+
+      // Injeção dinâmica de SEO para Lojas (/loja/:id)
+      if (req.path.startsWith('/loja/')) {
+        const sellerId = req.path.replace('/loja/', '').split('/')[0]?.split('?')[0];
+        if (mongoose.isValidObjectId(sellerId)) {
+          const s = await Seller.findById(sellerId).lean();
+          if (s) {
+            const pageTitle = `Loja ${s.name} | Itacaré TCG`;
+            const pageDesc = s.bio || `Confira todos os cards e produtos da loja ${s.name} (${s.city}) no Itacaré TCG.`;
+            const pageUrl = `https://itacaretcg.com.br/loja/${s._id}`;
+            const pageImg = s.logoUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
+
+            html = html
+              .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
+              .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
+              .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
+              .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
+              .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
+              .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
+              .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
+              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${pageImg}" />`);
+          }
+        }
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+      res.send(html);
+    } catch (err) {
+      console.error('[seo] Erro ao servir index.html dinâmico:', err);
+      res.sendFile(indexPath);
+    }
   });
 }
 

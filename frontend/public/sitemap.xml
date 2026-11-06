@@ -11,28 +11,38 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://itacaretcg.com.br/busca</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://itacaretcg.com.br/vender</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://itacaretcg.com.br/sobre</loc>
+    <loc>https://itacaretcg.com.br/entrega</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://itacaretcg.com.br/termos-de-uso</loc>
+    <loc>https://itacaretcg.com.br/sobre</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://itacaretcg.com.br/termos</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://itacaretcg.com.br/privacidade</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://itacaretcg.com.br/politica-cookies</loc>
+    <loc>https://itacaretcg.com.br/cookies</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
   </url>
 </urlset>

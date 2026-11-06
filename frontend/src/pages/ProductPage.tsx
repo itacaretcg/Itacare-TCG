@@ -25,6 +25,7 @@ export default function ProductPage() {
 
   useEffect(() => {
     if (!product) return;
+    document.title = `${product.name} | Itacaré TCG`;
     api
       .products({ category: product.category, limit: 5 })
       .then((r) => setRelated(r.items.filter((p) => p.id !== product.id).slice(0, 4)))

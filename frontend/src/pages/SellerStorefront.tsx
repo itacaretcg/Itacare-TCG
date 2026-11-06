@@ -48,7 +48,10 @@ export default function SellerStorefront() {
 
   // Header/bio/estatísticas vêm de um fetch só (não precisa de paginação pra isso).
   useEffect(() => {
-    api.sellerStorefront(id).then(setStore).catch((e: Error) => setStoreError(e.message));
+    api.sellerStorefront(id).then((s) => {
+      setStore(s);
+      if (s?.name) document.title = `${s.name} | Loja no Itacaré TCG`;
+    }).catch((e: Error) => setStoreError(e.message));
   }, [id]);
 
   // A grade de produtos usa o mesmo endpoint paginado/filtrável do catálogo geral, só que
