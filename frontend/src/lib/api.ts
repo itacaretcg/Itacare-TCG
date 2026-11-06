@@ -519,7 +519,7 @@ export interface AdminProductInput {
   imageZoomUrl: string;
   catalogRef: string;
   stock: number;
-  seller: string;
+  seller?: string;
   status: ProductStatus;
 }
 

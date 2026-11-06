@@ -500,10 +500,12 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
  * prontos, só falta preço/estoque/descrição) ou, pra produto lacrado, sobe uma foto própria. */
 function SellerProductModal({
   product,
+  seller,
   onSaved,
   onClose,
 }: {
   product: Product | null;
+  seller: Seller;
   onSaved: (p: Product) => void;
   onClose: () => void;
 }) {
@@ -816,6 +818,15 @@ function SellerProductModal({
           </div>
           <label className="admin-field">Estoque
             <input type="number" required min={1} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
+          </label>
+          <label className="admin-field">Vendedor
+            <input
+              type="text"
+              readOnly
+              disabled
+              value={`${seller.name} (Sua loja)`}
+              title="O vendedor do anúncio é a sua própria loja"
+            />
           </label>
 
           <div className="admin-field wide product-image-field">
@@ -1157,6 +1168,7 @@ export default function SellerDashboard() {
       {editing && (
         <SellerProductModal
           product={editing === 'new' ? null : editing}
+          seller={seller}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             const isNew = editing === 'new';

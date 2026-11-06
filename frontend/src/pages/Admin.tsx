@@ -516,6 +516,8 @@ function ProductModal({
   onClose: () => void;
   onDelete?: (p: Product) => void;
 }) {
+  const { user } = useAuth();
+  const officialSeller = sellers.find((s) => s.isOfficial) ?? (user?.email ? sellers.find((s) => s.email === user.email) : undefined) ?? sellers[0];
   const [form, setForm] = useState<AdminProductInput>(() =>
     product
       ? {
@@ -549,7 +551,7 @@ function ProductModal({
           imageZoomUrl: '',
           catalogRef: '',
           stock: 1,
-          seller: sellers[0]?.id ?? '',
+          seller: officialSeller?.id ?? '',
           status: 'ativo',
         },
   );
@@ -837,9 +839,17 @@ function ProductModal({
             <input type="number" required min={0} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
           </label>
           <label className="admin-field">Vendedor
-            <select required value={form.seller} onChange={(e) => set('seller', e.target.value)}>
-              {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <input
+              type="text"
+              readOnly
+              disabled
+              value={
+                product
+                  ? (sellers.find((s) => s.id === form.seller)?.name || product.seller || 'Loja')
+                  : `${officialSeller?.name ?? 'Loja Oficial'} (Sua loja)`
+              }
+              title="O vendedor do anúncio é a sua própria loja"
+            />
           </label>
           <label className="admin-field">Status
             <select value={form.status} onChange={(e) => set('status', e.target.value as ProductStatus)}>

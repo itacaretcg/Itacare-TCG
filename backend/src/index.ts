@@ -1743,7 +1743,7 @@ const manualSaleSchema = z.object({
 });
 
 const adminProductSchema = productSchema.extend({
-  seller: z.string().refine((v) => mongoose.isValidObjectId(v), 'Vendedor inválido'),
+  seller: z.string().refine((v) => mongoose.isValidObjectId(v), 'Vendedor inválido').optional(),
   status: z.enum(PRODUCT_STATUSES).default('ativo'),
 });
 
@@ -2217,8 +2217,9 @@ app.post(
   wrap(async (req, res) => {
     const parsed = adminProductSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
-    const seller = await Seller.findById(parsed.data.seller);
-    if (!seller) return res.status(400).json({ message: 'Vendedor não encontrado' });
+    const own = (await ownSeller(req)) ?? (await Seller.findOne({ isOfficial: true }));
+    const seller = own ?? (parsed.data.seller ? await Seller.findById(parsed.data.seller) : null);
+    if (!seller) return res.status(400).json({ message: 'Vendedor oficial não encontrado. Configure sua loja antes de criar produtos.' });
     const product = await Product.create({ ...parsed.data, seller: seller._id });
     res.status(201).json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
