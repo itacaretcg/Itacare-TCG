@@ -3408,3 +3408,119 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   color: #ffffff;
   transform: scale(1.02);
 }
+
+/* ---------- Admin Analytics ---------- */
+.analytics-dev-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+.analytics-chart-wrapper {
+  margin-top: 12px;
+}
+.analytics-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-dot.dot-views {
+  background: #1f6aa5;
+}
+.legend-dot.dot-visitors {
+  background: #3aa66a;
+}
+.legend-tooltip {
+  margin-left: auto;
+  font-size: 0.82rem;
+  background: #eef6fc;
+  color: var(--blue-dark);
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid #d5e3ee;
+}
+.analytics-svg {
+  width: 100%;
+  height: 240px;
+  display: block;
+}
+.analytics-empty-chart {
+  padding: 40px 16px;
+  text-align: center;
+}
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 900px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.analytics-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.analytics-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.analytics-bar-path {
+  width: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analytics-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #eef2f6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.analytics-bar-fill {
+  height: 100%;
+  background: #1f6aa5;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.analytics-bar-fill.fill-game {
+  background: linear-gradient(90deg, #1f6aa5, #3aa66a);
+}
+.analytics-bar-val {
+  width: 80px;
+  text-align: right;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--muted);
+}

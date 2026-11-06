@@ -414,6 +414,31 @@ const settingsSchema = new Schema(
 );
 export const Settings = model('Settings', settingsSchema);
 
+// Contagem anônima de páginas vistas por dia (sem dados pessoais).
+const pageViewSchema = new Schema({
+  day: { type: String, required: true },
+  path: { type: String, required: true },
+  views: { type: Number, default: 0 },
+  // Marca registros gerados pelo botão "dados de exemplo" pra dar pra limpar depois.
+  demo: { type: Boolean, default: false },
+});
+pageViewSchema.index({ day: 1, path: 1 }, { unique: true });
+
+// Um registro por visitante (id aleatório do navegador) por dia — para contar visitantes únicos.
+const visitorSchema = new Schema(
+  {
+    day: { type: String, required: true },
+    vid: { type: String, required: true },
+    demo: { type: Boolean, default: false },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+visitorSchema.index({ day: 1, vid: 1 }, { unique: true });
+visitorSchema.index({ createdAt: 1 }, { expireAfterSeconds: 120 * 24 * 3600 });
+
+export const PageView = model('PageView', pageViewSchema);
+export const Visitor = model('Visitor', visitorSchema);
+
 export type UserDoc = InstanceType<typeof User>;
 export type ProductDoc = InstanceType<typeof Product>;
 export type OrderDoc = InstanceType<typeof Order>;

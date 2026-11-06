@@ -27,12 +27,13 @@ import {
   type ProductStatus,
   type Rarity,
   type WithdrawalRequest,
+  type AnalyticsSummary,
   RARITY_CLASS,
   TOP_GAMES,
   EXTENDED_GAMES,
   GAME_CARD_ATTRIBUTES,
 } from '../lib/api';
-import { BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
+import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -41,8 +42,8 @@ import CatalogPicker from '../components/CatalogPicker';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
 
-type Tab = 'dashboard' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'config';
-const ADMIN_TABS: Tab[] = ['dashboard', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'config'];
+type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'config';
+const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'config'];
 type ProductFilter = ProductStatus | 'todos';
 type OrderFilter = OrderStatus | 'todos';
 type ChannelFilter = 'todos' | 'online' | 'manual';
@@ -137,6 +138,135 @@ function Chart({ kind, values, labels }: { kind: 'line' | 'bars'; values: number
         </text>
       ))}
     </svg>
+  );
+}
+
+function AnalyticsChart({ series }: { series: { day: string; views: number; visitors: number }[] }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  if (!series || series.length === 0 || series.every((s) => s.views === 0 && s.visitors === 0)) {
+    return (
+      <div className="analytics-empty-chart">
+        <p className="muted">Nenhuma visita registrada no período selecionado.</p>
+      </div>
+    );
+  }
+
+  const W = 640;
+  const H = 220;
+  const padL = 36;
+  const padR = 20;
+  const padT = 18;
+  const padB = 30;
+
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  const maxVal = Math.max(...series.map((s) => Math.max(s.views, s.visitors)), 5);
+  const niceMax = Math.ceil(maxVal * 1.15);
+
+  const xStep = series.length > 1 ? chartW / (series.length - 1) : chartW;
+  const getX = (i: number) => padL + i * xStep;
+  const getY = (val: number) => padT + chartH - (val / niceMax) * chartH;
+
+  const viewPoints = series.map((s, i) => ({ x: getX(i), y: getY(s.views) }));
+  const visitorPoints = series.map((s, i) => ({ x: getX(i), y: getY(s.visitors) }));
+
+  const viewsLinePath = viewPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const visitorsLinePath = visitorPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+
+  const viewsAreaPath = `${viewsLinePath} L ${getX(series.length - 1).toFixed(1)} ${(padT + chartH).toFixed(1)} L ${getX(0).toFixed(1)} ${(padT + chartH).toFixed(1)} Z`;
+  const visitorsAreaPath = `${visitorsLinePath} L ${getX(series.length - 1).toFixed(1)} ${(padT + chartH).toFixed(1)} L ${getX(0).toFixed(1)} ${(padT + chartH).toFixed(1)} Z`;
+
+  const gridSteps = [0, 0.25, 0.5, 0.75, 1];
+  const stepLabel = series.length > 30 ? 5 : series.length > 14 ? 3 : 1;
+
+  const hovered = hoveredIdx !== null ? series[hoveredIdx] : null;
+  const hoveredX = hoveredIdx !== null ? getX(hoveredIdx) : 0;
+
+  return (
+    <div className="analytics-chart-wrapper">
+      <div className="analytics-chart-legend">
+        <span className="legend-item"><span className="legend-dot dot-views" /> Visualizações</span>
+        <span className="legend-item"><span className="legend-dot dot-visitors" /> Visitantes únicos</span>
+        {hovered && (
+          <span className="legend-tooltip">
+            <strong>{hovered.day.split('-').slice(1).reverse().join('/')}</strong>: {hovered.views} views · {hovered.visitors} visitantes
+          </span>
+        )}
+      </div>
+
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="analytics-svg"
+        preserveAspectRatio="none"
+        onMouseLeave={() => setHoveredIdx(null)}
+      >
+        <defs>
+          <linearGradient id="gradViews" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1f6aa5" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#1f6aa5" stopOpacity="0.02" />
+          </linearGradient>
+          <linearGradient id="gradVisitors" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3aa66a" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#3aa66a" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {gridSteps.map((pct, idx) => {
+          const y = padT + chartH * (1 - pct);
+          const val = Math.round(niceMax * pct);
+          return (
+            <g key={idx}>
+              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="rgba(0,0,0,0.06)" strokeDasharray="3 3" />
+              <text x={padL - 6} y={y + 3.5} textAnchor="end" fontSize="9" fill="#8a96a1">{val}</text>
+            </g>
+          );
+        })}
+
+        <path d={viewsAreaPath} fill="url(#gradViews)" />
+        <path d={visitorsAreaPath} fill="url(#gradVisitors)" />
+
+        <path d={viewsLinePath} fill="none" stroke="#1f6aa5" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={visitorsLinePath} fill="none" stroke="#3aa66a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+
+        {hoveredIdx !== null && (
+          <g>
+            <line x1={hoveredX} y1={padT} x2={hoveredX} y2={padT + chartH} stroke="#64748b" strokeDasharray="2 2" strokeWidth="1.2" />
+            <circle cx={hoveredX} cy={getY(series[hoveredIdx].views)} r="4.5" fill="#1f6aa5" stroke="#fff" strokeWidth="1.5" />
+            <circle cx={hoveredX} cy={getY(series[hoveredIdx].visitors)} r="4.5" fill="#3aa66a" stroke="#fff" strokeWidth="1.5" />
+          </g>
+        )}
+
+        {series.map((s, i) => {
+          if (i % stepLabel !== 0 && i !== series.length - 1) return null;
+          const x = getX(i);
+          const label = s.day.split('-').slice(1).reverse().join('/');
+          return (
+            <text key={i} x={x} y={H - 8} textAnchor="middle" fontSize="9" fill="#8a96a1">
+              {label}
+            </text>
+          );
+        })}
+
+        {series.map((_, i) => {
+          const x = getX(i);
+          const halfStep = xStep / 2;
+          return (
+            <rect
+              key={i}
+              x={x - halfStep}
+              y={padT}
+              width={xStep}
+              height={chartH}
+              fill="transparent"
+              onMouseEnter={() => setHoveredIdx(i)}
+              style={{ cursor: 'pointer' }}
+            />
+          );
+        })}
+      </svg>
+    </div>
   );
 }
 
@@ -1532,6 +1662,10 @@ function AdminPanel() {
   };
   const [selling, setSelling] = useState(false);
   const [openUser, setOpenUser] = useState<string | null>(null);
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsSummary | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsSeeding, setAnalyticsSeeding] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
   const adminTopRef = useRef<HTMLElement>(null);
@@ -1583,6 +1717,55 @@ function AdminPanel() {
       .finally(() => setLoaded(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loadAnalytics = async (days = analyticsDays) => {
+    setAnalyticsLoading(true);
+    try {
+      const data = await api.adminAnalyticsSummary(days);
+      setAnalyticsData(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'analytics') {
+      loadAnalytics(analyticsDays);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, analyticsDays]);
+
+  const handleSeedAnalytics = async () => {
+    setAnalyticsSeeding(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.adminSeedDemoAnalytics();
+      setNotice('Dados de exemplo do Analytics gerados com sucesso!');
+      await loadAnalytics(analyticsDays);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnalyticsSeeding(false);
+    }
+  };
+
+  const handleClearAnalytics = async () => {
+    setAnalyticsSeeding(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.adminClearDemoAnalytics();
+      setNotice('Dados de exemplo do Analytics removidos.');
+      await loadAnalytics(analyticsDays);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnalyticsSeeding(false);
+    }
+  };
 
   useEffect(() => setQuery(''), [tab]);
 
@@ -1786,6 +1969,7 @@ function AdminPanel() {
 
   const nav: { id: Tab; label: string; icon: ReactNode; badge?: number }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <GridIcon /> },
+    { id: 'analytics', label: 'Analytics', icon: <BarChartIcon /> },
     { id: 'produtos', label: 'Produtos', icon: <TagIcon />, badge: pendingProducts.length },
     { id: 'pedidos', label: 'Pedidos', icon: <PackageIcon />, badge: pendingOrders.length },
     { id: 'vendedores', label: 'Vendedores', icon: <ShopIcon /> },
@@ -1795,6 +1979,7 @@ function AdminPanel() {
 
   const searchPlaceholder: Record<Tab, string> = {
     dashboard: '',
+    analytics: '',
     produtos: 'Buscar por nome, edição, raridade, vendedor...',
     pedidos: 'Buscar código, cliente, item ou rastreio...',
     vendedores: 'Buscar vendedor, e-mail ou cidade...',
@@ -1802,7 +1987,7 @@ function AdminPanel() {
     config: '',
   };
 
-  const search = tab !== 'dashboard' && tab !== 'config' && (
+  const search = tab !== 'dashboard' && tab !== 'analytics' && tab !== 'config' && (
     <form className="admin-search-form" onSubmit={(e) => e.preventDefault()} role="search">
       <div className="admin-search-box">
         <input
@@ -1930,6 +2115,180 @@ function AdminPanel() {
                   </div>
                   <OrderTable rows={orders.slice(0, 5)} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
                 </div>
+              </>
+            )}
+
+            {loaded && tab === 'analytics' && (
+              <>
+                <div className="panel" style={{ marginBottom: 16 }}>
+                  <div className="panel-head" style={{ flexWrap: 'wrap', gap: 12 }}>
+                    <div>
+                      <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <BarChartIcon /> Analytics e Métricas da Plataforma
+                      </h3>
+                      <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.85rem' }}>
+                        Acompanhe acessos anônimos, visitantes únicos e faturamento por TCG em tempo real.
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {[
+                        { label: '7 dias', value: 7 },
+                        { label: '30 dias', value: 30 },
+                        { label: '90 dias', value: 90 },
+                      ].map((r) => (
+                        <button
+                          key={r.value}
+                          type="button"
+                          className={`table-btn${analyticsDays === r.value ? ' ok' : ''}`}
+                          style={{ fontWeight: analyticsDays === r.value ? 600 : 400, padding: '6px 12px' }}
+                          onClick={() => setAnalyticsDays(r.value)}
+                        >
+                          {r.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="analytics-dev-bar">
+                    <span className="muted" style={{ fontSize: '0.82rem' }}>
+                      Ambiente de testes (sem cookies de rastreio):
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="table-btn"
+                        disabled={analyticsSeeding}
+                        onClick={handleSeedAnalytics}
+                        title="Preenche visitas e visualizações sintéticas para teste"
+                      >
+                        {analyticsSeeding ? 'Gerando…' : '✨ Gerar dados de exemplo'}
+                      </button>
+                      <button
+                        type="button"
+                        className="table-btn danger"
+                        disabled={analyticsSeeding}
+                        onClick={handleClearAnalytics}
+                        title="Remove os dados de exemplo gerados"
+                      >
+                        Limpar dados
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {analyticsLoading && !analyticsData && (
+                  <p className="empty">Carregando métricas de analytics…</p>
+                )}
+
+                {analyticsData && (
+                  <>
+                    <div className="stats">
+                      <Stat
+                        label="Páginas vistas"
+                        display={analyticsData.totals.views.toLocaleString('pt-BR')}
+                        dot="#1f6aa5"
+                        hint={`últimos ${analyticsDays} dias`}
+                      >
+                        <p className="stat-note">Tráfego total registrado</p>
+                      </Stat>
+                      <Stat
+                        label="Visitantes únicos"
+                        display={analyticsData.totals.uniqueVisitors.toLocaleString('pt-BR')}
+                        dot="#3aa66a"
+                        hint="dispositivos únicos"
+                      >
+                        <p className="stat-note">Anônimo · sem cookies</p>
+                      </Stat>
+                      <Stat
+                        label="Usuários ativos"
+                        display={analyticsData.platform.activeUsers.toLocaleString('pt-BR')}
+                        dot="#e0a95f"
+                        hint="no período"
+                      >
+                        <p className="stat-note">
+                          de {analyticsData.platform.totalUsers} total · {analyticsData.platform.newUsers} novo(s)
+                        </p>
+                      </Stat>
+                      <Stat
+                        label="Receita confirmada"
+                        display={brl(analyticsData.platform.revenue.total)}
+                        dot="#ff7a2f"
+                        hint={`${analyticsData.platform.revenue.orders} pedido(s)`}
+                      >
+                        <p className="stat-note">
+                          Ticket médio: {brl(analyticsData.platform.revenue.avgTicket)}
+                        </p>
+                      </Stat>
+                    </div>
+
+                    <div className="panel" style={{ marginBottom: 16 }}>
+                      <div className="panel-head">
+                        <h3>Visitas e Visualizações Diárias</h3>
+                        <span className="muted" style={{ fontSize: '0.8rem' }}>Últimos {analyticsDays} dias</span>
+                      </div>
+                      <AnalyticsChart series={analyticsData.series} />
+                    </div>
+
+                    <div className="analytics-grid">
+                      <div className="panel">
+                        <div className="panel-head">
+                          <h3>Páginas Mais Acessadas</h3>
+                          <span className="muted" style={{ fontSize: '0.8rem' }}>Últimos {analyticsDays} dias</span>
+                        </div>
+                        {analyticsData.topPages.length === 0 ? (
+                          <p className="empty">Sem dados suficientes de navegação ainda.</p>
+                        ) : (
+                          <ul className="analytics-list">
+                            {analyticsData.topPages.map((p) => {
+                              const maxV = Math.max(1, ...analyticsData.topPages.map((x) => x.views));
+                              const pct = Math.max(4, Math.round((p.views / maxV) * 100));
+                              return (
+                                <li key={p.path} className="analytics-bar-item">
+                                  <span className="analytics-bar-path" title={p.path}>{p.path}</span>
+                                  <div className="analytics-bar-track">
+                                    <div className="analytics-bar-fill" style={{ width: `${pct}%` }} />
+                                  </div>
+                                  <span className="analytics-bar-val">{p.views.toLocaleString('pt-BR')}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="panel">
+                        <div className="panel-head">
+                          <h3>Vendas por Card Game (TCG)</h3>
+                          <span className="muted" style={{ fontSize: '0.8rem' }}>Últimos {analyticsDays} dias</span>
+                        </div>
+                        {analyticsData.platform.revenue.byGame.length === 0 ? (
+                          <p className="empty">Nenhuma venda de card game no período.</p>
+                        ) : (
+                          <ul className="analytics-list">
+                            {analyticsData.platform.revenue.byGame.map((g) => {
+                              const maxR = Math.max(1, ...analyticsData.platform.revenue.byGame.map((x) => x.revenue));
+                              const pct = Math.max(4, Math.round((g.revenue / maxR) * 100));
+                              const meta = TOP_GAMES.find((x) => x.id === g.game);
+                              const label = meta ? `${meta.icon} ${meta.label}` : g.game;
+                              return (
+                                <li key={g.game} className="analytics-bar-item">
+                                  <span className="analytics-bar-path">
+                                    <strong>{label}</strong>
+                                    <small className="muted" style={{ marginLeft: 6 }}>({g.count} itens)</small>
+                                  </span>
+                                  <div className="analytics-bar-track">
+                                    <div className="analytics-bar-fill fill-game" style={{ width: `${pct}%` }} />
+                                  </div>
+                                  <span className="analytics-bar-val">{brl(g.revenue)}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
               </>
             )}
 

@@ -185,6 +185,7 @@ export const ScaleIcon = () =>
 export const CopyIcon = () => line(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></>);
 export const CookieIcon = () =>
   line(<><path d="M20.500 13.200A8.500 8.500 0 1 1 10.800 3.500a3 3 0 0 0 4 4 3 3 0 0 0 4 4 3 3 0 0 0 1.700 1.700z" /><circle cx="9" cy="10" r="1" fill="currentColor" /><circle cx="13.500" cy="14.500" r="1" fill="currentColor" /><circle cx="9.500" cy="15.500" r="1" fill="currentColor" /></>);
+export const BarChartIcon = () => line(<path d="M12 20V10M18 20V4M6 20v-4" />, { strokeWidth: 2 });
 
 /** Círculo colorido genérico (mesmo visual do EnergyIcon) pra qualquer ícone de linha — usado nos
  * símbolos decorativos que não têm relação com tipos de Pokémon. */

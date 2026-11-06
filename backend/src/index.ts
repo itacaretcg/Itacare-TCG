@@ -60,6 +60,7 @@ import { buildPixPayload, isValidPixKey } from './pix.js';
 import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEnvio.js';
 import { recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
+import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
 
 const app = express();
 // Atrás de um proxy reverso (Render, nginx etc.), sem isso o Express vê o IP do proxy em vez do
@@ -130,6 +131,8 @@ const wrap =
   (req, res, next) => {
     fn(req, res).catch(next);
   };
+
+app.post('/api/analytics/hit', wrap(recordHit));
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -1587,6 +1590,10 @@ app.get(
     });
   }),
 );
+
+app.get('/api/admin/analytics/summary', wrap(getAnalyticsSummary));
+app.post('/api/admin/analytics/demo', wrap(seedDemoAnalytics));
+app.delete('/api/admin/analytics/demo', wrap(clearDemoAnalytics));
 
 app.get(
   '/api/admin/users',

@@ -4,6 +4,7 @@ import Scene from './components/Scene';
 import CompactHeader from './components/CompactHeader';
 import { useHeaderCompact } from './lib/headerPref';
 import BackgroundBlobs from './components/BackgroundBlobs';
+import PageTracker from './components/PageTracker';
 import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import ScrollToTopButton from './components/ScrollToTopButton';
@@ -93,6 +94,7 @@ export default function App() {
 
   return (
     <>
+      <PageTracker />
       <BackgroundBlobs />
       {showScene ? (
         <Scene onCollapse={() => setHeaderCompact(true)} />

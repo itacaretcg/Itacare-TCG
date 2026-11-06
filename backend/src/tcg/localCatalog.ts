@@ -176,3 +176,4 @@ export function resolveLocalCatalogCardById(id: string, gameHint?: string): Card
     game: card.game,
   };
 }
+

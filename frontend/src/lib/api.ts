@@ -396,6 +396,36 @@ export interface AdminStats {
   usersSeries: number[];
 }
 
+export interface AnalyticsDayPoint {
+  day: string;
+  views: number;
+  visitors: number;
+}
+
+export interface AnalyticsGameBreakdown {
+  game: string;
+  revenue: number;
+  count: number;
+}
+
+export interface AnalyticsSummary {
+  range: { days: number; start: string; end: string };
+  totals: { views: number; uniqueVisitors: number };
+  series: AnalyticsDayPoint[];
+  topPages: { path: string; views: number }[];
+  platform: {
+    totalUsers: number;
+    newUsers: number;
+    activeUsers: number;
+    revenue: {
+      total: number;
+      orders: number;
+      avgTicket: number;
+      byGame: AnalyticsGameBreakdown[];
+    };
+  };
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -898,6 +928,16 @@ export const api = {
   adminWithdrawals: () => request<WithdrawalRequest[]>('/admin/withdrawals'),
   resolveWithdrawal: (id: string, data: { status: 'pago' | 'recusado'; note?: string }) =>
     request<WithdrawalRequest>(`/admin/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  analyticsHit: (path: string, vid: string) =>
+    fetch(`${API_BASE}/analytics/hit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, vid }),
+      keepalive: true,
+    }).catch(() => {}),
+  adminAnalyticsSummary: (days = 30) => request<AnalyticsSummary>(`/admin/analytics/summary?days=${days}`),
+  adminSeedDemoAnalytics: () => request<{ ok: true }>('/admin/analytics/demo', { method: 'POST' }),
+  adminClearDemoAnalytics: () => request<{ ok: true }>('/admin/analytics/demo', { method: 'DELETE' }),
 };
 
 export const brl = (value: number) =>
