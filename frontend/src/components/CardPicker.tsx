@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   api,
   EXTENDED_GAMES,
@@ -7,7 +7,6 @@ import {
   TOP_GAMES,
   type CardHit,
 } from '../lib/api';
-import { groupBySet } from '../lib/groupBySet';
 import ImageZoom from './ImageZoom';
 import { SearchIcon } from './Icons';
 
@@ -37,6 +36,32 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState('');
+
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const checkScroll = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+      checkScroll();
+    }
+  }, [selectedGame]);
+
+  const scrollTabs = (offset: number) => {
+    if (tabsRef.current) {
+      tabsRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+      setTimeout(checkScroll, 200);
+    }
+  };
 
   const changeGame = (g: string) => {
     setSelectedGame(g);
@@ -88,45 +113,71 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
 
   return (
     <div className="card-picker">
-      {/* Abas dos Principais TCGs + Dropdown para os demais */}
-      <div className="card-picker-game-tabs-container">
-        <div className="card-picker-game-tabs" role="tablist" aria-label="Selecione o Card Game">
-          {TOP_GAMES.map((game) => {
-            const isActive = selectedGame === game.id;
-            return (
-              <button
-                key={game.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`card-picker-tab-btn ${isActive ? 'is-active' : ''}`}
-                onClick={() => changeGame(game.id)}
+      {/* Abas dos Principais TCGs com rolagem horizontal e botões de navegação */}
+      <div className="card-picker-game-tabs-wrapper">
+        <button
+          type="button"
+          className={`card-picker-tab-scroll-btn left ${!canScrollLeft ? 'is-disabled' : ''}`}
+          onClick={() => scrollTabs(-180)}
+          disabled={!canScrollLeft}
+          aria-label="Rolar jogos para a esquerda"
+          title="Ver categorias anteriores"
+        >
+          ‹
+        </button>
+        <div
+          className="card-picker-game-tabs-container"
+          ref={tabsRef}
+          onScroll={checkScroll}
+        >
+          <div className="card-picker-game-tabs" role="tablist" aria-label="Selecione o Card Game">
+            {TOP_GAMES.map((game) => {
+              const isActive = selectedGame === game.id;
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`card-picker-tab-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => changeGame(game.id)}
+                >
+                  <span className="tab-icon">{game.icon}</span>
+                  <span className="tab-label">{game.label}</span>
+                </button>
+              );
+            })}
+            <div className="card-picker-other-games">
+              <select
+                aria-label="Outros card games"
+                className={`card-picker-other-select ${isExtendedSelected ? 'is-active' : ''}`}
+                value={isExtendedSelected ? selectedGame : ''}
+                onChange={(e) => {
+                  if (e.target.value) changeGame(e.target.value);
+                }}
               >
-                <span className="tab-icon">{game.icon}</span>
-                <span className="tab-label">{game.label}</span>
-              </button>
-            );
-          })}
-          <div className="card-picker-other-games">
-            <select
-              aria-label="Outros card games"
-              className={`card-picker-other-select ${isExtendedSelected ? 'is-active' : ''}`}
-              value={isExtendedSelected ? selectedGame : ''}
-              onChange={(e) => {
-                if (e.target.value) changeGame(e.target.value);
-              }}
-            >
-              <option value="" disabled>
-                Outros TCGs ({EXTENDED_GAMES.length})…
-              </option>
-              {EXTENDED_GAMES.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.label}
+                <option value="" disabled>
+                  Outros TCGs ({EXTENDED_GAMES.length})…
                 </option>
-              ))}
-            </select>
+                {EXTENDED_GAMES.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
+        <button
+          type="button"
+          className={`card-picker-tab-scroll-btn right ${!canScrollRight ? 'is-disabled' : ''}`}
+          onClick={() => scrollTabs(180)}
+          disabled={!canScrollRight}
+          aria-label="Rolar jogos para a direita"
+          title="Ver mais categorias"
+        >
+          ›
+        </button>
       </div>
 
       <label className="card-picker-search">
@@ -145,75 +196,52 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
         <p className="muted card-picker-status">Nenhuma carta encontrada para "{searched}".</p>
       )}
 
-      {results.length > 0 && (() => {
-        const isNumberSearch = Boolean(
-          searched && (/^\d+(\/\d+)?$/.test(searched.trim()) || /^[A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?$/.test(searched.trim()))
-        );
-        const setGroups = groupBySet(results, (h) => h.set, 'Edições e Coleções');
-        const avgCardsPerGroup = setGroups.length > 0 ? results.length / setGroups.length : 0;
-        // Se for busca por número ou coleções com poucas cartas cada, agrupa lado a lado
-        const renderFlatGrid = isNumberSearch || avgCardsPerGroup <= 1.35;
-
-        const renderCardItem = (c: CardHit) => {
-          const isSelected = selectedId === c.id || selectedId === `card:${c.id}`;
-          const rarityClass = RARITY_CLASS[c.rarity] || '';
-          const rarityLabel = RARITY_LABEL[c.rarity] || c.rarity;
-          return (
-            <li key={c.id} className={`${rarityClass}${isSelected ? ' is-selected' : ''}`}>
-              <button
-                type="button"
-                className="card-pick"
-                onClick={() => onPick({ ...c, game: c.game || selectedGame })}
-              >
-                {c.set && (
-                  <span className="card-pick-set-badge" title={c.set}>
-                    {c.set}
-                  </span>
-                )}
-                <span className="card-pick-art">
-                  <img src={c.imageUrl} alt="" loading="lazy" />
-                  {rarityLabel && c.rarity !== 'common' && (
-                    <span className="card-pick-rarity-badge">{rarityLabel}</span>
-                  )}
-                  <ImageZoom
-                    src={c.imageLarge || c.imageUrl}
-                    alt={c.name}
-                    className="card-pick-zoom-btn"
-                  />
-                </span>
-                <span className="card-pick-name">{c.name}</span>
-                <span className="card-pick-meta">
-                  {c.number && <span>#{c.number}</span>}
-                </span>
-                {c.marketPrice && (
-                  <span className="card-pick-price-pill" title="Preço sugerido pelo mercado nacional">
-                    ✨ R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        };
-
-        return (
-          <div className="card-picker-results">
-            {renderFlatGrid ? (
-              <ul className="card-picker-grid">
-                {results.map((c) => renderCardItem(c))}
-              </ul>
-            ) : (
-              setGroups.map(([set, hits]) => (
-                <section key={set} className="card-picker-group">
-                  <h4 className="card-picker-group-label">{set}</h4>
-                  <ul className="card-picker-grid">
-                    {hits.map((c) => renderCardItem(c))}
-                  </ul>
-                </section>
-              ))
-            )}
-          </div>
-        );
-      })()}
+      {results.length > 0 && (
+        <div className="card-picker-results">
+          <ul className="card-picker-grid">
+            {results.map((c) => {
+              const isSelected = selectedId === c.id || selectedId === `card:${c.id}`;
+              const rarityClass = RARITY_CLASS[c.rarity] || '';
+              const rarityLabel = RARITY_LABEL[c.rarity] || c.rarity;
+              return (
+                <li key={c.id} className={`${rarityClass}${isSelected ? ' is-selected' : ''}`}>
+                  <button
+                    type="button"
+                    className="card-pick"
+                    onClick={() => onPick({ ...c, game: c.game || selectedGame })}
+                  >
+                    {c.set && (
+                      <span className="card-pick-set-badge" title={c.set}>
+                        {c.set}
+                      </span>
+                    )}
+                    <span className="card-pick-art">
+                      <img src={c.imageUrl} alt="" loading="lazy" />
+                      {rarityLabel && c.rarity !== 'common' && (
+                        <span className="card-pick-rarity-badge">{rarityLabel}</span>
+                      )}
+                      <ImageZoom
+                        src={c.imageLarge || c.imageUrl}
+                        alt={c.name}
+                        className="card-pick-zoom-btn"
+                      />
+                    </span>
+                    <span className="card-pick-name">{c.name}</span>
+                    <span className="card-pick-meta">
+                      {c.number && <span>#{c.number}</span>}
+                    </span>
+                    {c.marketPrice && (
+                      <span className="card-pick-price-pill" title="Preço sugerido pelo mercado nacional">
+                        ✨ R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

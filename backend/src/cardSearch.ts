@@ -287,6 +287,14 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
   }));
 }
 
+function normalizeCardName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\s*-\s*[a-z0-9]+(?:\/[a-z0-9]+)?$/i, '')
+    .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '')
+    .trim();
+}
+
 function normalizeNum(num?: string): string {
   if (!num) return '';
   return num
@@ -307,8 +315,9 @@ function normalizeSet(set?: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-/** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set normalizado + número normalizado.
- * Além disso, funde e propaga cotações BRL entre fontes para garantir que cartas tenham preço de mercado. */
+/** Deduplicação inteligente e unificação de cotações entre fontes.
+ * Para cartas com numeração de coleção (ex: "12/86", "25/113", "swsh172"), a chave nome + número
+ * é globalmente única e funde códigos de set (ex: "sv10.5w" do Jornada com "SV: White Flare" do MYP). */
 export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
   // Descarta registros vazios, corruptos ou sem imagem
   const valid = list.filter((c) => c && c.name && c.name.trim().length >= 2 && c.imageUrl && !c.imageUrl.includes('undefined'));
@@ -317,31 +326,31 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
   const priceMap = new Map<string, { marketPrice: import('./tcg/types.js').MarketPrice; sourceUrl?: string }>();
   for (const c of valid) {
     if (c.marketPrice) {
-      const nameKey = c.name.toLowerCase().trim();
+      const nameKey = normalizeCardName(c.name);
       const numKey = normalizeNum(c.number);
       const setKey = normalizeSet(c.set);
-      if (setKey) priceMap.set(`${nameKey}|${setKey}|${numKey}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
       if (numKey) priceMap.set(`${nameKey}|${numKey}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
+      if (setKey && numKey) priceMap.set(`${nameKey}|${setKey}|${numKey}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
     }
   }
 
-  const seenIds = new Set<string>();
   const map = new Map<string, CardSearchResult>();
 
   for (const c of valid) {
-    if (seenIds.has(c.id)) continue;
-    seenIds.add(c.id);
-
-    const normName = c.name.toLowerCase().trim();
+    const normName = normalizeCardName(c.name);
     const normNum = normalizeNum(c.number);
     const normSet = normalizeSet(c.set);
-    const key = `${normName}|${normSet}|${normNum}`;
+
+    const hasTotalOrPrefix = normNum.includes('/') || /^[a-z]+-?\d+/i.test(normNum);
+    const key = hasTotalOrPrefix ? `${normName}|${normNum}` : `${normName}|${normSet}|${normNum}`;
 
     const existing = map.get(key);
     if (!existing) {
-      const clone = { ...c };
+      const cleanName = c.name.replace(/\s*-\s*[a-z0-9]+(?:\/[a-z0-9]+)?$/i, '').trim();
+      const clone = { ...c, name: cleanName };
       if (!clone.marketPrice) {
-        const enriched = priceMap.get(`${normName}|${normSet}|${normNum}`) || (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined);
+        const enriched = (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined) ||
+          (normSet && normNum ? priceMap.get(`${normName}|${normSet}|${normNum}`) : undefined);
         if (enriched) {
           clone.marketPrice = enriched.marketPrice;
           if (!clone.sourceUrl && enriched.sourceUrl) clone.sourceUrl = enriched.sourceUrl;
@@ -356,12 +365,23 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
       if (!existing.sourceUrl && c.sourceUrl) {
         existing.sourceUrl = c.sourceUrl;
       }
+      // Se existing tem set curto/código (ex: "sv10.5w" ou "bw11") e c tem set descritivo (ex: "SV: White Flare"), atualiza set
+      const existingIsCode = /^[a-z0-9\.\-]+$/i.test(existing.set.trim()) && existing.set.length <= 8;
+      const cIsDescriptive = c.set && c.set.length > existing.set.length && (!/^[a-z0-9\.\-]+$/i.test(c.set.trim()) || c.set.length > 8);
+      if (existingIsCode && cIsDescriptive) {
+        existing.set = c.set;
+      }
       // Se o novo card veio com imagem oficial em português, prioriza a imagem em português
-      if (c.imageUrl && (c.imageUrl.includes('_pt.') || c.imageUrl.includes('/pt/'))) {
+      const cIsPt = c.imageUrl && (c.imageUrl.includes('_pt.') || c.imageUrl.includes('/pt/'));
+      const existingIsPt = existing.imageUrl && (existing.imageUrl.includes('_pt.') || existing.imageUrl.includes('/pt/'));
+      if (cIsPt && !existingIsPt) {
         existing.imageUrl = c.imageUrl;
         existing.imageLarge = c.imageLarge || c.imageUrl;
       } else if (!existing.imageLarge && c.imageLarge) {
         existing.imageLarge = c.imageLarge;
+      }
+      if (!existing.artist && c.artist) {
+        existing.artist = c.artist;
       }
     }
   }
@@ -369,10 +389,11 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
   // Segunda passada de garantia para propagar cotação
   for (const c of map.values()) {
     if (!c.marketPrice) {
-      const normName = c.name.toLowerCase().trim();
+      const normName = normalizeCardName(c.name);
       const normNum = normalizeNum(c.number);
       const normSet = normalizeSet(c.set);
-      const enriched = priceMap.get(`${normName}|${normSet}|${normNum}`) || (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined);
+      const enriched = (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined) ||
+        (normSet && normNum ? priceMap.get(`${normName}|${normSet}|${normNum}`) : undefined);
       if (enriched) {
         c.marketPrice = enriched.marketPrice;
         if (!c.sourceUrl && enriched.sourceUrl) c.sourceUrl = enriched.sourceUrl;
@@ -411,9 +432,10 @@ async function fromJornada(q: string): Promise<CardSearchResult[]> {
     if (!Array.isArray(data?.data)) return [];
 
     const lowerQ = trimmed.toLowerCase();
+    const isNumSearch = /^\d+(\/\d+)?$/.test(trimmed) || /^[A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?$/.test(trimmed);
     const items = data.data.filter((item) => {
       if (!item.name || !item.name.trim()) return false;
-      if (!/^\d+(\/\d+)?$/.test(trimmed)) {
+      if (!isNumSearch) {
         const itemLower = item.name.toLowerCase();
         return itemLower.includes(lowerQ) || lowerQ.includes(itemLower);
       }
@@ -429,7 +451,7 @@ async function fromJornada(q: string): Promise<CardSearchResult[]> {
       const rawNum = item.collectorNumber || item.cardCode || '';
       return {
         id: `jornada:${item.publicId || item.id}`,
-        name: item.name,
+        name: item.name.replace(/\s*-\s*[a-z0-9]+(?:\/[a-z0-9]+)?$/i, '').trim(),
         set: item.setName || item.setCode?.toUpperCase() || '',
         number: rawNum,
         rarity: item.rarity || '',
@@ -487,7 +509,7 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     fromTcgdex(q, number),
     Promise.resolve(fromLocalJp(q, number, total)),
     fromMyp(q),
-    fromJornada(q),
+    fromJornada(cleaned),
   ]);
 
   // Mescla fontes nacionais e globais, priorizando fontes com cotações BRL e catálogo nacional

@@ -145,3 +145,34 @@ test('dedupe discards cards with empty names or broken images', () => {
   assert.equal(deduped.length, 1, 'Descarta carta com nome vazio');
   assert.equal(deduped[0]!.name, 'Pikachu');
 });
+
+test('dedupe merges Jornada set codes (sv10.5w) with descriptive names (SV: White Flare) and keeps price', () => {
+  const jornadaCard: CardSearchResult = {
+    id: 'jornada:130029',
+    name: 'Pignite - 012/086',
+    set: 'sv10.5w',
+    number: '012/086',
+    rarity: 'Common',
+    artist: 'Teeziro',
+    imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5w-012.webp',
+    imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5w-012.webp',
+    marketPrice: { min: 0.5, avg: 0.5, currency: 'BRL' },
+  };
+
+  const localCard: CardSearchResult = {
+    id: 'myp__285321__PT',
+    name: 'Pignite',
+    set: 'SV: White Flare',
+    number: '012/086',
+    rarity: '',
+    artist: '',
+    imageUrl: 'https://img.mypcards.com/img/2/2321/pokemon_wht_012_086/pokemon_wht_012_086_pt.jpg',
+    imageLarge: 'https://img.mypcards.com/img/2/2321/pokemon_wht_012_086/pokemon_wht_012_086_pt.jpg',
+  };
+
+  const deduped = dedupe([jornadaCard, localCard]);
+  assert.equal(deduped.length, 1, 'Deve unificar as cartas');
+  assert.equal(deduped[0]!.name, 'Pignite', 'Limpa o sufixo numérico do nome');
+  assert.equal(deduped[0]!.set, 'SV: White Flare', 'Prefere o nome descritivo da coleção');
+  assert.equal(deduped[0]!.marketPrice?.avg, 0.5, 'Preserva a cotação BRL');
+});

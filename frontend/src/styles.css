@@ -3246,18 +3246,59 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .legal-content a.whatsapp-link:hover { transform: translateY(-2px); filter: brightness(1.05); text-decoration: none; }
 .whatsapp-link svg { font-size: 1.3rem; }
 
-/* Multi-TCG CardPicker Game Tabs & Market Price Badges */
+/* Multi-TCG CardPicker Game Tabs Carousel & Market Price Badges */
+.card-picker-game-tabs-wrapper {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.card-picker-tab-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: all 0.15s ease;
+  user-select: none;
+  z-index: 2;
+  flex-shrink: 0;
+}
+.card-picker-tab-scroll-btn:hover:not(:disabled) {
+  background: #0b6fd6;
+  border-color: #0b6fd6;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 111, 214, 0.3);
+  transform: scale(1.06);
+}
+.card-picker-tab-scroll-btn:disabled,
+.card-picker-tab-scroll-btn.is-disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 .card-picker-game-tabs-container {
+  flex: 1;
   overflow-x: auto;
-  padding-bottom: 4px;
-  margin-bottom: 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+  padding: 2px 0;
 }
 .card-picker-game-tabs-container::-webkit-scrollbar {
-  height: 4px;
-}
-.card-picker-game-tabs-container::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 999px;
+  display: none;
 }
 .card-picker-game-tabs {
   display: flex;
