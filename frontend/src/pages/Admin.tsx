@@ -2251,9 +2251,6 @@ function AdminPanel() {
                   <h3>Produtos</h3>
                   <div className="panel-tools">
                     {search}
-                    <Link to="/roadmap" className="table-btn" title="Ver plano de evolução do marketplace">
-                      🗺️ Roadmap
-                    </Link>
                     <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
                       <PlusIcon /> Novo produto
                     </button>

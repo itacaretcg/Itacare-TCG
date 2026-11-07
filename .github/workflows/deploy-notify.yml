@@ -44,3 +44,4 @@ jobs:
           ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
         run: |
           node backend/scripts/notify-deploy.js
+
