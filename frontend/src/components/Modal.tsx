@@ -38,7 +38,7 @@ export default function Modal({
         panel?.querySelector<HTMLElement>('textarea:not([tabindex="-1"])') ??
         panel?.querySelector<HTMLElement>('select:not([tabindex="-1"])') ??
         panel?.querySelector<HTMLElement>(FOCUSABLE);
-      target?.focus();
+      target?.focus({ preventScroll: true });
     };
     const t = window.setTimeout(focusFirst, 50);
 

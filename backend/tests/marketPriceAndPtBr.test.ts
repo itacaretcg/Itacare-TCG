@@ -176,3 +176,59 @@ test('dedupe merges Jornada set codes (sv10.5w) with descriptive names (SV: Whit
   assert.equal(deduped[0]!.set, 'SV: White Flare', 'Prefere o nome descritivo da coleção');
   assert.equal(deduped[0]!.marketPrice?.avg, 0.5, 'Preserva a cotação BRL');
 });
+
+test('dedupe merges 4 variations (012/086, 12/86, 012, 12) of Victini into 1 card and upgrades to official image', () => {
+  const cards: CardSearchResult[] = [
+    {
+      id: 'jornada:130202',
+      name: 'Victini - sv10.5b-012',
+      set: 'sv10.5b',
+      number: '012/086',
+      rarity: 'rare',
+      artist: '',
+      imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5b-012.webp',
+      imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5b-012.webp',
+      marketPrice: { min: 0.4, avg: 0.4, currency: 'BRL' },
+    },
+    {
+      id: 'myp__285495__PT',
+      name: 'Victini',
+      set: 'SV: Black Bolt',
+      number: '012/086',
+      rarity: '',
+      artist: '',
+      imageUrl: 'https://img.mypcards.com/img/2/2322/pokemon_blk_012_086/pokemon_blk_012_086_pt.jpg',
+      imageLarge: 'https://img.mypcards.com/img/2/2322/pokemon_blk_012_086/pokemon_blk_012_086_pt.jpg',
+    },
+    {
+      id: 'ptcg:zsv10pt5-12',
+      name: 'Victini',
+      set: 'Black Bolt',
+      number: '12/86',
+      rarity: 'rare',
+      artist: 'Natsumi Yoshida',
+      imageUrl: 'https://images.pokemontcg.io/zsv10pt5/12.png',
+      imageLarge: 'https://images.pokemontcg.io/zsv10pt5/12_hires.png',
+    },
+    {
+      id: 'tcgdex:zsv10pt5-12',
+      name: 'Victini',
+      set: 'Black Bolt',
+      number: '12',
+      rarity: 'rare',
+      artist: 'Natsumi Yoshida',
+      imageUrl: 'https://assets.tcgdex.net/en/sv/sv10.5b/12/high.webp',
+      imageLarge: 'https://assets.tcgdex.net/en/sv/sv10.5b/12/high.webp',
+    },
+  ];
+
+  const deduped = dedupe(cards);
+  assert.equal(deduped.length, 1, 'Deve unificar as 4 variações da mesma carta para apenas 1 resultado');
+  assert.equal(deduped[0]!.name, 'Victini', 'Nome limpo sem código no final');
+  assert.equal(deduped[0]!.number, '12/86', 'Preserva formato com total');
+  assert.equal(deduped[0]!.marketPrice?.avg, 0.4, 'Preserva a cotação');
+  assert.ok(
+    deduped[0]!.imageUrl.includes('mypcards.com') || deduped[0]!.imageUrl.includes('pokemontcg.io'),
+    'Deve preferir imagem oficial de alta definição em vez de upload de terceiro',
+  );
+});

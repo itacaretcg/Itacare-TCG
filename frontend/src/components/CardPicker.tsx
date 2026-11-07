@@ -50,26 +50,24 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
   };
 
   useEffect(() => {
-    const el = tabsRef.current;
-    if (el) {
-      el.scrollLeft = 0;
-      checkScroll();
-    }
-    const t1 = setTimeout(() => {
-      if (tabsRef.current) {
-        tabsRef.current.scrollLeft = 0;
-        checkScroll();
+    const reset = () => {
+      const el = tabsRef.current;
+      if (el) {
+        el.scrollLeft = 0;
+        setCanScrollLeft(false);
+        setCanScrollRight(el.scrollWidth > el.clientWidth);
       }
-    }, 60);
-    const t2 = setTimeout(() => {
-      if (tabsRef.current) {
-        tabsRef.current.scrollLeft = 0;
-        checkScroll();
-      }
-    }, 200);
+    };
+    reset();
+    const raf = requestAnimationFrame(reset);
+    const t1 = setTimeout(reset, 50);
+    const t2 = setTimeout(reset, 150);
+    const t3 = setTimeout(reset, 300);
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
     };
   }, [selectedGame]);
 
@@ -217,14 +215,35 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
       )}
 
       {results.length > 0 && (() => {
-        // Desduplicação defensiva no frontend: garante que cartas irmãs não apareçam duplicadas
+        // Desduplicação defensiva no frontend: garante que variações da mesma carta não apareçam duplicadas
         const seen = new Set<string>();
         const uniqueCards = results.filter((c) => {
-          const normName = c.name.toLowerCase().replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '').trim();
-          const normNum = (c.number || '').toLowerCase().replace(/^0+(?=\d)/, '').trim();
-          const key = normNum ? `${normName}|${normNum}` : c.id;
-          if (seen.has(key)) return false;
-          seen.add(key);
+          const normName = c.name
+            .toLowerCase()
+            .replace(/\s*-\s*[a-z0-9\.\-]+(?:\/[a-z0-9\.\-]+)?$/i, '')
+            .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '')
+            .trim();
+          const cleanNum = (c.number || '').toLowerCase().trim();
+          const parts = cleanNum.split('/').map((p) => p.replace(/^0+(?=\d)/, '').trim());
+          const base = parts[0] || '';
+          const total = parts[1] || null;
+          const normSet = (c.set || '')
+            .toLowerCase()
+            .replace(/^(sv|swsh|sm|bw|xy|dp|ex|me|b&w)\s*:\s*/i, '')
+            .replace(/[^a-z0-9]/g, '');
+
+          // Chaves de unificação compatíveis
+          const k1 = total && base ? `${normName}|total:${total}|num:${base}` : '';
+          const k2 = normSet && base ? `${normName}|set:${normSet}|num:${base}` : '';
+          const k3 = cleanNum ? `${normName}|num:${base}` : c.id;
+
+          if (k1 && seen.has(k1)) return false;
+          if (k2 && seen.has(k2)) return false;
+          if (!k1 && !k2 && seen.has(k3)) return false;
+
+          if (k1) seen.add(k1);
+          if (k2) seen.add(k2);
+          seen.add(k3);
           return true;
         });
 
@@ -248,7 +267,19 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                         </span>
                       )}
                       <span className="card-pick-art">
-                        <img src={c.imageUrl} alt="" loading="lazy" />
+                        <img
+                          src={c.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (c.imageLarge && img.src !== c.imageLarge) {
+                              img.src = c.imageLarge;
+                            } else {
+                              img.style.opacity = '0.35';
+                            }
+                          }}
+                        />
                         {rarityLabel && c.rarity !== 'common' && (
                           <span className="card-pick-rarity-badge">{rarityLabel}</span>
                         )}
