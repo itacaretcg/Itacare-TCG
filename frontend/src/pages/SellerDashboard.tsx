@@ -1087,6 +1087,9 @@ export default function SellerDashboard() {
           <div className="panel-head">
             <h3>Meus anúncios</h3>
             <div className="panel-head-actions">
+              <Link to="/roadmap" className="table-btn" title="Ver plano de evolução do marketplace">
+                🗺️ Roadmap
+              </Link>
               <button type="button" className="btn btn-outline admin-add" onClick={() => setBulkOpen(true)}>
                 <GridIcon /> Cadastrar em lote
               </button>

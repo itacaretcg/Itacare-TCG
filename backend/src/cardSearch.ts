@@ -79,7 +79,9 @@ function loadLocalCards(filename: string): LocalJpCard[] {
       path.resolve(process.cwd(), `dist/${filename}`),
     ];
     const found = candidatePaths.find((p) => fs.existsSync(p));
-    return found ? JSON.parse(fs.readFileSync(found, 'utf8')) : [];
+    const raw: any[] = found ? JSON.parse(fs.readFileSync(found, 'utf8')) : [];
+    // Descarta registros vazios, sem nome ou com imagem inexistente/quebrada
+    return raw.filter((c) => c && typeof c.name === 'string' && c.name.trim().length >= 2 && c.imageUrl && !c.imageUrl.includes('undefined'));
   } catch (e) {
     console.warn(`Falha ao carregar ${filename}:`, e);
     return [];
@@ -117,13 +119,13 @@ function localCardDisplayNumber(c: LocalJpCard): string {
 // 4 em 5 chamadas seguidas devolveram 500/502) — o tier sem autenticação parece mesmo não ser
 // confiável. Sem a chave (POKEMONTCG_API_KEY, pedida pelo Discord deles — ver .env.example),
 // a defesa possível é insistir bastante: 5 tentativas com respiro curto e crescente.
-const MAX_RETRIES = 5;
+const MAX_RETRIES = 2;
 async function getJson<T>(url: string, headers: Record<string, string> = {}, attempt = 1): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(3500) });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(2500) });
     if (!res.ok) {
       if (res.status >= 500 && attempt < MAX_RETRIES) {
-        await new Promise((r) => setTimeout(r, 250 * attempt));
+        await new Promise((r) => setTimeout(r, 150 * attempt));
         return getJson<T>(url, headers, attempt + 1);
       }
       return null;
@@ -131,10 +133,9 @@ async function getJson<T>(url: string, headers: Record<string, string> = {}, att
     return (await res.json()) as T;
   } catch (err) {
     if (attempt < MAX_RETRIES) {
-      await new Promise((r) => setTimeout(r, 250 * attempt));
+      await new Promise((r) => setTimeout(r, 150 * attempt));
       return getJson<T>(url, headers, attempt + 1);
     }
-    console.warn('Falha ao consultar fonte de cartas:', (err as Error).message);
     return null;
   }
 }
@@ -221,7 +222,7 @@ async function fromTcgdex(q: string, number: string | null): Promise<CardSearchR
   const seen = new Map<string, TcgdexBrief>();
   for (const list of briefLists) for (const c of list ?? []) seen.set(c.id, c);
 
-  const briefs = [...seen.values()].slice(0, 50);
+  const briefs = [...seen.values()].slice(0, 15);
   const details = await Promise.all(
     briefs.map((b) => getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${b.id}`)),
   );
@@ -252,6 +253,8 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
   const totalTarget = total ? total.replace(/^0+(?=\d)/, '').toLowerCase() : null;
 
   const hits = localJpCards.filter((c) => {
+    // Descarta registros sem nome ou com nome vazio
+    if (!c.name || !c.name.trim() || c.name.trim().length < 2) return false;
     if (numTarget) {
       const cNum = c.number.split('/')[0]?.replace(/^0+(?=\d)/, '').toLowerCase() ?? '';
       if (cNum !== numTarget) return false;
@@ -262,7 +265,10 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
     }
     if (terms.length > 0) {
       const cName = c.name.toLowerCase();
-      const match = terms.some((t) => cName.includes(t) || t.includes(cName));
+      const match = terms.some((t) => {
+        if (!t || t.length < 2) return false;
+        return cName.includes(t) || (t.includes(' ') && t.split(/\s+/).every((w) => cName.includes(w)));
+      });
       if (!match) return false;
     }
     return true;
@@ -281,22 +287,67 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
   }));
 }
 
-/** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set + número.
- * `id` também é checado à parte — as 3 fontes (local JP, PokemonTCG, Tcgdex) têm esquemas de id
- * próprios e já levam prefixo (ptcg:/tcgdex:) pra não colidir entre si, mas uma mesma consulta
- * pode bater o mesmo card em mais de uma busca (nome + artista, por ex.) com texto ligeiramente
- * diferente — isso escapa da chave nome|set|número mas tem o id idêntico. Sem isso, o id duplicado
- * vira `key` repetida na lista do React (CardPicker) e pode até confundir catalogRef por engano. */
+function normalizeNum(num?: string): string {
+  if (!num) return '';
+  return num
+    .toLowerCase()
+    .trim()
+    .split('/')
+    .map((p) => p.replace(/^0+(?=\d)/, ''))
+    .join('/');
+}
+
+function normalizeSet(set?: string): string {
+  if (!set) return '';
+  return set
+    .toLowerCase()
+    .replace(/^(sv|swsh|sm|bw|xy|dp|ex|me|b&w)\s*:\s*/i, '')
+    .replace(/^(e-card|platinum)\s*\d*\s*:\s*/i, '')
+    .replace(/^(coleção|expansão|set)\s*/i, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/** Mesmo número pode existir em dezenas de coleções: a chave de deduplicação é nome + set normalizado + número normalizado.
+ * Além disso, funde e propaga cotações BRL entre fontes para garantir que cartas tenham preço de mercado. */
 export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
+  // Descarta registros vazios, corruptos ou sem imagem
+  const valid = list.filter((c) => c && c.name && c.name.trim().length >= 2 && c.imageUrl && !c.imageUrl.includes('undefined'));
+
+  // Mapa de preços para enriquecer cartas irmãs da mesma edição/número
+  const priceMap = new Map<string, { marketPrice: import('./tcg/types.js').MarketPrice; sourceUrl?: string }>();
+  for (const c of valid) {
+    if (c.marketPrice) {
+      const nameKey = c.name.toLowerCase().trim();
+      const numKey = normalizeNum(c.number);
+      const setKey = normalizeSet(c.set);
+      if (setKey) priceMap.set(`${nameKey}|${setKey}|${numKey}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
+      if (numKey) priceMap.set(`${nameKey}|${numKey}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
+    }
+  }
+
   const seenIds = new Set<string>();
   const map = new Map<string, CardSearchResult>();
-  for (const c of list) {
+
+  for (const c of valid) {
     if (seenIds.has(c.id)) continue;
     seenIds.add(c.id);
-    const key = `${c.name.toLowerCase()}|${c.set.toLowerCase()}|${c.number.toLowerCase()}`;
+
+    const normName = c.name.toLowerCase().trim();
+    const normNum = normalizeNum(c.number);
+    const normSet = normalizeSet(c.set);
+    const key = `${normName}|${normSet}|${normNum}`;
+
     const existing = map.get(key);
     if (!existing) {
-      map.set(key, { ...c });
+      const clone = { ...c };
+      if (!clone.marketPrice) {
+        const enriched = priceMap.get(`${normName}|${normSet}|${normNum}`) || (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined);
+        if (enriched) {
+          clone.marketPrice = enriched.marketPrice;
+          if (!clone.sourceUrl && enriched.sourceUrl) clone.sourceUrl = enriched.sourceUrl;
+        }
+      }
+      map.set(key, clone);
     } else {
       // Mescla cotação e URL da fonte caso o card anterior não tivesse
       if (!existing.marketPrice && c.marketPrice) {
@@ -309,9 +360,26 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
       if (c.imageUrl && (c.imageUrl.includes('_pt.') || c.imageUrl.includes('/pt/'))) {
         existing.imageUrl = c.imageUrl;
         existing.imageLarge = c.imageLarge || c.imageUrl;
+      } else if (!existing.imageLarge && c.imageLarge) {
+        existing.imageLarge = c.imageLarge;
       }
     }
   }
+
+  // Segunda passada de garantia para propagar cotação
+  for (const c of map.values()) {
+    if (!c.marketPrice) {
+      const normName = c.name.toLowerCase().trim();
+      const normNum = normalizeNum(c.number);
+      const normSet = normalizeSet(c.set);
+      const enriched = priceMap.get(`${normName}|${normSet}|${normNum}`) || (normNum ? priceMap.get(`${normName}|${normNum}`) : undefined);
+      if (enriched) {
+        c.marketPrice = enriched.marketPrice;
+        if (!c.sourceUrl && enriched.sourceUrl) c.sourceUrl = enriched.sourceUrl;
+      }
+    }
+  }
+
   return [...map.values()];
 }
 
@@ -334,25 +402,36 @@ async function fromJornada(q: string): Promise<CardSearchResult[]> {
   const trimmed = q.trim();
   if (!trimmed || trimmed.length < 2) return [];
   try {
-    const res = await fetch(`https://api.jornadagames.com/v1/cards/search?q=${encodeURIComponent(trimmed)}&limit=20`, {
+    const res = await fetch(`https://api.jornadagames.com/v1/cards/search?q=${encodeURIComponent(trimmed)}&limit=30`, {
       headers: { 'User-Agent': 'ItacareTCG/1.0' },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as { data?: JornadaCardItem[] };
     if (!Array.isArray(data?.data)) return [];
 
-    return data.data.map((item) => {
+    const lowerQ = trimmed.toLowerCase();
+    const items = data.data.filter((item) => {
+      if (!item.name || !item.name.trim()) return false;
+      if (!/^\d+(\/\d+)?$/.test(trimmed)) {
+        const itemLower = item.name.toLowerCase();
+        return itemLower.includes(lowerQ) || lowerQ.includes(itemLower);
+      }
+      return true;
+    });
+
+    const mapped = items.map((item) => {
       const priceBrl = typeof item.price === 'number' && item.price > 0 ? item.price / 100 : null;
       const marketPrice = priceBrl !== null
         ? { min: priceBrl, avg: priceBrl, currency: 'BRL' as const }
         : undefined;
 
+      const rawNum = item.collectorNumber || item.cardCode || '';
       return {
         id: `jornada:${item.publicId || item.id}`,
         name: item.name,
-        set: item.setName || item.setCode || '',
-        number: item.collectorNumber || item.cardCode || '',
+        set: item.setName || item.setCode?.toUpperCase() || '',
+        number: rawNum,
         rarity: item.rarity || '',
         artist: item.artist || '',
         imageUrl: item.imageUrl || '',
@@ -362,6 +441,8 @@ async function fromJornada(q: string): Promise<CardSearchResult[]> {
         sourceUrl: `https://www.jornadagames.com/product/${item.publicId}`,
       };
     });
+
+    return mapped.sort((a, b) => (b.marketPrice ? 1 : 0) - (a.marketPrice ? 1 : 0));
   } catch {
     return [];
   }
@@ -409,39 +490,31 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     fromJornada(q),
   ]);
 
-  // Mescla fontes globais, locais e nacionais brasileiras (MYP + Jornada)
-  let all = [...c, ...a, ...b, ...d, ...e];
+  // Mescla fontes nacionais e globais, priorizando fontes com cotações BRL e catálogo nacional
+  let all = [...e, ...d, ...c, ...a, ...b];
 
   // Se a busca tem nome e número (ex: "Larvitar 114/108"), filtra candidatos
   if (q && number) {
     const aliases = getCardNameAliases(q);
     const validTerms = [q, ...aliases].map((t) => t.toLowerCase());
     all = all.filter((card) => {
+      if (!card.name || card.name.trim().length < 2) return false;
       const cName = card.name.toLowerCase();
-      return validTerms.some((t) => cName.includes(t) || t.includes(cName));
+      return validTerms.some((t) => cName.includes(t) || (t.includes(' ') && t.split(/\s+/).every((w) => cName.includes(w))));
     });
   }
 
-  // Busca por "número/total" (ex: "030/217") é uma busca precisa de UMA carta — mas fromPokemonTcg
-  // e fromTcgdex só sabem filtrar por número (a API não aceita "total impresso" como parâmetro),
-  // então a resposta vem com o card #30 de QUALQUER coleção, não só a de 217 cartas. Com o total
-  // em mãos, filtra pros que batem os dois (em vez de só reordenar) — sem isso, "030/217" virava
-  // uma lista de dezenas de Pokémon sem relação nenhuma.
+  // Busca por "número/total" (ex: "030/217") é uma busca precisa de UMA carta
   if (total) {
     const targetTotal = total.replace(/^0+(?=\d)/, '');
     const targetNum = number ? number.replace(/^0+(?=\d)/, '') : '';
-    // Filtra sempre, mesmo que zere a lista: é uma busca precisa ("mostra só essa carta"), e
-    // devolver dezenas de Pokémon sem relação (card #12 de QUALQUER coleção) quando o total não
-    // bate com nenhum é pior que um "não encontrado" honesto — já confundiu usuário real.
     all = all.filter((card) => {
       const [cNum, cTotal] = card.number.split('/');
       return (cNum?.replace(/^0+(?=\d)/, '') ?? '') === targetNum && (cTotal?.replace(/^0+(?=\d)/, '') ?? '') === targetTotal;
     });
   }
 
-  // Teto generoso (bem acima do que a página mostra de uma vez) só pra não deixar o cache e a
-  // resposta crescerem sem limite num nome muito comum — a paginação (ver GET /cards/search)
-  // é quem decide quanto entra em cada página a partir daqui.
+  // Deduplicação inteligente e enriquecimento com cotação de mercado
   const value = dedupe(all)
     .slice(0, 200)
     .map((card) => ({ ...card, rarity: mapRarity(card.rarity) }));

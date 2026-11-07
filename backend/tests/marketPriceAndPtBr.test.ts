@@ -86,3 +86,62 @@ test('dedupe merges marketPrice from secondary source into existing card', () =>
   assert.equal(deduped[0]!.marketPrice?.avg, 95.0);
   assert.equal(deduped[0]!.sourceUrl, 'https://mypcards.com/card/999');
 });
+
+test('dedupe merges leading-zero numbers like 012/086 and 12/86 without duplicating', () => {
+  const c1: CardSearchResult = {
+    id: 'myp__285495__PT',
+    name: 'Victini',
+    set: 'SV: Black Bolt',
+    number: '012/086',
+    rarity: '',
+    artist: '',
+    imageUrl: 'https://img.mypcards.com/victini_pt.jpg',
+    imageLarge: 'https://img.mypcards.com/victini_pt.jpg',
+    marketPrice: { min: 25.0, avg: 30.0, currency: 'BRL' },
+  };
+
+  const c2: CardSearchResult = {
+    id: 'ptcg:zsv10pt5-12',
+    name: 'Victini',
+    set: 'Black Bolt',
+    number: '12/86',
+    rarity: 'Rare',
+    artist: 'Artist Name',
+    imageUrl: 'https://images.pokemontcg.io/victini.png',
+    imageLarge: 'https://images.pokemontcg.io/victini_hires.png',
+  };
+
+  const deduped = dedupe([c1, c2]);
+  assert.equal(deduped.length, 1, 'Deve unificar as cartas da mesma coleção e número');
+  assert.equal(deduped[0]!.name, 'Victini');
+  assert.equal(deduped[0]!.marketPrice?.avg, 30.0, 'Deve preservar a cotação de mercado em BRL');
+});
+
+test('dedupe discards cards with empty names or broken images', () => {
+  const invalidCard: CardSearchResult = {
+    id: 'myp__32745__PT',
+    name: '',
+    set: 'E-Card 2: Aquapolis',
+    number: '006/147',
+    rarity: '',
+    artist: '',
+    imageUrl: 'https://img.mypcards.com/broken.jpg',
+    imageLarge: 'https://img.mypcards.com/broken.jpg',
+  };
+
+  const validCard: CardSearchResult = {
+    id: 'jornada:123',
+    name: 'Pikachu',
+    set: 'Celebrations',
+    number: '005/025',
+    rarity: 'Common',
+    artist: '',
+    imageUrl: 'https://assets.jornadagames.com/pikachu.jpg',
+    imageLarge: 'https://assets.jornadagames.com/pikachu.jpg',
+    marketPrice: { min: 3.0, avg: 3.0, currency: 'BRL' },
+  };
+
+  const deduped = dedupe([invalidCard, validCard]);
+  assert.equal(deduped.length, 1, 'Descarta carta com nome vazio');
+  assert.equal(deduped[0]!.name, 'Pikachu');
+});

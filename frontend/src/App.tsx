@@ -34,6 +34,7 @@ import About from './pages/About';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfUse from './pages/TermsOfUse';
 import CookiePolicy from './pages/CookiePolicy';
+import Roadmap from './pages/Roadmap';
 
 /** Precisa do :id da rota antes de montar o guard, por isso é um componente à parte. */
 function OrderDetailRoute() {
@@ -126,6 +127,7 @@ export default function App() {
           <Route path="/privacidade" element={<PrivacyPolicy />} />
           <Route path="/termos" element={<TermsOfUse />} />
           <Route path="/cookies" element={<CookiePolicy />} />
+          <Route path="/roadmap" element={<Roadmap />} />
           <Route path="*" element={<p className="empty">Página não encontrada.</p>} />
         </Routes>
       </main>
