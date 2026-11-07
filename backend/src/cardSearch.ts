@@ -287,16 +287,84 @@ function fromLocalJp(q: string, number: string | null, total: string | null): Ca
  * pode bater o mesmo card em mais de uma busca (nome + artista, por ex.) com texto ligeiramente
  * diferente — isso escapa da chave nome|set|número mas tem o id idêntico. Sem isso, o id duplicado
  * vira `key` repetida na lista do React (CardPicker) e pode até confundir catalogRef por engano. */
-function dedupe(list: CardSearchResult[]) {
+export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
   const seenIds = new Set<string>();
   const map = new Map<string, CardSearchResult>();
   for (const c of list) {
     if (seenIds.has(c.id)) continue;
     seenIds.add(c.id);
     const key = `${c.name.toLowerCase()}|${c.set.toLowerCase()}|${c.number.toLowerCase()}`;
-    if (!map.has(key)) map.set(key, c);
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, { ...c });
+    } else {
+      // Mescla cotação e URL da fonte caso o card anterior não tivesse
+      if (!existing.marketPrice && c.marketPrice) {
+        existing.marketPrice = c.marketPrice;
+      }
+      if (!existing.sourceUrl && c.sourceUrl) {
+        existing.sourceUrl = c.sourceUrl;
+      }
+      // Se o novo card veio com imagem oficial em português, prioriza a imagem em português
+      if (c.imageUrl && (c.imageUrl.includes('_pt.') || c.imageUrl.includes('/pt/'))) {
+        existing.imageUrl = c.imageUrl;
+        existing.imageLarge = c.imageLarge || c.imageUrl;
+      }
+    }
   }
   return [...map.values()];
+}
+
+type JornadaCardItem = {
+  id: string;
+  publicId: number;
+  cardCode: string;
+  collectorNumber?: string;
+  name: string;
+  setCode: string;
+  setName?: string;
+  rarity?: string;
+  artist?: string;
+  imageUrl?: string;
+  price?: number | null;
+  priceKind?: string;
+};
+
+async function fromJornada(q: string): Promise<CardSearchResult[]> {
+  const trimmed = q.trim();
+  if (!trimmed || trimmed.length < 2) return [];
+  try {
+    const res = await fetch(`https://api.jornadagames.com/v1/cards/search?q=${encodeURIComponent(trimmed)}&limit=20`, {
+      headers: { 'User-Agent': 'ItacareTCG/1.0' },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { data?: JornadaCardItem[] };
+    if (!Array.isArray(data?.data)) return [];
+
+    return data.data.map((item) => {
+      const priceBrl = typeof item.price === 'number' && item.price > 0 ? item.price / 100 : null;
+      const marketPrice = priceBrl !== null
+        ? { min: priceBrl, avg: priceBrl, currency: 'BRL' as const }
+        : undefined;
+
+      return {
+        id: `jornada:${item.publicId || item.id}`,
+        name: item.name,
+        set: item.setName || item.setCode || '',
+        number: item.collectorNumber || item.cardCode || '',
+        rarity: item.rarity || '',
+        artist: item.artist || '',
+        imageUrl: item.imageUrl || '',
+        imageLarge: item.imageUrl || '',
+        game: 'pokemon',
+        marketPrice,
+        sourceUrl: `https://www.jornadagames.com/product/${item.publicId}`,
+      };
+    });
+  } catch {
+    return [];
+  }
 }
 
 export async function searchCards(raw: string): Promise<CardSearchResult[]> {
@@ -333,17 +401,16 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     }
   }
 
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, e] = await Promise.all([
     fromPokemonTcg(q, number, total),
     fromTcgdex(q, number),
     Promise.resolve(fromLocalJp(q, number, total)),
     fromMyp(q),
+    fromJornada(q),
   ]);
 
-  // MYP por último: cobre o que as outras 3 fontes não têm (sets muito recentes), mas quando
-  // a mesma carta já veio de outra fonte (rarity/artista mais completos lá), o dedupe abaixo
-  // mantém a primeira ocorrência — MYP só preenche lacuna real.
-  let all = [...c, ...a, ...b, ...d];
+  // Mescla fontes globais, locais e nacionais brasileiras (MYP + Jornada)
+  let all = [...c, ...a, ...b, ...d, ...e];
 
   // Se a busca tem nome e número (ex: "Larvitar 114/108"), filtra candidatos
   if (q && number) {

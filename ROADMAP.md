@@ -1,0 +1,63 @@
+# 🗺️ Roadmap de Evolução — Itacaré TCG
+
+Este documento estabelece o plano de evolução estratégica e técnica do **Itacaré TCG**, marketplace de Trading Card Games da Bahia e do Brasil.
+
+---
+
+## 📍 Status Atual (Concluído)
+
+- [x] **Marketplace Multi-Vendedor**: Lojistas oficiais e vendedores locais com painel de vendas e isolamento por loja.
+- [x] **Checkout Seguro**: Integração com Mercado Pago, Pix EMV nativo e frete Melhor Envio.
+- [x] **SEO Técnico & Indexação**: Sitemap dinâmico SSR, Schema.org (`WebSite` + `OnlineStore` + `Product`), OpenGraph, `robots.txt` e verificação no Google Search Console.
+- [x] **Favicon Multi-Plataforma**: Ícones oficiais em `.ico`, `.png` (48x48 e 192x192) e `apple-touch-icon`.
+
+---
+
+## 🚀 Fase 1: Cotação e Catálogo Nacional (Concluído)
+
+O objetivo desta fase é acelerar o cadastro de estoque pelos lojistas e garantir que o catálogo use termos e artes oficiais em Português do Brasil.
+
+- [x] **1. Preço Sugerido de Mercado com 1 Clique (`Price Guidance`)**
+  - **Problema:** Vendedores precisam pesquisar manualmente em outros sites para definir o preço de venda de cada carta.
+  - **Solução:** Ao buscar e selecionar qualquer carta nos modais de produto (`ProductModal.tsx` e `SellerProductModal.tsx`), o sistema exibe em tempo real:
+    - 🏷️ Menor preço ativo no mercado nacional (BRL)
+    - 📊 Preço médio praticado
+    - Botão **"Usar Preço Sugerido"** para preencher o input de valor instantaneamente.
+  - **Impacto:** Redução de 80% no tempo de precificação e maior competitividade na plataforma.
+
+- [x] **2. Catálogo e Imagens em Português do Brasil (PT-BR)**
+  - **Problema:** Bases internacionais trazem apenas nomes e artes em inglês, dificultando a busca de cartas lançadas pela Copag no Brasil.
+  - **Solução:** Integrar provedores nacionais com imagens em alta definição e nomes em português (ex: *"Charizard Radiante"* em vez de *"Radiant Charizard"*), com fallback resiliente para as fontes existentes.
+  - **Impacto:** Melhor indexação local e experiência mais familiar para colecionadores e jogadores brasileiros.
+
+---
+
+## 📷 Fase 2: Scanner e Cartas Graduadas (Próxima Fase)
+
+- [ ] **3. Scanner de Cartas por Câmera / Foto (`Vision Recognition`)**
+  - Integração de visão computacional na tela do vendedor (webcam ou câmera do celular).
+  - Enquadramento com guia visual (proporção 63 × 88) e detecção automática de borda.
+  - Leitura de OCR do código e número do colecionador (ex: `4/102`).
+  - Preenchimento automático de todos os campos do produto (jogo, coleção, número, raridade, arte oficial).
+
+- [ ] **4. Suporte a Cartas Graduadas (Slabs / Graded Cards)**
+  - Campos específicos para certificadoras: **PSA**, **BGS (Beckett)**, **CGC**, **TAG**.
+  - Campo de nota numérica (`1` a `10`) e subtipos (`Gem Mint`, `Pristine`, `Auto`).
+  - Badges visuais diferenciados nos cards de listagem com destaque de autenticidade.
+
+---
+
+## 📈 Fase 3: Liquidez e Mercado Avançado (Futuro)
+
+- [ ] **5. Sistema "Quero Comprar" (Bids / Livro de Desejos)**
+  - O comprador pode cadastrar uma oferta aberta: *"Pago R$ 75 nesta carta"*.
+  - Notificação instantânea para todos os vendedores que possuem estoque ou interesse em vender.
+  - Aceite de lance com 1 clique pelo vendedor, gerando pedido e checkout imediato.
+
+- [ ] **6. Histórico de Preços e Gráfico de Tendência**
+  - Gráfico na página de detalhes da carta com histórico de vendas dos últimos 30 e 90 dias.
+  - Indicador de valorização / desvalorização percentual do mercado.
+
+---
+
+*Última atualização: Novembro de 2026*

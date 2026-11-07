@@ -39,7 +39,10 @@ export async function mypApiGet(path: string): Promise<any> {
   try {
     await throttle();
     const res = await fetch(`${MYP_API_BASE}${path}`, {
-      headers: { 'X-Api-Token': process.env.MYP_API_TOKEN },
+      headers: {
+        'X-Api-Token': process.env.MYP_API_TOKEN,
+        'User-Agent': 'ItacareTCG/1.0',
+      },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
@@ -65,7 +68,7 @@ function toSlug(name: string): string {
   return (noSuffix.split(' ')[0] ?? noSuffix).toLowerCase();
 }
 
-function mapMypCard(c: MypCard, slug: string): CardSearchResult {
+export function mapMypCard(c: MypCard, slug: string): CardSearchResult {
   const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
   const min = parsePrice(c.min_price);
   const avg = parsePrice(c.avg_price);
@@ -75,20 +78,20 @@ function mapMypCard(c: MypCard, slug: string): CardSearchResult {
 
   return {
     id: `myp:${slug}__${c.internal_code}`,
-    name: c.name_en || c.name_pt || '',
-    set: c.edition_en || c.edition_pt || '',
+    name: c.name_pt || c.name_en || '',
+    set: c.edition_pt || c.edition_en || '',
     number: rawNum,
     rarity: '',
     artist: '',
-    imageUrl: c.img_en || c.img_pt || '',
-    imageLarge: c.img_en || c.img_pt || '',
+    imageUrl: c.img_pt || c.img_en || '',
+    imageLarge: c.img_pt || c.img_en || '',
     sourceUrl: c.link || undefined,
     game: 'pokemon',
     marketPrice,
   };
 }
 
-function mapMypCardFromProduct(c: MypCard, gameSlug: string, query: string): CardSearchResult {
+export function mapMypCardFromProduct(c: MypCard, gameSlug: string, query: string): CardSearchResult {
   const rawNum = c.card_code ? (c.card_code.split('_').pop() ?? '') : '';
   const min = parsePrice(c.min_price);
   const avg = parsePrice(c.avg_price);
@@ -98,13 +101,13 @@ function mapMypCardFromProduct(c: MypCard, gameSlug: string, query: string): Car
 
   return {
     id: `myp:${gameSlug}__${encodeURIComponent(query.trim())}__${c.internal_code}`,
-    name: c.name_en || c.name_pt || query,
-    set: c.edition_en || c.edition_pt || '',
+    name: c.name_pt || c.name_en || query,
+    set: c.edition_pt || c.edition_en || '',
     number: rawNum,
     rarity: '',
     artist: '',
-    imageUrl: c.img_en || c.img_pt || '',
-    imageLarge: c.img_en || c.img_pt || '',
+    imageUrl: c.img_pt || c.img_en || '',
+    imageLarge: c.img_pt || c.img_en || '',
     sourceUrl: c.link || undefined,
     game: gameSlug,
     marketPrice,

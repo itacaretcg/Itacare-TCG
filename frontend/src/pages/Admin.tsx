@@ -826,10 +826,10 @@ function ProductModal({
                 <button
                   type="button"
                   className="apply-market-price-pill"
-                  title="Aplicar preço médio sugerido pelo MYP Cards"
+                  title="Aplicar preço sugerido pelo mercado nacional (1 clique)"
                   onClick={() => set('price', marketPriceSuggestion.avg)}
                 >
-                  ✨ Cotação MYP: R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
+                  ✨ Preço Sugerido: R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
                 </button>
               )}
             </div>
