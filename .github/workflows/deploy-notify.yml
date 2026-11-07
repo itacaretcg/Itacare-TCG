@@ -1,0 +1,46 @@
+name: Deploy Notify
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+
+jobs:
+  notify-deploy:
+    name: Notificar Deploy WhatsApp
+    runs-on: ubuntu-latest
+    if: github.actor != 'dependabot[bot]'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Aguardar Deploy no Render
+        run: |
+          echo "Aguardando build e deploy do Render..."
+          sleep 90
+          for i in {1..15}; do
+            HEALTH=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 https://itacaretcg.com.br/api/health || echo "000")
+            echo "Tentativa $i: HTTP $HEALTH"
+            if [ "$HEALTH" -eq 200 ]; then
+              echo "Deploy confirmado e operacional!"
+              break
+            fi
+            sleep 15
+          done
+
+      - name: Enviar Notificação WhatsApp
+        env:
+          ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
+          ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
+          ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
+        run: |
+          node backend/scripts/notify-deploy.js
