@@ -93,21 +93,28 @@ async function sendDeployNotification() {
 
     try {
       // 1. Resolve JID
-      const checkRes = await fetch(`${zapUrl}/user/check`, {
-        method: 'POST',
-        headers: { token: zapToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ Phone: [digits] }),
-        signal: AbortSignal.timeout(6000)
-      });
-      const checkData = await checkRes.json();
-      const jid = checkData?.data?.Users?.[0]?.JID || `${digits}@s.whatsapp.net`;
+      let jid = `${digits}@s.whatsapp.net`;
+      try {
+        const checkRes = await fetch(`${zapUrl}/user/check`, {
+          method: 'POST',
+          headers: { token: zapToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ Phone: [digits] }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const checkData = await checkRes.json();
+        if (checkData?.data?.Users?.[0]?.JID) {
+          jid = checkData.data.Users[0].JID;
+        }
+      } catch (checkErr) {
+        // Fallback para JID padrão se /user/check demorar
+      }
 
       // 2. Envia mensagem
       const sendRes = await fetch(`${zapUrl}/chat/send/text`, {
         method: 'POST',
         headers: { token: zapToken, 'Content-Type': 'application/json' },
         body: JSON.stringify({ Phone: jid, Body: msg }),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(15000)
       });
       const resData = await sendRes.json();
       console.log(`[notify-deploy] Notificação enviada para ${digits}:`, resData?.success ? 'OK' : resData);

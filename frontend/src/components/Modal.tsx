@@ -34,7 +34,10 @@ export default function Modal({
 
     const focusFirst = () => {
       const panel = panelRef.current;
-      const target = panel?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+      const target = panel?.querySelector<HTMLElement>('input:not([type=hidden]):not([tabindex="-1"])') ??
+        panel?.querySelector<HTMLElement>('textarea:not([tabindex="-1"])') ??
+        panel?.querySelector<HTMLElement>('select:not([tabindex="-1"])') ??
+        panel?.querySelector<HTMLElement>(FOCUSABLE);
       target?.focus();
     };
     const t = window.setTimeout(focusFirst, 50);

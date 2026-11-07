@@ -38,6 +38,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
   const [searched, setSearched] = useState('');
 
   const tabsRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
@@ -54,6 +55,22 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
       el.scrollLeft = 0;
       checkScroll();
     }
+    const t1 = setTimeout(() => {
+      if (tabsRef.current) {
+        tabsRef.current.scrollLeft = 0;
+        checkScroll();
+      }
+    }, 60);
+    const t2 = setTimeout(() => {
+      if (tabsRef.current) {
+        tabsRef.current.scrollLeft = 0;
+        checkScroll();
+      }
+    }, 200);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [selectedGame]);
 
   const scrollTabs = (offset: number) => {
@@ -149,6 +166,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
             })}
             <div className="card-picker-other-games">
               <select
+                tabIndex={-1}
                 aria-label="Outros card games"
                 className={`card-picker-other-select ${isExtendedSelected ? 'is-active' : ''}`}
                 value={isExtendedSelected ? selectedGame : ''}
@@ -183,6 +201,8 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
       <label className="card-picker-search">
         <SearchIcon />
         <input
+          ref={searchInputRef}
+          autoFocus
           placeholder={placeholder}
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -196,52 +216,65 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
         <p className="muted card-picker-status">Nenhuma carta encontrada para "{searched}".</p>
       )}
 
-      {results.length > 0 && (
-        <div className="card-picker-results">
-          <ul className="card-picker-grid">
-            {results.map((c) => {
-              const isSelected = selectedId === c.id || selectedId === `card:${c.id}`;
-              const rarityClass = RARITY_CLASS[c.rarity] || '';
-              const rarityLabel = RARITY_LABEL[c.rarity] || c.rarity;
-              return (
-                <li key={c.id} className={`${rarityClass}${isSelected ? ' is-selected' : ''}`}>
-                  <button
-                    type="button"
-                    className="card-pick"
-                    onClick={() => onPick({ ...c, game: c.game || selectedGame })}
-                  >
-                    {c.set && (
-                      <span className="card-pick-set-badge" title={c.set}>
-                        {c.set}
-                      </span>
-                    )}
-                    <span className="card-pick-art">
-                      <img src={c.imageUrl} alt="" loading="lazy" />
-                      {rarityLabel && c.rarity !== 'common' && (
-                        <span className="card-pick-rarity-badge">{rarityLabel}</span>
+      {results.length > 0 && (() => {
+        // Desduplicação defensiva no frontend: garante que cartas irmãs não apareçam duplicadas
+        const seen = new Set<string>();
+        const uniqueCards = results.filter((c) => {
+          const normName = c.name.toLowerCase().replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '').trim();
+          const normNum = (c.number || '').toLowerCase().replace(/^0+(?=\d)/, '').trim();
+          const key = normNum ? `${normName}|${normNum}` : c.id;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+
+        return (
+          <div className="card-picker-results">
+            <ul className="card-picker-grid">
+              {uniqueCards.map((c) => {
+                const isSelected = selectedId === c.id || selectedId === `card:${c.id}`;
+                const rarityClass = RARITY_CLASS[c.rarity] || '';
+                const rarityLabel = RARITY_LABEL[c.rarity] || c.rarity;
+                return (
+                  <li key={c.id} className={`${rarityClass}${isSelected ? ' is-selected' : ''}`}>
+                    <button
+                      type="button"
+                      className="card-pick"
+                      onClick={() => onPick({ ...c, game: c.game || selectedGame })}
+                    >
+                      {c.set && (
+                        <span className="card-pick-set-badge" title={c.set}>
+                          {c.set}
+                        </span>
                       )}
-                      <ImageZoom
-                        src={c.imageLarge || c.imageUrl}
-                        alt={c.name}
-                        className="card-pick-zoom-btn"
-                      />
-                    </span>
-                    <span className="card-pick-name">{c.name}</span>
-                    <span className="card-pick-meta">
-                      {c.number && <span>#{c.number}</span>}
-                    </span>
-                    {c.marketPrice && (
-                      <span className="card-pick-price-pill" title="Preço sugerido pelo mercado nacional">
-                        ✨ R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
+                      <span className="card-pick-art">
+                        <img src={c.imageUrl} alt="" loading="lazy" />
+                        {rarityLabel && c.rarity !== 'common' && (
+                          <span className="card-pick-rarity-badge">{rarityLabel}</span>
+                        )}
+                        <ImageZoom
+                          src={c.imageLarge || c.imageUrl}
+                          alt={c.name}
+                          className="card-pick-zoom-btn"
+                        />
                       </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+                      <span className="card-pick-name">{c.name}</span>
+                      <span className="card-pick-meta">
+                        {c.number && <span>#{c.number}</span>}
+                      </span>
+                      {c.marketPrice && (
+                        <span className="card-pick-price-pill" title="Preço sugerido pelo mercado nacional">
+                          ✨ R$ {c.marketPrice.avg.toFixed(2).replace('.', ',')}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })()}
     </div>
   );
 }

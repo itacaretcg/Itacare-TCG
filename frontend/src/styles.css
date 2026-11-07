@@ -3294,7 +3294,6 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  scroll-behavior: smooth;
   padding: 2px 0;
 }
 .card-picker-game-tabs-container::-webkit-scrollbar {
