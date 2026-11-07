@@ -166,7 +166,7 @@ export default function Roadmap() {
   return (
     <LegalLayout
       icon={<SparkleIcon />}
-      title="Roadmap do Produto"
+      title="Roadmap"
       subtitle="O plano de evolução técnica e estratégica do Itacaré TCG."
       updated="novembro de 2026"
     >

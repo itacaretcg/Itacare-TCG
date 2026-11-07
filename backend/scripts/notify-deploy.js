@@ -75,7 +75,7 @@ async function sendDeployNotification() {
     '• 🧹 *Filtro Limpo:* Corrigido bug da Blissey/Lass/cartas sem frente',
     '• 💰 *Preço Sugerido em 1 Clique:* Cotação em tempo real ativa (R$ 1,49, R$ 3,00, R$ 129,90 no Pikachu)',
     '• 🃏 *Busca por Número (012/086):* Sem duplicatas e exibição lado a lado com coleção no topo',
-    '• 🗺️ *Roadmap do Produto:* Nova página /roadmap disponível no site, rodapé e painéis',
+    '• 🗺️ *Roadmap:* Nova página /roadmap disponível no rodapé',
     '',
     '🔗 *Links para Teste:*',
     '• Loja: https://itacaretcg.com.br',

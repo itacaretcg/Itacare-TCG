@@ -1,4 +1,4 @@
-# 🗺️ Roadmap de Evolução — Itacaré TCG
+# 🗺️ Roadmap — Itacaré TCG
 
 Este documento estabelece o plano de evolução estratégica e técnica do **Itacaré TCG**, marketplace de Trading Card Games da Bahia e do Brasil.
 
