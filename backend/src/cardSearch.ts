@@ -350,22 +350,41 @@ function isOfficialImage(url?: string): boolean {
 /** Deduplicação inteligente e unificação de cotações entre fontes.
  * Para cartas com numeração de coleção (ex: "12/86", "25/113", "swsh172"), a chave nome + número
  * é globalmente única e funde códigos de set (ex: "sv10.5w" do Jornada com "SV: White Flare" do MYP). */
-export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
+export function dedupe(list: CardSearchResult[], enrichmentSources: CardSearchResult[] = []): CardSearchResult[] {
   // Descarta registros vazios, corruptos ou sem imagem
   const valid = list.filter((c) => c && c.name && c.name.trim().length >= 2 && c.imageUrl && !c.imageUrl.includes('undefined'));
 
-  // Mapa de preços para enriquecer cartas irmãs da mesma edição/número
-  const priceMap = new Map<string, { marketPrice: import('./tcg/types.js').MarketPrice; sourceUrl?: string }>();
-  for (const c of valid) {
-    if (c.marketPrice) {
-      const nameKey = normalizeCardName(c.name);
-      const { base, total, full } = parseCollectorNumber(c.number);
-      const setKey = normalizeSet(c.set);
-      if (full) priceMap.set(`${nameKey}|${full}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
-      if (total && base) priceMap.set(`${nameKey}|total:${total}|num:${base}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
-      if (setKey && base) priceMap.set(`${nameKey}|set:${setKey}|num:${base}`, { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl });
-    }
-  }
+  // Mapa de preços e imagens em português vindos do utilitário Jornada ou de outras fontes
+  const priceMap = new Map<string, { marketPrice?: import('./tcg/types.js').MarketPrice; sourceUrl?: string; ptImageUrl?: string }>();
+
+  const ingest = (c: CardSearchResult) => {
+    const hasPrice = Boolean(c.marketPrice);
+    const isPtImg = Boolean(c.imageUrl && (c.imageUrl.includes('/pt/') || c.imageUrl.includes('_pt.')));
+    if (!hasPrice && !isPtImg) return;
+
+    const nameKey = normalizeCardName(c.name);
+    const { base, total, full } = parseCollectorNumber(c.number);
+    const setKey = normalizeSet(c.set);
+    const ptImg = isPtImg ? c.imageUrl : undefined;
+    const data = { marketPrice: c.marketPrice, sourceUrl: c.sourceUrl, ptImageUrl: ptImg };
+
+    const mergeData = (key: string) => {
+      const cur = priceMap.get(key);
+      priceMap.set(key, {
+        marketPrice: data.marketPrice || cur?.marketPrice,
+        sourceUrl: data.sourceUrl || cur?.sourceUrl,
+        ptImageUrl: data.ptImageUrl || cur?.ptImageUrl,
+      });
+    };
+
+    if (full) mergeData(`${nameKey}|${full}`);
+    if (total && base) mergeData(`${nameKey}|total:${total}|num:${base}`);
+    if (setKey && base) mergeData(`${nameKey}|set:${setKey}|num:${base}`);
+    if (base) mergeData(`${nameKey}|base:${base}`);
+  };
+
+  for (const c of enrichmentSources) ingest(c);
+  for (const c of valid) ingest(c);
 
   const map = new Map<string, CardSearchResult>();
   const baseListMap = new Map<string, CardSearchResult[]>();
@@ -414,14 +433,19 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
     if (!existing) {
       const cleanName = c.name.replace(/\s*-\s*[a-z0-9\.\-]+(?:\/[a-z0-9\.\-]+)?$/i, '').trim();
       const clone: CardSearchResult = { ...c, name: cleanName, number: full || c.number };
-      if (!clone.marketPrice) {
-        const enriched =
-          (total && base ? priceMap.get(`${normName}|total:${total}|num:${base}`) : undefined) ||
-          (normSet && base ? priceMap.get(`${normName}|set:${normSet}|num:${base}`) : undefined) ||
-          (full ? priceMap.get(`${normName}|${full}`) : undefined);
-        if (enriched) {
-          clone.marketPrice = enriched.marketPrice;
-          if (!clone.sourceUrl && enriched.sourceUrl) clone.sourceUrl = enriched.sourceUrl;
+
+      const enriched =
+        (total && base ? priceMap.get(`${normName}|total:${total}|num:${base}`) : undefined) ||
+        (normSet && base ? priceMap.get(`${normName}|set:${normSet}|num:${base}`) : undefined) ||
+        (full ? priceMap.get(`${normName}|${full}`) : undefined) ||
+        (base ? priceMap.get(`${normName}|base:${base}`) : undefined);
+
+      if (enriched) {
+        if (!clone.marketPrice && enriched.marketPrice) clone.marketPrice = enriched.marketPrice;
+        if (!clone.sourceUrl && enriched.sourceUrl) clone.sourceUrl = enriched.sourceUrl;
+        if (enriched.ptImageUrl && !clone.imageUrl.includes('/pt/') && !clone.imageUrl.includes('_pt.')) {
+          clone.imageUrl = enriched.ptImageUrl;
+          clone.imageLarge = enriched.ptImageUrl;
         }
       }
 
@@ -485,19 +509,22 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
     }
   }
 
-  // Segunda passada de garantia para propagar cotação
+  // Segunda passada de garantia para propagar cotação e arte PT
   for (const c of primaryKeys) {
-    if (!c.marketPrice) {
-      const normName = normalizeCardName(c.name);
-      const { base, total, full } = parseCollectorNumber(c.number);
-      const normSet = normalizeSet(c.set);
-      const enriched =
-        (total && base ? priceMap.get(`${normName}|total:${total}|num:${base}`) : undefined) ||
-        (normSet && base ? priceMap.get(`${normName}|set:${normSet}|num:${base}`) : undefined) ||
-        (full ? priceMap.get(`${normName}|${full}`) : undefined);
-      if (enriched) {
-        c.marketPrice = enriched.marketPrice;
-        if (!c.sourceUrl && enriched.sourceUrl) c.sourceUrl = enriched.sourceUrl;
+    const normName = normalizeCardName(c.name);
+    const { base, total, full } = parseCollectorNumber(c.number);
+    const normSet = normalizeSet(c.set);
+    const enriched =
+      (total && base ? priceMap.get(`${normName}|total:${total}|num:${base}`) : undefined) ||
+      (normSet && base ? priceMap.get(`${normName}|set:${normSet}|num:${base}`) : undefined) ||
+      (full ? priceMap.get(`${normName}|${full}`) : undefined) ||
+      (base ? priceMap.get(`${normName}|base:${base}`) : undefined);
+    if (enriched) {
+      if (!c.marketPrice && enriched.marketPrice) c.marketPrice = enriched.marketPrice;
+      if (!c.sourceUrl && enriched.sourceUrl) c.sourceUrl = enriched.sourceUrl;
+      if (enriched.ptImageUrl && !c.imageUrl.includes('/pt/') && !c.imageUrl.includes('_pt.')) {
+        c.imageUrl = enriched.ptImageUrl;
+        c.imageLarge = enriched.ptImageUrl;
       }
     }
   }
@@ -629,8 +656,14 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     fromJornada(cleaned),
   ]);
 
-  // Mescla fontes oficiais primeiro (MYP, PTCG, TCGdex, Local JP), mantendo Jornada como fonte complementar/cotação
-  let all = [...d, ...a, ...b, ...c, ...e];
+  // O catálogo oficial é formado unicamente pelas fontes autoritativas (MYP, PTCG, TCGdex, Local JP)
+  // O Jornada Games é utilizado estritamente como UTILITÁRIO de preços e imagens PT-BR
+  let all = [...d, ...a, ...b, ...c];
+
+  // Se a busca oficial não retornou nada, usa os resultados do Jornada como fallback
+  if (all.length === 0 && e.length > 0) {
+    all = [...e];
+  }
 
   // Se a busca tem nome e número (ex: "Larvitar 114/108"), filtra candidatos
   if (q && number) {
@@ -653,8 +686,8 @@ export async function searchCards(raw: string): Promise<CardSearchResult[]> {
     });
   }
 
-  // Deduplicação inteligente e enriquecimento com cotação de mercado
-  const value = dedupe(all)
+  // Deduplicação inteligente e enriquecimento com cotação/arte do utilitário Jornada (e)
+  const value = dedupe(all, e)
     .slice(0, 200)
     .map((card) => ({ ...card, rarity: mapRarity(card.rarity) }));
 

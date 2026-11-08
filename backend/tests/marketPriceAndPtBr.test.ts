@@ -263,3 +263,107 @@ test('dedupe merges promo cards across different sources (BWP vs BW Black Star P
   assert.equal(deduped[0]!.number, 'bw02/101');
   assert.equal(deduped[0]!.marketPrice?.avg, 18.0);
 });
+
+test('dedupe uses Jornada as enrichment utility without adding store duplicate listings', () => {
+  const catalogCards: CardSearchResult[] = [
+    {
+      id: 'ptcg:zsv10pt5-12',
+      name: 'Victini',
+      set: 'Black Bolt',
+      number: '12/86',
+      rarity: 'rare',
+      artist: 'Natsumi Yoshida',
+      imageUrl: 'https://images.pokemontcg.io/zsv10pt5/12.png',
+      imageLarge: 'https://images.pokemontcg.io/zsv10pt5/12_hires.png',
+    },
+    {
+      id: 'ptcg:rsv10pt5-12',
+      name: 'Pignite',
+      set: 'White Flare',
+      number: '12/86',
+      rarity: 'uncommon',
+      artist: 'Teeziro',
+      imageUrl: 'https://images.pokemontcg.io/rsv10pt5/12.png',
+      imageLarge: 'https://images.pokemontcg.io/rsv10pt5/12_hires.png',
+    },
+    {
+      id: 'ptcg:me4-12',
+      name: 'Braixen',
+      set: 'Chaos Rising',
+      number: '12/86',
+      rarity: 'common',
+      artist: 'Taiga Kasai',
+      imageUrl: 'https://images.pokemontcg.io/me4/12.png',
+      imageLarge: 'https://images.pokemontcg.io/me4/12_hires.png',
+    },
+  ];
+
+  const jornadaStoreListings: CardSearchResult[] = [
+    {
+      id: 'jornada:130202',
+      name: 'Victini',
+      set: 'sv10.5b',
+      number: '012/086',
+      rarity: 'rare',
+      artist: '',
+      imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5b-012.webp',
+      imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5b-012.webp',
+      marketPrice: { min: 0.4, avg: 0.4, currency: 'BRL' },
+    },
+    {
+      id: 'jornada:130029',
+      name: 'Pignite',
+      set: 'sv10.5w',
+      number: '012/086',
+      rarity: 'uncommon',
+      artist: '',
+      imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5w-012.webp',
+      imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5w-012.webp',
+      marketPrice: { min: 0.5, avg: 0.5, currency: 'BRL' },
+    },
+    {
+      id: 'jornada:131208',
+      name: 'Braixen',
+      set: 'me04',
+      number: '012/086',
+      rarity: 'common',
+      artist: '',
+      imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/me04-012.webp',
+      imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/me04-012.webp',
+      marketPrice: { min: 0.1, avg: 0.1, currency: 'BRL' },
+    },
+    // Produtos avulsos de loja que não devem poluir o catálogo
+    {
+      id: 'jornada:216277',
+      name: 'Ditto - 012/086',
+      set: 'SN-24085',
+      number: '012/086',
+      rarity: 'rare',
+      artist: '',
+      imageUrl: 'https://assets.jornadagames.com/tcg/pokemon-japan/cards/611398.jpg',
+      imageLarge: 'https://assets.jornadagames.com/tcg/pokemon-japan/cards/611398.jpg',
+    },
+  ];
+
+  const result = dedupe(catalogCards, jornadaStoreListings);
+
+  // Deve conter estritamente os 3 cards limpos do catálogo
+  assert.equal(result.length, 3, 'Deve conter exatamente os 3 cards do catálogo oficial');
+  const victini = result.find((c) => c.name === 'Victini');
+  assert.ok(victini);
+  assert.equal(victini?.marketPrice?.avg, 0.4, 'Victini recebe cotação do Jornada');
+  assert.equal(victini?.imageUrl, 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5b-012.webp', 'Victini recebe imagem PT-BR');
+
+  const pignite = result.find((c) => c.name === 'Pignite');
+  assert.ok(pignite);
+  assert.equal(pignite?.marketPrice?.avg, 0.5, 'Pignite recebe cotação do Jornada');
+  assert.equal(pignite?.imageUrl, 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/sv10.5w-012.webp', 'Pignite recebe imagem PT-BR');
+
+  const braixen = result.find((c) => c.name === 'Braixen');
+  assert.ok(braixen);
+  assert.equal(braixen?.marketPrice?.avg, 0.1, 'Braixen recebe cotação do Jornada');
+  assert.equal(braixen?.imageUrl, 'https://assets.jornadagames.com/tcg/pokemon/cards/pt/me04-012.webp', 'Braixen recebe imagem PT-BR');
+
+  // Não deve conter Ditto
+  assert.ok(!result.some((c) => c.name.includes('Ditto')), 'Não deve incluir anúncios de loja externos desconexos');
+});

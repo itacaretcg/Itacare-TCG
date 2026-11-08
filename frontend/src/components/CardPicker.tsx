@@ -54,27 +54,19 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
     const reset = () => {
       const el = tabsRef.current;
       if (el) {
-        try {
-          el.scrollTo({ left: 0, behavior: 'instant' });
-        } catch {
-          el.scrollLeft = 0;
-        }
         el.scrollLeft = 0;
         setCanScrollLeft(false);
         setCanScrollRight(el.scrollWidth > el.clientWidth);
       }
-      firstTabRef.current?.scrollIntoView({ inline: 'start', block: 'nearest' });
     };
     reset();
     const raf = requestAnimationFrame(reset);
     const t1 = setTimeout(reset, 50);
     const t2 = setTimeout(reset, 150);
-    const t3 = setTimeout(reset, 300);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(t1);
       clearTimeout(t2);
-      clearTimeout(t3);
     };
   }, [selectedGame]);
 
