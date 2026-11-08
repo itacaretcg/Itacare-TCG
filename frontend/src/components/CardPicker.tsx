@@ -291,11 +291,23 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                           loading="lazy"
                           onError={(e) => {
                             const img = e.currentTarget;
-                            if (c.imageLarge && img.src !== c.imageLarge) {
+                            if (c.imageLarge && img.src !== c.imageLarge && !img.dataset.triedLarge) {
+                              img.dataset.triedLarge = 'true';
                               img.src = c.imageLarge;
-                            } else {
-                              img.style.opacity = '0.35';
+                              return;
                             }
+                            if (!img.dataset.triedEn) {
+                              img.dataset.triedEn = 'true';
+                              if (img.src.includes('_pt.')) {
+                                img.src = img.src.replace('_pt.', '_en.');
+                                return;
+                              }
+                              if (img.src.includes('/pt/')) {
+                                img.src = img.src.replace('/pt/', '/en/');
+                                return;
+                              }
+                            }
+                            img.style.opacity = '0.35';
                           }}
                         />
                         {rarityLabel && c.rarity !== 'common' && (

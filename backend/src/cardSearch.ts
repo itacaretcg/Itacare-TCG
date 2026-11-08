@@ -444,8 +444,10 @@ export function dedupe(list: CardSearchResult[], enrichmentSources: CardSearchRe
         if (!clone.marketPrice && enriched.marketPrice) clone.marketPrice = enriched.marketPrice;
         if (!clone.sourceUrl && enriched.sourceUrl) clone.sourceUrl = enriched.sourceUrl;
         if (enriched.ptImageUrl && !clone.imageUrl.includes('/pt/') && !clone.imageUrl.includes('_pt.')) {
+          if (!clone.imageLarge || clone.imageLarge === clone.imageUrl) {
+            clone.imageLarge = clone.imageUrl;
+          }
           clone.imageUrl = enriched.ptImageUrl;
-          clone.imageLarge = enriched.ptImageUrl;
         }
       }
 
@@ -498,8 +500,10 @@ export function dedupe(list: CardSearchResult[], enrichmentSources: CardSearchRe
         existing.imageUrl = c.imageUrl;
         existing.imageLarge = c.imageLarge || c.imageUrl;
       } else if (cIsPt && !existingIsPt) {
+        if (!existing.imageLarge || existing.imageLarge === existing.imageUrl) {
+          existing.imageLarge = existing.imageUrl;
+        }
         existing.imageUrl = c.imageUrl;
-        existing.imageLarge = c.imageLarge || c.imageUrl;
       } else if (!existing.imageLarge && c.imageLarge) {
         existing.imageLarge = c.imageLarge;
       }
@@ -523,8 +527,10 @@ export function dedupe(list: CardSearchResult[], enrichmentSources: CardSearchRe
       if (!c.marketPrice && enriched.marketPrice) c.marketPrice = enriched.marketPrice;
       if (!c.sourceUrl && enriched.sourceUrl) c.sourceUrl = enriched.sourceUrl;
       if (enriched.ptImageUrl && !c.imageUrl.includes('/pt/') && !c.imageUrl.includes('_pt.')) {
+        if (!c.imageLarge || c.imageLarge === c.imageUrl) {
+          c.imageLarge = c.imageUrl;
+        }
         c.imageUrl = enriched.ptImageUrl;
-        c.imageLarge = enriched.ptImageUrl;
       }
     }
   }

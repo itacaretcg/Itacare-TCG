@@ -181,7 +181,31 @@ export default function GlobalSearch() {
                 <li key={c.id} className={RARITY_CLASS[c.rarity]}>
                   <Link to={`/produtos/ofertas/${encodeURIComponent(`card:${c.id}`)}`} className="card-pick">
                     <span className="card-pick-art">
-                      <img src={c.imageUrl} alt="" loading="lazy" />
+                      <img
+                        src={c.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (c.imageLarge && img.src !== c.imageLarge && !img.dataset.triedLarge) {
+                            img.dataset.triedLarge = 'true';
+                            img.src = c.imageLarge;
+                            return;
+                          }
+                          if (!img.dataset.triedEn) {
+                            img.dataset.triedEn = 'true';
+                            if (img.src.includes('_pt.')) {
+                              img.src = img.src.replace('_pt.', '_en.');
+                              return;
+                            }
+                            if (img.src.includes('/pt/')) {
+                              img.src = img.src.replace('/pt/', '/en/');
+                              return;
+                            }
+                          }
+                          img.style.opacity = '0.35';
+                        }}
+                      />
                       {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
                     </span>
                     <span className="card-pick-name">{c.name}</span>

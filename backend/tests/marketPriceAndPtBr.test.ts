@@ -24,6 +24,7 @@ test('mapMypCard prioritizes Portuguese names, editions and images over English 
   assert.equal(mapped.name, 'Charizard Radiante', 'Deve preferir o nome em português');
   assert.equal(mapped.set, 'Coleção Básica 2', 'Deve preferir a edição em português');
   assert.equal(mapped.imageUrl, 'https://img.mypcards.com/img/pt.jpg', 'Deve preferir a imagem em português');
+  assert.equal(mapped.imageLarge, 'https://img.mypcards.com/img/en.jpg', 'Deve disponibilizar a imagem em inglês em imageLarge como fallback');
   assert.ok(mapped.marketPrice, 'Deve ter marketPrice preenchido');
   assert.equal(mapped.marketPrice?.min, 45.0);
   assert.equal(mapped.marketPrice?.avg, 52.5);

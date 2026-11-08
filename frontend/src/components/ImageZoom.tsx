@@ -38,7 +38,31 @@ export default function ImageZoom({
       {open && (
         <Modal labelledBy={titleId} onClose={() => setOpen(false)} wide panelClassName="image-zoom-panel">
           <h2 id={titleId} className="sr-only">{alt}</h2>
-          <img className="image-zoom-full" src={big} alt={alt} />
+          <img
+            className="image-zoom-full"
+            src={big}
+            alt={alt}
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.triedEn) {
+                img.dataset.triedEn = 'true';
+                if (img.src.includes('_pt.')) {
+                  img.src = img.src.replace('_pt.', '_en.');
+                  return;
+                }
+                if (img.src.includes('/pt/')) {
+                  img.src = img.src.replace('/pt/', '/en/');
+                  return;
+                }
+              }
+              if (src && img.src !== src && !img.dataset.triedSrc) {
+                img.dataset.triedSrc = 'true';
+                img.src = src;
+                return;
+              }
+              img.style.opacity = '0.35';
+            }}
+          />
         </Modal>
       )}
     </>
