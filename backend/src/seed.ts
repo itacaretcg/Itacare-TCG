@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { type GameId, seedProducts, seedSellers } from './data.js';
+import { type GameId, inferGameFromProduct, seedProducts, seedSellers } from './data.js';
 import { Product, Seller } from './models.js';
 
 // Dados de demonstração (vendedores @exemplo.com, cartas fictícias) — só fazem sentido em
@@ -71,5 +71,33 @@ export async function backfillProductDefaults() {
     });
     await Product.bulkWrite(ops);
     console.log(`[seed] ${missingGame.length} produto(s) atualizado(s) com campo de jogo (game) padrão.`);
+  }
+
+  // 3. Reconcilia produtos que foram salvos como 'pokemon' por engano mas pertencem a outro jogo (ex.: Lorcana, Gundam)
+  await reconcileProductGames();
+}
+
+export async function reconcileProductGames() {
+  const candidates = await Product.find({
+    $or: [{ game: 'pokemon' }, { game: { $exists: false } }, { game: null }],
+  }).lean();
+
+  const ops: { updateOne: { filter: { _id: unknown }; update: { $set: { game: GameId } } } }[] = [];
+  for (const doc of candidates) {
+    const inferred = inferGameFromProduct(doc.catalogRef, doc.setName, doc.name);
+    if (inferred && inferred !== 'pokemon' && doc.game !== inferred) {
+      ops.push({
+        updateOne: {
+          filter: { _id: doc._id },
+          update: { $set: { game: inferred } },
+        },
+      });
+      console.log(`[reconcileProductGames] Produto "${doc.name}" (${doc._id}) corrigido para game="${inferred}"`);
+    }
+  }
+
+  if (ops.length > 0) {
+    await Product.bulkWrite(ops);
+    console.log(`[reconcileProductGames] ${ops.length} produto(s) corrigido(s) com o jogo correto.`);
   }
 }

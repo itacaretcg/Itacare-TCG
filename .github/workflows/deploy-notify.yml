@@ -8,7 +8,7 @@ on:
 
 jobs:
   notify-deploy:
-    name: Notificar Deploy WhatsApp
+    name: Validar Build e Notificar Deploy WhatsApp
     runs-on: ubuntu-latest
     if: github.actor != 'dependabot[bot]'
 
@@ -22,26 +22,60 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+
+      - name: Instalar Dependências
+        run: npm ci
+
+      - name: Validar Build e Testes
+        run: |
+          echo "Executando build fullstack e testes do backend..."
+          npm run build
+          npm test -w backend
 
       - name: Aguardar Deploy no Render
         run: |
-          echo "Aguardando build e deploy do Render..."
-          sleep 90
-          for i in {1..15}; do
-            HEALTH=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 https://itacaretcg.com.br/api/health || echo "000")
-            echo "Tentativa $i: HTTP $HEALTH"
-            if [ "$HEALTH" -eq 200 ]; then
-              echo "Deploy confirmado e operacional!"
-              break
+          TARGET_COMMIT="${GITHUB_SHA}"
+          SHORT_TARGET="${GITHUB_SHA:0:7}"
+          echo "Commit alvo: $SHORT_TARGET ($TARGET_COMMIT)"
+          echo "Aguardando compilação e deploy do Render..."
+          sleep 60
+          DEPLOYED=false
+          for i in {1..20}; do
+            RES=$(curl -s --max-time 15 https://itacaretcg.com.br/api/health || echo "{}")
+            LIVE_COMMIT=$(echo "$RES" | jq -r '.commit // empty')
+            HTTP_OK=$(echo "$RES" | jq -r '.ok // false')
+            echo "Tentativa $i: HTTP_OK=$HTTP_OK, live_commit=${LIVE_COMMIT:0:7}"
+            if [ "$HTTP_OK" = "true" ] && [ -n "$LIVE_COMMIT" ]; then
+              if [ "$LIVE_COMMIT" = "$TARGET_COMMIT" ] || [[ "$TARGET_COMMIT" == "$LIVE_COMMIT"* ]] || [[ "$LIVE_COMMIT" == "$TARGET_COMMIT"* ]]; then
+                echo "Deploy do commit $SHORT_TARGET confirmado e ativo no Render!"
+                DEPLOYED=true
+                break
+              fi
             fi
             sleep 15
           done
+          if [ "$DEPLOYED" != "true" ]; then
+            echo "ERRO: O commit $SHORT_TARGET não subiu no Render dentro do tempo esperado."
+            exit 1
+          fi
 
-      - name: Enviar Notificação WhatsApp
+      - name: Notificar Sucesso WhatsApp
+        if: success()
         env:
           ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
           ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
           ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
         run: |
-          node backend/scripts/notify-deploy.js
+          node backend/scripts/notify-deploy.js --success
+
+      - name: Notificar Falha WhatsApp
+        if: failure()
+        env:
+          ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
+          ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
+          ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
+        run: |
+          node backend/scripts/notify-deploy.js --failure
+
 

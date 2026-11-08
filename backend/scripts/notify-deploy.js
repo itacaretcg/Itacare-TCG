@@ -55,6 +55,7 @@ async function sendDeployNotification() {
     return;
   }
 
+  const isFailure = process.argv.includes('--failure');
   const now = new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia' });
   let commitInfo = '';
   try {
@@ -65,27 +66,39 @@ async function sendDeployNotification() {
     }
   } catch {}
 
-  const msg = [
-    '🚀 *[Itacaré TCG] Deploy Realizado com Sucesso!*',
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    '✅ *Status:* Deploy em produção concluído e operacional',
-    commitInfo ? `${commitInfo}` : '',
-    '📦 *Melhorias Aplicadas:*',
-    '• ⚡ *Buscador Otimizado:* Tempo de busca reduzido em 75% (sem travamentos)',
-    '• 🧹 *Filtro Limpo:* Corrigido bug da Blissey/Lass/cartas sem frente',
-    '• 💰 *Preço Sugerido em 1 Clique:* Cotação em tempo real ativa (R$ 1,49, R$ 3,00, R$ 129,90 no Pikachu)',
-    '• 🃏 *Busca por Número (012/086):* Sem duplicatas e exibição lado a lado com coleção no topo',
-    '• 🗺️ *Roadmap:* Nova página /roadmap disponível no rodapé',
-    '',
-    '🔗 *Links para Teste:*',
-    '• Loja: https://itacaretcg.com.br',
-    '• Roadmap: https://itacaretcg.com.br/roadmap',
-    '• Painel do Vendedor: https://itacaretcg.com.br/vender/painel',
-    '',
-    `🕐 ${now}`,
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    '🤖 _AlphaLabs Deploy Sentinel_'
-  ].filter(Boolean).join('\n');
+  const msg = isFailure
+    ? [
+        '🚨 *[Itacaré TCG] ALERTA DE FALHA NO DEPLOY*',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '❌ *Status:* O deploy em produção FALHOU ou não foi concluído!',
+        commitInfo ? `${commitInfo}` : '',
+        '⚠️ *Atenção:* O build quebrou (TypeScript/testes) ou o novo commit não subiu no Render dentro do tempo esperado.',
+        'O site segue com a versão anterior ativa. Nenhuma alteração nova entrou no ar.',
+        '',
+        '🔍 *Ações Imediatas:*',
+        '• Logs do Render: https://dashboard.render.com',
+        '• GitHub Actions: https://github.com/WallCod/itacare-tcg/actions',
+        '',
+        `🕐 ${now}`,
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '🤖 _AlphaLabs Deploy Sentinel_'
+      ].filter(Boolean).join('\n')
+    : [
+        '🚀 *[Itacaré TCG] Deploy Realizado com Sucesso!*',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '✅ *Status:* Deploy em produção concluído e confirmado no Render',
+        commitInfo ? `${commitInfo}` : '',
+        '📦 *Ambiente:* Operacional em https://itacaretcg.com.br',
+        '',
+        '🔗 *Links para Teste:*',
+        '• Loja: https://itacaretcg.com.br',
+        '• Catálogo: https://itacaretcg.com.br/produtos',
+        '• Painel do Vendedor: https://itacaretcg.com.br/vender/painel',
+        '',
+        `🕐 ${now}`,
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '🤖 _AlphaLabs Deploy Sentinel_'
+      ].filter(Boolean).join('\n');
 
   for (const rawPhone of adminPhones) {
     const digits = rawPhone.replace(/\D/g, '');

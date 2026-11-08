@@ -260,3 +260,4 @@ git commit -m "feat(catalog): add set filter, badge and set cards viewer in prod
   - `npm run changelog -w backend -- "Venda de Sets e Coleções Completas" "Agora vendedores podem anunciar sets e coleções completas em um clique com cálculo automático do valor de mercado pelo MYP Cards."`
 - [ ] **Step 5: Sync memory with PowerShell script**
   - `powershell -ExecutionPolicy Bypass -File D:\Repos\claude-memory\scripts\sync-memory.ps1 -CommitMessage "feat(set-sales): complete set sales architecture and implementation plan"`
+

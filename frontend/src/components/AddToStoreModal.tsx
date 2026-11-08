@@ -49,6 +49,7 @@ export default function AddToStoreModal({
         imageUrl: reference.imageUrl,
         imageZoomUrl: reference.imageZoomUrl,
         catalogRef: reference.catalogRef,
+        game: (reference.game as any) || 'pokemon',
         category,
         type: 'colorless' as CardType,
         condition,

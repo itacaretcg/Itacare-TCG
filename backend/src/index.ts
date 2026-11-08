@@ -50,6 +50,7 @@ import {
   RARITIES,
   TOP_GAMES,
   deliveryOptions,
+  inferGameFromProduct,
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
@@ -240,7 +241,11 @@ const clampInt = (v: unknown, def: number, min: number, max: number) => {
 };
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, db: mongoose.connection.readyState === 1 });
+  res.json({
+    ok: true,
+    db: mongoose.connection.readyState === 1,
+    commit: process.env.RENDER_GIT_COMMIT || '',
+  });
 });
 
 const SORTS: Record<string, Record<string, 1 | -1>> = {
@@ -371,6 +376,7 @@ type OfferReference = {
   number?: string; rarity?: string; artist?: string; sourceUrl?: string; sourceLabel?: string;
   setRef?: string;
   refType: 'card' | 'sealed';
+  game?: string;
 };
 
 app.get(
@@ -390,6 +396,7 @@ app.get(
         name: first.name, imageUrl: first.imageUrl, imageZoomUrl: first.imageZoomUrl, setName: first.setName,
         number: first.cardNumber, rarity: first.rarity,
         refType: ref.startsWith('sealed:') ? 'sealed' : 'card',
+        game: first.game || inferGameFromProduct(ref, first.setName, first.name) || 'pokemon',
       };
     } else {
       // Ninguém vende ainda: resolve a referência direto na fonte (só o primeiro ":" separa o
@@ -411,6 +418,7 @@ app.get(
               sourceUrl: hit.sourceUrl || undefined, sourceLabel: hit.sourceUrl ? 'MYP Cards' : undefined,
               setRef: hit.setRef || undefined,
               refType: 'card',
+              game: hit.game || inferGameFromProduct(rawId, hit.set, hit.name) || 'pokemon',
             };
           }
         } else if (prefix === 'sealed') {
@@ -420,6 +428,7 @@ app.get(
               name: hit.name, imageUrl: hit.imageUrl, imageZoomUrl: hit.imageZoomUrl, setName: hit.setName,
               sourceUrl: hit.sourceUrl || undefined, sourceLabel: hit.sourceUrl ? 'TCGplayer' : undefined,
               refType: 'sealed',
+              game: inferGameFromProduct(rawId, hit.setName, hit.name) || 'pokemon',
             };
           }
         }
@@ -922,7 +931,12 @@ app.post(
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
     const status = isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
-    const product = await Product.create({ ...parsed.data, seller: seller._id, status });
+    let game = parsed.data.game;
+    const inferred = inferGameFromProduct(parsed.data.catalogRef, parsed.data.setName, parsed.data.name);
+    if (inferred && (game === 'pokemon' || !game)) {
+      game = inferred;
+    }
+    const product = await Product.create({ ...parsed.data, game, seller: seller._id, status });
     if (status === 'pendente') void notifyPendingProduct(product, seller.name);
     res.status(201).json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
@@ -954,7 +968,12 @@ app.post(
         errors.push({ index: i, message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
         continue;
       }
-      const product = await Product.create({ ...parsed.data, category: 'single', seller: seller._id, status: 'ativo' });
+      let game = parsed.data.game;
+      const inferred = inferGameFromProduct(parsed.data.catalogRef, parsed.data.setName, parsed.data.name);
+      if (inferred && (game === 'pokemon' || !game)) {
+        game = inferred;
+      }
+      const product = await Product.create({ ...parsed.data, game, category: 'single', seller: seller._id, status: 'ativo' });
       created.push(presentProduct(await product.populate('seller', 'name isOfficial')));
     }
     res.status(created.length > 0 ? 201 : 400).json({ created, errors });

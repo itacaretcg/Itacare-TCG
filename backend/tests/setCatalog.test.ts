@@ -28,3 +28,4 @@ test('getSetMarketEstimate returns estimated set value for valid edition', async
     assert.equal(estimate.editionId, 2560);
   }
 });
+

@@ -58,6 +58,86 @@ export const GAME_IDS = [
 
 export type GameId = (typeof GAME_IDS)[number];
 
+export function inferGameFromProduct(
+  catalogRef?: string,
+  setName?: string,
+  name?: string
+): GameId | undefined {
+  const ref = (catalogRef || '').toLowerCase().trim();
+  const set = (setName || '').toLowerCase().trim();
+  const n = (name || '').toLowerCase().trim();
+
+  // 1. Prefixos diretos de catalogRef
+  if (ref) {
+    if (ref.includes('myp:')) {
+      const mypPart = ref.slice(ref.indexOf('myp:') + 4);
+      const slug = mypPart.split('__')[0]?.trim();
+      if (slug && (GAME_IDS as readonly string[]).includes(slug)) return slug as GameId;
+      if (slug === 'op') return 'onepiece';
+      if (slug === 'mtg') return 'magic';
+      if (slug === 'ygo') return 'yugioh';
+      if (slug === 'swu') return 'swunlimited';
+      if (slug === 'dbs') return 'dbsfusion';
+    }
+    if (ref.includes('tcg:')) {
+      const tcgPart = ref.slice(ref.indexOf('tcg:') + 4);
+      const slug = tcgPart.split(':')[0]?.trim();
+      if (slug && (GAME_IDS as readonly string[]).includes(slug)) return slug as GameId;
+    }
+    if (ref.includes('lorcana:')) return 'lorcana';
+    if (ref.includes('ygopd:')) return 'yugioh';
+    if (ref.includes('scry:')) return 'magic';
+    if (ref.includes('digi:')) return 'digimon';
+    if (ref.includes('ptcg:') || ref.includes('tcgdex:') || ref.includes('local:') || ref.startsWith('set:')) return 'pokemon';
+  }
+
+  // 2. Heurística por setName e name
+  if (set.includes('steel requiem') || n.includes('gundam') || set.includes('gundam')) return 'gundam';
+  if (
+    set.includes('winterspell') ||
+    set.includes('attack of the vine') ||
+    set.includes('first chapter') ||
+    set.includes('floodborn') ||
+    set.includes('inklands') ||
+    set.includes('ursula') ||
+    set.includes('shimmering skies') ||
+    set.includes('azurite sea') ||
+    n.includes('lorcana') ||
+    n.includes('grandmother willow') ||
+    n.includes('pocahontas')
+  ) {
+    return 'lorcana';
+  }
+  if (
+    set.includes('one piece') ||
+    set.includes('romance dawn') ||
+    set.includes('paramount war') ||
+    set.includes('pillars of strength') ||
+    set.includes('kingdoms of intrigue') ||
+    set.includes('wings of the captain') ||
+    set.includes('500 years in the future') ||
+    set.includes('two legends') ||
+    set.includes('emperors in the new world')
+  ) {
+    return 'onepiece';
+  }
+  if (
+    set.includes('magic: the gathering') ||
+    set.includes('bloomburrow') ||
+    set.includes('duskmourn') ||
+    set.includes('foundations') ||
+    set.includes('modern horizons') ||
+    set.includes('outlaws of thunder junction') ||
+    set.includes('murders at karlov manor')
+  ) {
+    return 'magic';
+  }
+  if (set.includes('yu-gi-oh') || set.includes('yugioh')) return 'yugioh';
+  if (set.includes('digimon')) return 'digimon';
+
+  return undefined;
+}
+
 export type GameCardAttributeOption = {
   id: string;
   label: string;

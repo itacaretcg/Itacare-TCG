@@ -69,3 +69,4 @@ A plataforma:
    - A lista de coleções de Pokémon possui ~200 itens e muda raramente. É armazenada em cache em memória no servidor com TTL de 1 hora para economizar chamadas de API.
 3. **Compatibilidade Regressiva:**
    - Todos os produtos existentes continuam funcionando normalmente sem quebras no banco ou nas rotas de pedidos.
+

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, brl, CONDITION_LABEL, hasCondition, RARITY_LABEL, type Product, type CardHit } from '../lib/api';
+import { api, brl, CONDITION_LABEL, EXTENDED_GAMES, hasCondition, RARITY_LABEL, TOP_GAMES, type Product, type CardHit } from '../lib/api';
 import { OffersBadge, Thumb, WishlistButton, langVariantLabel } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
 import ImageZoom from '../components/ImageZoom';
@@ -55,10 +55,15 @@ export default function ProductPage() {
           <p className="kicker">{CATEGORY_LABEL[product.category]}{product.setName && ` · ${product.setName}`}</p>
           <h1>{product.name}</h1>
           <p className="type-line">
-            {product.category === 'single' && (
+            {product.category === 'single' && (!product.game || product.game === 'pokemon') && (
               <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type]?.label ?? product.type}</>
             )}
             <span className="badge-group">
+              {product.game && product.game !== 'pokemon' && (
+                <span className="product-card-game-badge lg">
+                  {[...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game)?.label || product.game}
+                </span>
+              )}
               {product.category === 'set' && (
                 <span className="rarity-tag rarity-holo lg">Set Completo</span>
               )}

@@ -9,3 +9,4 @@ test('Set category definition and commission fee rules', () => {
   assert.equal(isFeeCategory('set' as Category), true);
   assert.equal(isFeeCategory('single'), false);
 });
+

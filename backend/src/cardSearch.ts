@@ -845,7 +845,7 @@ export async function searchCardsBySet(
     const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);
     if (!ed) return null;
     const term = ed.namePt || ed.nameEn || ed.name;
-    const cards = await searchCards(term, 'pokemon');
+    const cards = await searchCards(term);
     const start = (page - 1) * pageSize;
     return { setName: ed.name, items: cards.slice(start, start + pageSize), total: cards.length };
   }

@@ -586,6 +586,7 @@ export interface ReferenceData {
   sourceLabel?: string;
   setRef?: string;
   refType: 'card' | 'sealed';
+  game?: string;
 }
 
 export interface CardHit {
