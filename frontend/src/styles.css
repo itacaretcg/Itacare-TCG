@@ -3789,3 +3789,110 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   font-size: 0.92rem;
   color: var(--muted);
 }
+
+/* Seletor de Coleções / Sets Completos */
+.set-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.set-picker-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #dfe6ec;
+  border-radius: 12px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  font: inherit;
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.set-picker-card:hover {
+  border-color: var(--blue);
+  background: #f7fbff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(11, 111, 214, 0.1);
+}
+
+.set-picker-card.is-selected {
+  border-color: var(--blue);
+  background: #eef6ff;
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.set-picker-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f0f4f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.set-picker-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.set-picker-details {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.set-picker-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.set-picker-en-name {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.set-picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  margin-top: 2px;
+}
+
+.set-picker-code {
+  padding: 1px 6px;
+  background: #e8edf3;
+  color: #3b5066;
+  border-radius: 4px;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.set-picker-total {
+  color: #0b6fd6;
+  font-weight: 600;
+}
+
+.set-picker-date {
+  color: var(--muted);
+}

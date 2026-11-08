@@ -6,7 +6,7 @@ import ProductCard from '../components/ProductCard';
 import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
 
-const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck' };
+const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck', set: 'Set Completo' };
 
 export default function ProductPage() {
   const { id = '' } = useParams();

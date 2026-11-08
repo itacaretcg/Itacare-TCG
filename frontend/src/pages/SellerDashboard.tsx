@@ -31,10 +31,13 @@ import {
   TOP_GAMES,
   EXTENDED_GAMES,
   GAME_CARD_ATTRIBUTES,
+  type PokemonEditionSummary,
+  type EditionPriceEstimate,
 } from '../lib/api';
 import ProductArt from '../components/Art';
 import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
+import SetPicker from '../components/SetPicker';
 import ImageZoom from '../components/ImageZoom';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
@@ -55,10 +58,11 @@ const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
 
 // A mesma carta oficial existe em dezenas de coleções — "Carta avulsa" é o único tipo que
 // ganha a busca (CardPicker); os outros dois são produto lacrado, sem ficha de carta.
-type ProductKind = 'single' | 'deck' | 'produto';
+type ProductKind = 'single' | 'deck' | 'set' | 'produto';
 const KIND_TABS: { id: ProductKind; label: string }[] = [
   { id: 'single', label: 'Carta avulsa' },
   { id: 'deck', label: 'Deck' },
+  { id: 'set', label: 'Set Completo' },
   { id: 'produto', label: 'Produto lacrado' },
 ];
 const SEALED_CATEGORIES: { id: Category; label: string }[] = [
@@ -66,7 +70,7 @@ const SEALED_CATEGORIES: { id: Category; label: string }[] = [
   { id: 'box', label: 'TCG Box' },
   { id: 'acessorio', label: 'Acessório' },
 ];
-const kindOf = (c: Category): ProductKind => (c === 'single' || c === 'deck' ? c : 'produto');
+const kindOf = (c: Category): ProductKind => (c === 'single' || c === 'deck' || c === 'set' ? c : 'produto');
 
 /** Logo da loja — mesmo fluxo de upload do avatar do usuário (Profile.tsx), só que grava em
  * Seller.logoUrl em vez de User.avatarUrl. Sem logo, a vitrine mostra o ícone padrão de loja.
@@ -531,10 +535,12 @@ function SellerProductModal({
   const set = <K extends keyof SellerProductInput>(key: K, value: SellerProductInput[K]) => setForm((f) => ({ ...f, [key]: value }));
   const [isPickingCard, setIsPickingCard] = useState<boolean>(!product);
   const hasSelectedCard = Boolean(form.imageUrl && form.name);
+  const hasSelectedSet = Boolean(form.setName && form.category === 'set');
   const [marketPriceSuggestion, setMarketPriceSuggestion] = useState<CardHit['marketPrice'] | null>(null);
+  const [setEstimate, setSetEstimate] = useState<EditionPriceEstimate | null>(null);
 
   const switchKind = (next: ProductKind) => {
-    if (next === 'single' || next === 'deck') set('category', next);
+    if (next === 'single' || next === 'deck' || next === 'set') set('category', next);
     else if (kind !== 'produto') set('category', 'booster');
     if (!product) setIsPickingCard(true);
   };
@@ -554,6 +560,34 @@ function SellerProductModal({
     }));
     setMarketPriceSuggestion(c.marketPrice || null);
     setIsPickingCard(false);
+  };
+
+  const pickSet = async (s: PokemonEditionSummary) => {
+    const defaultName = `Set Completo: ${s.name}${s.totalCards ? ` (${s.totalCards} Cartas)` : ''}`;
+    setForm((f) => ({
+      ...f,
+      name: defaultName,
+      game: 'pokemon',
+      category: 'set',
+      setName: s.name,
+      cardNumber: s.totalCards ? `${s.totalCards} cartas` : '',
+      catalogRef: `set:${s.editionId}`,
+      description: f.description || `Coleção completa oficial de ${s.name}${s.totalCards ? ` contendo todas as ${s.totalCards} cartas` : ''}.`,
+    }));
+    setIsPickingCard(false);
+
+    try {
+      const estimate = await api.getSetEstimate(s.editionId);
+      if (estimate && typeof estimate.setValue === 'number') {
+        setSetEstimate(estimate);
+        setForm((f) => ({
+          ...f,
+          price: f.price > 0 ? f.price : estimate.setValue,
+        }));
+      }
+    } catch {
+      // Cotação opcional
+    }
   };
 
   // Nome do produto decide a categoria sozinho (o vendedor pode trocar depois): só se aplica
@@ -605,6 +639,7 @@ function SellerProductModal({
   const heroSub = {
     single: 'Carta avulsa: busque a carta oficial ou preencha à mão.',
     deck: 'Busque o deck pelo nome ou preencha à mão.',
+    set: 'Selecione a coleção oficial de Pokémon para vender o set completo.',
     produto: 'Busque o booster, box ou acessório pelo nome ou preencha à mão.',
   }[kind];
 
@@ -678,6 +713,57 @@ function SellerProductModal({
           )
         )}
 
+        {kind === 'set' && (
+          hasSelectedSet && !isPickingCard ? (
+            <div className="selected-card-banner">
+              <div className="selected-card-content">
+                <span className="selected-card-thumb product">
+                  {form.imageUrl ? <img src={form.imageUrl} alt="" /> : <TagIcon />}
+                </span>
+                <div className="selected-card-info">
+                  <div className="selected-card-tag-row">
+                    <span className="selected-card-tag">✓ Coleção selecionada</span>
+                    <span className="rarity-tag rarity-holo">Set Completo</span>
+                  </div>
+                  <strong className="selected-card-name">{form.name}</strong>
+                  <p className="selected-card-meta">
+                    {form.setName && <span>Coleção: {form.setName}</span>}
+                    {form.cardNumber && <span> · {form.cardNumber}</span>}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="selected-card-change-btn"
+                onClick={() => setIsPickingCard(true)}
+                aria-label="Trocar coleção selecionada"
+              >
+                <CloseIcon />
+                <span>Trocar coleção</span>
+              </button>
+            </div>
+          ) : (
+            <div className="admin-field wide card-finder-box">
+              <div className="card-finder-head-row">
+                <span>Buscar coleção oficial de Pokémon</span>
+                {hasSelectedSet && (
+                  <button
+                    type="button"
+                    className="table-btn"
+                    onClick={() => setIsPickingCard(false)}
+                  >
+                    Voltar para coleção selecionada
+                  </button>
+                )}
+              </div>
+              <SetPicker
+                selectedId={form.catalogRef}
+                onPick={pickSet}
+              />
+            </div>
+          )
+        )}
+
         {(kind === 'deck' || kind === 'produto') && (
           hasSelectedCard && !isPickingCard ? (
             <div className="selected-card-banner">
@@ -727,7 +813,7 @@ function SellerProductModal({
         )}
 
         <div className="admin-form-grid">
-          {kind !== 'single' && (
+          {kind !== 'single' && kind !== 'set' && (
             <label className="admin-field">Card Game (TCG)
               <select
                 value={form.game || 'pokemon'}
@@ -769,6 +855,18 @@ function SellerProductModal({
               {(['', ...LANGUAGES] as (Language | '')[]).map((l) => <option key={l} value={l}>{LANGUAGE_LABEL[l]}</option>)}
             </select>
           </label>
+          {kind === 'set' && (
+            <>
+              <label className="admin-field">Quantidade de cartas
+                <input maxLength={30} placeholder="ex.: 161 cartas" value={form.cardNumber} onChange={(e) => set('cardNumber', e.target.value)} />
+              </label>
+              <label className="admin-field">Condição geral do set
+                <select value={form.condition} onChange={(e) => set('condition', e.target.value as Condition)}>
+                  {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+                </select>
+              </label>
+            </>
+          )}
           {kind === 'single' && (
             <>
               <label className="admin-field">Número na coleção
@@ -803,7 +901,17 @@ function SellerProductModal({
           <div className="admin-field">
             <div className="price-label-row">
               <label htmlFor="seller-price">Preço (R$)</label>
-              {marketPriceSuggestion && (
+              {kind === 'set' && setEstimate && (
+                <button
+                  type="button"
+                  className="apply-market-price-pill"
+                  title="Aplicar valor de mercado estimado do Set Completo (MYP Cards)"
+                  onClick={() => set('price', setEstimate.setValue)}
+                >
+                  ✨ Valor do Set: R$ {setEstimate.setValue.toFixed(2).replace('.', ',')}
+                </button>
+              )}
+              {kind === 'single' && marketPriceSuggestion && (
                 <button
                   type="button"
                   className="apply-market-price-pill"

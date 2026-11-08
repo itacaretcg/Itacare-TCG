@@ -217,6 +217,29 @@ export interface User {
   createdAt: string;
 }
 
+export type PokemonEditionSummary = {
+  id: string;
+  name: string;
+  namePt: string | null;
+  nameEn: string | null;
+  code: string;
+  totalCards: number | null;
+  releaseDate?: string | null;
+  editionId: number;
+  setRef: string;
+};
+
+export type EditionPriceEstimate = {
+  editionId: number;
+  editionCode: string;
+  name: string;
+  currency: string;
+  week: string;
+  totalCards: number;
+  setValue: number;
+  changeWeekPct?: number;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -775,6 +798,10 @@ export const api = {
     request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&game=${encodeURIComponent(game)}`),
   cardsBySet: (setRef: string, page = 1, pageSize = 60) =>
     request<CardSetPage>(`/cards/set/${encodeURIComponent(setRef)}?page=${page}&pageSize=${pageSize}`),
+  searchSets: (q = '') =>
+    request<{ items: PokemonEditionSummary[]; total: number }>(`/cards/sets?q=${encodeURIComponent(q)}`),
+  getSetEstimate: (editionId: number) =>
+    request<EditionPriceEstimate>(`/cards/sets/${editionId}/estimate`),
   catalogSearch: (q: string, page = 1, pageSize = 40) =>
     request<CatalogSearchPage>(`/catalog/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`),
   uploadImage: async (file: File) => {
@@ -953,7 +980,7 @@ export const CONDITION_LABEL: Record<Condition, string> = {
 
 // Condição (NM/LP/MP/...) só faz sentido pra carta avulsa e deck — produto lacrado (booster/box/
 // acessório) é sempre novo, não tem o que avaliar.
-export const hasCondition = (category: Category) => category === 'single' || category === 'deck';
+export const hasCondition = (category: Category) => category === 'single' || category === 'deck' || category === 'set';
 
 export const RARITY_LABEL: Record<Rarity, string> = {
   common: 'Comum',
