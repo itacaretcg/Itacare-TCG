@@ -299,13 +299,8 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                           }}
                         />
                         {rarityLabel && c.rarity !== 'common' && (
-                          <span className="card-pick-rarity-badge">{rarityLabel}</span>
+                          <span className={`rarity-tag ${rarityClass}`}>{rarityLabel}</span>
                         )}
-                        <ImageZoom
-                          src={c.imageLarge || c.imageUrl}
-                          alt={c.name}
-                          className="card-pick-zoom-btn"
-                        />
                       </span>
                       <span className="card-pick-name">{c.name}</span>
                       <span className="card-pick-meta">
@@ -317,6 +312,12 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
                         </span>
                       )}
                     </button>
+                    <ImageZoom
+                      src={c.imageUrl}
+                      zoomSrc={c.imageLarge || c.imageUrl}
+                      alt={`${c.name} · ${c.set || ''}`}
+                      className="card-pick-zoom"
+                    />
                   </li>
                 );
               })}

@@ -2852,7 +2852,7 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
+  max-width: calc(100% - 28px);
   margin-bottom: 2px;
   letter-spacing: 0.01em;
 }
@@ -2870,7 +2870,7 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   align-self: center;
   margin-top: 2px;
 }
-.card-pick-zoom { position: absolute; top: 6px; right: 6px; width: 26px; }
+.card-pick-zoom { position: absolute; top: 6px; right: 6px; width: 26px; z-index: 2; }
 .card-pick-zoom img { display: none; }
 .card-pick-zoom .image-zoom-hint { position: static; width: 26px; height: 26px; }
 
