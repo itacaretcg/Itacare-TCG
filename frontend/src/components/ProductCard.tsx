@@ -13,7 +13,32 @@ export function Thumb({ product, zoom = false }: { product: Product; zoom?: bool
     zoom ? (
       <ImageZoom src={product.imageUrl} zoomSrc={product.imageZoomUrl || undefined} alt={product.name} className="thumb-image" />
     ) : (
-      <img className="thumb-image" src={product.imageUrl} alt={product.name} loading="lazy" />
+      <img
+        className="thumb-image"
+        src={product.imageUrl}
+        alt={product.name}
+        loading="lazy"
+        onError={(e) => {
+          const img = e.currentTarget;
+          if (product.imageZoomUrl && img.src !== product.imageZoomUrl && !img.dataset.triedZoom) {
+            img.dataset.triedZoom = 'true';
+            img.src = product.imageZoomUrl;
+            return;
+          }
+          if (!img.dataset.triedEn) {
+            img.dataset.triedEn = 'true';
+            if (img.src.includes('_pt.')) {
+              img.src = img.src.replace('_pt.', '_en.');
+              return;
+            }
+            if (img.src.includes('/pt/')) {
+              img.src = img.src.replace('/pt/', '/en/');
+              return;
+            }
+          }
+          img.style.opacity = '0.35';
+        }}
+      />
     )
   ) : (
     <ProductArt category={product.category} type={product.type} />
