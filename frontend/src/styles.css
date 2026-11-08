@@ -3830,8 +3830,8 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 }
 
 .set-picker-icon {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   background: #f0f4f8;
   display: flex;
@@ -3839,6 +3839,22 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   justify-content: center;
   color: var(--blue);
   flex-shrink: 0;
+  overflow: hidden;
+  padding: 2px;
+}
+
+.set-picker-logo-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.set-picker-fallback-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 
 .set-picker-icon svg {

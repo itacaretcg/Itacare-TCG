@@ -71,7 +71,25 @@ export default function SetPicker({ onPick, selectedId }: SetPickerProps) {
                 onClick={() => onPick(s)}
               >
                 <div className="set-picker-icon">
-                  <TagIcon />
+                  {s.logoUrl || s.symbolUrl ? (
+                    <img
+                      src={(s.logoUrl || s.symbolUrl)!}
+                      alt={s.name}
+                      className="set-picker-logo-img"
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallback = e.currentTarget.parentElement?.querySelector('.set-picker-fallback-icon');
+                        if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                      }}
+                    />
+                  ) : null}
+                  <span
+                    className="set-picker-fallback-icon"
+                    style={{ display: s.logoUrl || s.symbolUrl ? 'none' : 'flex' }}
+                  >
+                    <TagIcon />
+                  </span>
                 </div>
                 <div className="set-picker-details">
                   <strong className="set-picker-name">{s.name}</strong>

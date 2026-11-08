@@ -564,12 +564,15 @@ function SellerProductModal({
 
   const pickSet = async (s: PokemonEditionSummary) => {
     const defaultName = `Set Completo: ${s.name}${s.totalCards ? ` (${s.totalCards} Cartas)` : ''}`;
+    const setImageUrl = s.logoUrl || s.symbolUrl || '';
     setForm((f) => ({
       ...f,
       name: defaultName,
       game: 'pokemon',
       category: 'set',
       setName: s.name,
+      imageUrl: setImageUrl,
+      imageZoomUrl: setImageUrl,
       cardNumber: s.totalCards ? `${s.totalCards} cartas` : '',
       catalogRef: `set:${s.editionId}`,
       description: f.description || `Coleção completa oficial de ${s.name}${s.totalCards ? ` contendo todas as ${s.totalCards} cartas` : ''}.`,

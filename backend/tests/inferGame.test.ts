@@ -45,3 +45,4 @@ test('inferGameFromProduct resolves games correctly from catalogRef and heuristi
   // Desconhecido/legado puro sem indicativos -> undefined (para manter fallback padrão)
   assert.equal(inferGameFromProduct('', '', 'Item Comum'), undefined);
 });
+

@@ -10,6 +10,8 @@ export type PokemonEditionSummary = {
   releaseDate?: string | null;
   editionId: number;
   setRef: string;
+  logoUrl?: string | null;
+  symbolUrl?: string | null;
 };
 
 export type EditionPriceEstimate = {
@@ -59,18 +61,86 @@ let editionsCacheExpiresAt = 0;
 // Cache de cotação de cada edição em memória por 30 minutos
 const priceCache = new Map<number, { data: EditionPriceEstimate; expiresAt: number }>();
 
+type PokeFolioSet = {
+  id: string;
+  name: string;
+  series?: string;
+  releaseDate?: string;
+  total?: number;
+  printedTotal?: number;
+  logo: string | null;
+  symbol: string | null;
+};
+
+let cachedPokeFolioSets: PokeFolioSet[] | null = null;
+let pokeFolioCacheExpiresAt = 0;
+
+async function getPokeFolioSets(): Promise<PokeFolioSet[]> {
+  const now = Date.now();
+  if (cachedPokeFolioSets && now < pokeFolioCacheExpiresAt) {
+    return cachedPokeFolioSets;
+  }
+  try {
+    const res = await fetch('https://api.poke-folio.xyz/api/public/sets', { signal: AbortSignal.timeout(6000) });
+    if (res.ok) {
+      const data = (await res.json()) as PokeFolioSet[];
+      if (Array.isArray(data) && data.length > 0) {
+        cachedPokeFolioSets = data;
+        pokeFolioCacheExpiresAt = now + 6 * 60 * 60 * 1000; // 6 horas
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('[setCatalog] Aviso: não foi possível carregar logos do Poké-folio:', (err as Error).message);
+  }
+  return cachedPokeFolioSets || [];
+}
+
+const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
+  dlr: { logo: 'https://images.scrydex.com/pokemon/me6-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me6-symbol/symbol' },
+  '30cc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
+  '30c': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
+  pbl: { logo: 'https://images.scrydex.com/pokemon/me5-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me5-symbol/symbol' },
+  cri: { logo: 'https://www.serebii.net/card/logo/chaosrising.png', symbol: 'https://www.serebii.net/card/logo/chaosrising.png' },
+  por: { logo: 'https://images.scrydex.com/pokemon/me3-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me3-symbol/symbol' },
+  asc: { logo: 'https://images.scrydex.com/pokemon/me2pt5-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me2pt5-symbol/symbol' },
+  pfl: { logo: 'https://images.pokemontcg.io/me2/logo.png', symbol: 'https://images.pokemontcg.io/me2/symbol.png' },
+  meg: { logo: 'https://images.pokemontcg.io/me1/logo.png', symbol: 'https://images.pokemontcg.io/me1/symbol.png' },
+  blk: { logo: 'https://www.serebii.net/card/logo/blackbolt.png', symbol: 'https://www.serebii.net/card/logo/blackbolt.png' },
+  wht: { logo: 'https://www.serebii.net/card/logo/whiteflare.png', symbol: 'https://www.serebii.net/card/logo/whiteflare.png' },
+  dri: { logo: 'https://images.pokemontcg.io/sv10/logo.png', symbol: 'https://images.pokemontcg.io/sv10/symbol.png' },
+  jtg: { logo: 'https://images.pokemontcg.io/sv9/logo.png', symbol: 'https://images.pokemontcg.io/sv9/symbol.png' },
+  pre: { logo: 'https://images.pokemontcg.io/sv8pt5/logo.png', symbol: 'https://images.pokemontcg.io/sv8pt5/symbol.png' },
+  ssp: { logo: 'https://images.pokemontcg.io/sv8/logo.png', symbol: 'https://images.pokemontcg.io/sv8/symbol.png' },
+  scr: { logo: 'https://images.pokemontcg.io/sv7/logo.png', symbol: 'https://images.pokemontcg.io/sv7/symbol.png' },
+  sfa: { logo: 'https://images.pokemontcg.io/sv6pt5/logo.png', symbol: 'https://images.pokemontcg.io/sv6pt5/symbol.png' },
+  twm: { logo: 'https://images.pokemontcg.io/sv6/logo.png', symbol: 'https://images.pokemontcg.io/sv6/symbol.png' },
+  tef: { logo: 'https://images.pokemontcg.io/sv5/logo.png', symbol: 'https://images.pokemontcg.io/sv5/symbol.png' },
+  paf: { logo: 'https://images.pokemontcg.io/sv4pt5/logo.png', symbol: 'https://images.pokemontcg.io/sv4pt5/symbol.png' },
+  par: { logo: 'https://images.pokemontcg.io/sv4/logo.png', symbol: 'https://images.pokemontcg.io/sv4/symbol.png' },
+  mew: { logo: 'https://images.pokemontcg.io/sv3pt5/logo.png', symbol: 'https://images.pokemontcg.io/sv3pt5/symbol.png' },
+  obf: { logo: 'https://images.pokemontcg.io/sv3/logo.png', symbol: 'https://images.pokemontcg.io/sv3/symbol.png' },
+  pal: { logo: 'https://images.pokemontcg.io/sv2/logo.png', symbol: 'https://images.pokemontcg.io/sv2/symbol.png' },
+  sv1: { logo: 'https://images.pokemontcg.io/sv1/logo.png', symbol: 'https://images.pokemontcg.io/sv1/symbol.png' },
+  crz: { logo: 'https://images.pokemontcg.io/swsh12pt5/logo.png', symbol: 'https://images.pokemontcg.io/swsh12pt5/symbol.png' },
+  sit: { logo: 'https://images.pokemontcg.io/swsh12/logo.png', symbol: 'https://images.pokemontcg.io/swsh12/symbol.png' },
+  loa: { logo: 'https://images.pokemontcg.io/swsh11/logo.png', symbol: 'https://images.pokemontcg.io/swsh11/symbol.png' },
+};
+
 // Fallback de sets populares caso a API externa esteja indisponível
 const FALLBACK_SETS: PokemonEditionSummary[] = [
   {
-    id: 'myp:2560',
-    name: 'ME: 30th Celebration',
-    namePt: null,
-    nameEn: 'ME: 30th Celebration',
-    code: '30C',
-    totalCards: 161,
-    releaseDate: '2026-09-16',
-    editionId: 2560,
-    setRef: 'myp:2560',
+    id: 'myp:3087',
+    name: 'Reinado Delta',
+    namePt: 'Reinado Delta',
+    nameEn: 'Delta Reign',
+    code: 'DLR',
+    totalCards: 141,
+    releaseDate: '2026-11-06',
+    editionId: 3087,
+    setRef: 'myp:3087',
+    logoUrl: 'https://images.scrydex.com/pokemon/me6-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me6-symbol/symbol',
   },
   {
     id: 'myp:2980',
@@ -82,6 +152,34 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     releaseDate: '2026-09-16',
     editionId: 2980,
     setRef: 'myp:2980',
+    logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
+  },
+  {
+    id: 'myp:2560',
+    name: 'ME: 30th Celebration',
+    namePt: null,
+    nameEn: 'ME: 30th Celebration',
+    code: '30C',
+    totalCards: 19,
+    releaseDate: '2026-09-16',
+    editionId: 2560,
+    setRef: 'myp:2560',
+    logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
+  },
+  {
+    id: 'myp:2559',
+    name: 'Megaevolução: Escuridão Absoluta',
+    namePt: 'Megaevolução: Escuridão Absoluta',
+    nameEn: 'Pitch Black',
+    code: 'PBL',
+    totalCards: 120,
+    releaseDate: '2026-07-17',
+    editionId: 2559,
+    setRef: 'myp:2559',
+    logoUrl: 'https://images.scrydex.com/pokemon/me5-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me5-symbol/symbol',
   },
   {
     id: 'myp:1447',
@@ -93,6 +191,8 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     releaseDate: '2023-09-22',
     editionId: 1447,
     setRef: 'myp:1447',
+    logoUrl: 'https://images.pokemontcg.io/sv3pt5/logo.png',
+    symbolUrl: 'https://images.pokemontcg.io/sv3pt5/symbol.png',
   },
   {
     id: 'myp:1238',
@@ -104,6 +204,8 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     releaseDate: '2023-01-20',
     editionId: 1238,
     setRef: 'myp:1238',
+    logoUrl: 'https://images.pokemontcg.io/swsh12pt5/logo.png',
+    symbolUrl: 'https://images.pokemontcg.io/swsh12pt5/symbol.png',
   },
 ];
 
@@ -114,10 +216,46 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
   }
 
   try {
-    const res = await mypApiGet('/pokemon/edicoes') as MypEditionsResponse | null;
+    const [res, pokeFolioSets] = await Promise.all([
+      mypApiGet('/pokemon/edicoes') as Promise<MypEditionsResponse | null>,
+      getPokeFolioSets(),
+    ]);
+
     if (res?.editions && Array.isArray(res.editions)) {
+      const clean = (s?: string | null) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
       cachedEditions = res.editions.map((ed) => {
         const displayName = ed.edition_pt || ed.edition_en || ed.edition_code;
+        const code = clean(ed.edition_code);
+        const pt = clean(ed.edition_pt);
+        const en = clean(ed.edition_en);
+
+        let logoUrl: string | null = null;
+        let symbolUrl: string | null = null;
+
+        // 1. Tabela de códigos conhecidos prioritários
+        if (code && KNOWN_CODE_LOGOS[code]) {
+          logoUrl = KNOWN_CODE_LOGOS[code].logo;
+          symbolUrl = KNOWN_CODE_LOGOS[code].symbol ?? null;
+        }
+
+        // 2. Lookup no catálogo de sets do Poké-folio (pokemontcg.io / serebii / scrydex)
+        if (!logoUrl && pokeFolioSets.length > 0) {
+          const hit = pokeFolioSets.find((s) => {
+            const sName = clean(s.name);
+            const sId = clean(s.id);
+            return (
+              (code && (sId === code || sName === code)) ||
+              (en && (sName === en || sName.includes(en) || en.includes(sName))) ||
+              (pt && (sName === pt || sName.includes(pt) || pt.includes(sName)))
+            );
+          });
+          if (hit) {
+            logoUrl = hit.logo;
+            symbolUrl = hit.symbol;
+          }
+        }
+
         return {
           id: `myp:${ed.edition_id}`,
           name: displayName,
@@ -128,8 +266,11 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
           releaseDate: ed.release_date,
           editionId: ed.edition_id,
           setRef: `myp:${ed.edition_id}`,
+          logoUrl,
+          symbolUrl,
         };
       });
+
       // Ordena por data de lançamento decrescente
       cachedEditions.sort((a, b) => {
         if (!a.releaseDate) return 1;

@@ -227,6 +227,8 @@ export type PokemonEditionSummary = {
   releaseDate?: string | null;
   editionId: number;
   setRef: string;
+  logoUrl?: string | null;
+  symbolUrl?: string | null;
 };
 
 export type EditionPriceEstimate = {

@@ -17,6 +17,10 @@ test('searchSets returns list of editions and filters by search term', async () 
   const filtered = await searchSets('Celebration');
   assert.ok(filtered.length > 0);
   assert.ok(filtered.some((s) => s.name.toLowerCase().includes('celebration')));
+
+  // Check that logoUrl or symbolUrl is populated
+  const withLogo = all.filter((s) => s.logoUrl || s.symbolUrl);
+  assert.ok(withLogo.length > 0, 'Sets should have logoUrl or symbolUrl populated');
 });
 
 test('getSetMarketEstimate returns estimated set value for valid edition', async () => {
