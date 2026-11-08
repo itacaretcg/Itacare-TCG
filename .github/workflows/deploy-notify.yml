@@ -39,9 +39,9 @@ jobs:
           SHORT_TARGET="${GITHUB_SHA:0:7}"
           echo "Commit alvo: $SHORT_TARGET ($TARGET_COMMIT)"
           echo "Aguardando compilação e deploy do Render..."
-          sleep 60
+          sleep 45
           DEPLOYED=false
-          for i in {1..20}; do
+          for i in {1..25}; do
             RES=$(curl -s --max-time 15 https://itacaretcg.com.br/api/health || echo "{}")
             LIVE_COMMIT=$(echo "$RES" | jq -r '.commit // empty')
             HTTP_OK=$(echo "$RES" | jq -r '.ok // false')
