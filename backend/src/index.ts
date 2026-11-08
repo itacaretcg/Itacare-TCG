@@ -22,6 +22,7 @@ import {
 import { executeAutoQuarantine } from './securitySentinel.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
+import { searchSets, getSetMarketEstimate } from './setCatalog.js';
 import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
@@ -846,6 +847,34 @@ app.get(
       setName: result.setName, items: result.items, total: result.total,
       hasMore: page * pageSize < result.total,
     });
+  }),
+);
+
+// Catálogo de sets/coleções oficiais de Pokémon (edições completas para venda em lote)
+app.get(
+  '/api/cards/sets',
+  searchLimiter,
+  wrap(async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const items = await searchSets(q);
+    res.json({ items, total: items.length });
+  }),
+);
+
+// Cotação estimada do set completo (via MYP Cards com histórico semanal)
+app.get(
+  '/api/cards/sets/:editionId/estimate',
+  searchLimiter,
+  wrap(async (req, res) => {
+    const editionId = parseInt(req.params.editionId, 10);
+    if (!Number.isFinite(editionId) || editionId <= 0) {
+      return res.status(400).json({ message: 'ID da edição inválido' });
+    }
+    const estimate = await getSetMarketEstimate(editionId);
+    if (!estimate) {
+      return res.status(404).json({ message: 'Cotação do set não encontrada' });
+    }
+    res.json(estimate);
   }),
 );
 
