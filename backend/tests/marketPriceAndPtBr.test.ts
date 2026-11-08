@@ -232,3 +232,34 @@ test('dedupe merges 4 variations (012/086, 12/86, 012, 12) of Victini into 1 car
     'Deve preferir imagem oficial de alta definição em vez de upload de terceiro',
   );
 });
+
+test('dedupe merges promo cards across different sources (BWP vs BW Black Star Promos)', () => {
+  const c1: CardSearchResult = {
+    id: 'ptcg:bwp-BW02',
+    name: 'Tepig',
+    set: 'BW Black Star Promos',
+    number: 'bw02/101',
+    rarity: 'promo',
+    artist: '5ban Graphics',
+    imageUrl: 'https://images.pokemontcg.io/bwp/BW02.png',
+    imageLarge: 'https://images.pokemontcg.io/bwp/BW02_hires.png',
+  };
+
+  const c2: CardSearchResult = {
+    id: 'jornada:116308',
+    name: 'Tepig',
+    set: 'BWP',
+    number: 'bw02',
+    rarity: 'promo',
+    artist: '',
+    imageUrl: 'https://assets.jornadagames.com/tcg/pokemon/cards/en/bwp-BW02.webp',
+    imageLarge: 'https://assets.jornadagames.com/tcg/pokemon/cards/en/bwp-BW02.webp',
+    marketPrice: { min: 15.0, avg: 18.0, currency: 'BRL' },
+  };
+
+  const deduped = dedupe([c1, c2]);
+  assert.equal(deduped.length, 1, 'Deve unificar as cartas promocionais da mesma numeração');
+  assert.equal(deduped[0]!.name, 'Tepig');
+  assert.equal(deduped[0]!.number, 'bw02/101');
+  assert.equal(deduped[0]!.marketPrice?.avg, 18.0);
+});

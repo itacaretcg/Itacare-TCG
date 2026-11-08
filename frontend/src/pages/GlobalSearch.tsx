@@ -126,37 +126,81 @@ export default function GlobalSearch() {
         </section>
       )}
 
-      {cards.length > 0 && (
-        <section className="search-section">
-          <div className="search-section-head">
-            <h4>Cartas avulsas</h4>
-            <span className="search-section-rule" aria-hidden />
-            {cardsTotal > 0 && <span className="search-section-count">{cards.length} de {cardsTotal}</span>}
-          </div>
-          <ul className="card-picker-grid">
-            {cards.map((c) => (
-              <li key={c.id} className={RARITY_CLASS[c.rarity]}>
-                <Link to={`/produtos/ofertas/${encodeURIComponent(`card:${c.id}`)}`} className="card-pick">
-                  <span className="card-pick-art">
-                    <img src={c.imageUrl} alt="" loading="lazy" />
-                    {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
-                  </span>
-                  <span className="card-pick-name">{c.name}</span>
-                  <span className="card-pick-meta">{c.set} · {c.number}</span>
-                </Link>
-                <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
-              </li>
-            ))}
-          </ul>
-          {cards.length < cardsTotal && (
-            <div className="search-load-more">
-              <button type="button" className="btn btn-outline" onClick={loadMoreCards} disabled={loadingMore}>
-                {loadingMore ? 'Carregando...' : 'Carregar mais cartas'}
-              </button>
+      {cards.length > 0 && (() => {
+        const seenKeys = new Set<string>();
+        const uniqueCards = cards.filter((c) => {
+          const normName = c.name
+            .toLowerCase()
+            .replace(/\s*-\s*[a-z0-9\.\-]+(?:\/[a-z0-9\.\-]+)?$/i, '')
+            .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '')
+            .trim();
+          const cleanNum = (c.number || '').toLowerCase().trim();
+          const parts = cleanNum.split('/').map((p) => p.replace(/^0+(?=\d)/, '').trim());
+          const base = parts[0] || '';
+          const total = parts[1] || null;
+          const normSet = (c.set || '')
+            .toLowerCase()
+            .replace(/^(sv|swsh|sm|bw|xy|dp|ex|me|b&w)\s*:\s*/i, '')
+            .replace(/[^a-z0-9]/g, '');
+
+          if (c.id && seenKeys.has(`id:${c.id}`)) return false;
+          if (c.imageUrl && seenKeys.has(`img:${c.imageUrl}`)) return false;
+
+          const kTotal = total && base ? `${normName}|total:${total}|num:${base}` : '';
+          if (kTotal && seenKeys.has(kTotal)) return false;
+
+          const kSet = normSet && base ? `${normName}|set:${normSet}|num:${base}` : '';
+          if (kSet && seenKeys.has(kSet)) return false;
+
+          const isPromo = /[a-z]/i.test(base);
+          const isNumSearch = Boolean(
+            q &&
+            (/^\d+(\/\d+)?$/.test(q.trim()) ||
+             /^[A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?$/.test(q.trim()))
+          );
+          const kNameBase = base ? `${normName}|base:${base}` : '';
+          if (kNameBase && (isPromo || isNumSearch) && seenKeys.has(kNameBase)) return false;
+
+          if (c.id) seenKeys.add(`id:${c.id}`);
+          if (c.imageUrl) seenKeys.add(`img:${c.imageUrl}`);
+          if (kTotal) seenKeys.add(kTotal);
+          if (kSet) seenKeys.add(kSet);
+          if (kNameBase) seenKeys.add(kNameBase);
+          return true;
+        });
+
+        return (
+          <section className="search-section">
+            <div className="search-section-head">
+              <h4>Cartas avulsas</h4>
+              <span className="search-section-rule" aria-hidden />
+              {cardsTotal > 0 && <span className="search-section-count">{uniqueCards.length} de {cardsTotal}</span>}
             </div>
-          )}
-        </section>
-      )}
+            <ul className="card-picker-grid">
+              {uniqueCards.map((c) => (
+                <li key={c.id} className={RARITY_CLASS[c.rarity]}>
+                  <Link to={`/produtos/ofertas/${encodeURIComponent(`card:${c.id}`)}`} className="card-pick">
+                    <span className="card-pick-art">
+                      <img src={c.imageUrl} alt="" loading="lazy" />
+                      {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}
+                    </span>
+                    <span className="card-pick-name">{c.name}</span>
+                    <span className="card-pick-meta">{c.set} · {c.number}</span>
+                  </Link>
+                  <ImageZoom src={c.imageUrl} zoomSrc={c.imageLarge} alt={`${c.name} · ${c.set}`} className="card-pick-zoom" />
+                </li>
+              ))}
+            </ul>
+            {cards.length < cardsTotal && (
+              <div className="search-load-more">
+                <button type="button" className="btn btn-outline" onClick={loadMoreCards} disabled={loadingMore}>
+                  {loadingMore ? 'Carregando...' : 'Carregar mais cartas'}
+                </button>
+              </div>
+            )}
+          </section>
+        );
+      })()}
     </section>
   );
 }

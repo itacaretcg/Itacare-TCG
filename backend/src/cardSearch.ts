@@ -319,6 +319,24 @@ function normalizeSet(set?: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+const SET_ALIASES = [
+  ['sv11b', 'sv105b', 'blackbolt'],
+  ['sv11w', 'sv105w', 'whiteflare'],
+  ['me04', 'chaosrising'],
+  ['bwp', 'blackstarpromos', 'bwblackstarpromos'],
+  ['swshp', 'blackstarpromos', 'swshblackstarpromos'],
+  ['smp', 'blackstarpromos', 'smblackstarpromos', 'solluapromos'],
+  ['xyp', 'blackstarpromos', 'xyblackstarpromos'],
+  ['svp', 'blackstarpromos', 'svblackstarpromos', 'promos'],
+];
+
+function areSetsCompatible(setA?: string, setB?: string): boolean {
+  if (!setA || !setB) return false;
+  if (setA === setB) return true;
+  if (setA.includes(setB) || setB.includes(setA)) return true;
+  return SET_ALIASES.some((group) => group.includes(setA) && group.includes(setB));
+}
+
 function isOfficialImage(url?: string): boolean {
   if (!url) return false;
   return (
@@ -350,17 +368,22 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
   }
 
   const map = new Map<string, CardSearchResult>();
+  const baseListMap = new Map<string, CardSearchResult[]>();
   const primaryKeys = new Set<CardSearchResult>();
 
   for (const c of valid) {
     const normName = normalizeCardName(c.name);
     const { base, total, full } = parseCollectorNumber(c.number);
     const normSet = normalizeSet(c.set);
+    const isPromo = /[a-z]/i.test(base);
 
     // Tenta encontrar carta existente por múltiplas chaves compatíveis:
     // 1. Chave exata por nome + total + número base (ex: victini|total:86|num:12)
     // 2. Chave por nome + set normalizado + número base (ex: victini|set:blackbolt|num:12)
     // 3. Chave fallback por nome + número completo
+    // 4. Chave para cards promocionais: número promo é globalmente único por Pokémon (ex: bw02, sm227, swsh172)
+    // 5. Mesma imagem oficial/cadastrada
+    // 6. Coleções compatíveis/apelidos (ex: sv11b e Black Bolt, sv11w e White Flare, bwp e Black Star Promos)
     let existing: CardSearchResult | undefined;
     if (total && base) {
       existing = map.get(`${normName}|total:${total}|num:${base}`);
@@ -370,6 +393,22 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
     }
     if (!existing && full) {
       existing = map.get(`${normName}|${full}`);
+    }
+    if (!existing && isPromo && base) {
+      existing = map.get(`${normName}|promo:${base}`);
+    }
+    if (!existing && c.imageUrl) {
+      existing = map.get(`img:${c.imageUrl}`);
+    }
+    if (!existing && base) {
+      const candidates = baseListMap.get(`${normName}|${base}`) || [];
+      for (const cand of candidates) {
+        const candNormSet = normalizeSet(cand.set);
+        if (areSetsCompatible(normSet, candNormSet)) {
+          existing = cand;
+          break;
+        }
+      }
     }
 
     if (!existing) {
@@ -390,7 +429,13 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
       if (total && base) map.set(`${normName}|total:${total}|num:${base}`, clone);
       if (normSet && base) map.set(`${normName}|set:${normSet}|num:${base}`, clone);
       if (full) map.set(`${normName}|${full}`, clone);
+      if (isPromo && base) map.set(`${normName}|promo:${base}`, clone);
+      if (clone.imageUrl) map.set(`img:${clone.imageUrl}`, clone);
       map.set(`id:${clone.id}`, clone);
+      if (base) {
+        if (!baseListMap.has(`${normName}|${base}`)) baseListMap.set(`${normName}|${base}`, []);
+        baseListMap.get(`${normName}|${base}`)!.push(clone);
+      }
       primaryKeys.add(clone);
     } else {
       // Mescla cotação e URL da fonte caso o card anterior não tivesse
@@ -417,6 +462,8 @@ export function dedupe(list: CardSearchResult[]): CardSearchResult[] {
       if (currentTotal && currentBase) map.set(`${normName}|total:${currentTotal}|num:${currentBase}`, existing);
       if (currentNormSet && currentBase) map.set(`${normName}|set:${currentNormSet}|num:${currentBase}`, existing);
       if (currentFull) map.set(`${normName}|${currentFull}`, existing);
+      if (/[a-z]/i.test(currentBase) && currentBase) map.set(`${normName}|promo:${currentBase}`, existing);
+      if (existing.imageUrl) map.set(`img:${existing.imageUrl}`, existing);
       // Priorização de imagens: nunca deixar foto de upload/raspagem externa sobrescrever imagem oficial (PTCG / MYP / TCGdex)
       const cHasOfficial = isOfficialImage(c.imageUrl);
       const existingHasOfficial = isOfficialImage(existing.imageUrl);

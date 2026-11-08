@@ -38,6 +38,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
   const [searched, setSearched] = useState('');
 
   const tabsRef = useRef<HTMLDivElement>(null);
+  const firstTabRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -53,10 +54,16 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
     const reset = () => {
       const el = tabsRef.current;
       if (el) {
+        try {
+          el.scrollTo({ left: 0, behavior: 'instant' });
+        } catch {
+          el.scrollLeft = 0;
+        }
         el.scrollLeft = 0;
         setCanScrollLeft(false);
         setCanScrollRight(el.scrollWidth > el.clientWidth);
       }
+      firstTabRef.current?.scrollIntoView({ inline: 'start', block: 'nearest' });
     };
     reset();
     const raf = requestAnimationFrame(reset);
@@ -151,6 +158,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
               return (
                 <button
                   key={game.id}
+                  ref={game.id === 'pokemon' ? firstTabRef : undefined}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
@@ -215,7 +223,7 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
       )}
 
       {results.length > 0 && (() => {
-        // Desduplicação defensiva no frontend: garante que variações da mesma carta não apareçam duplicadas
+        // Desduplicação defensiva no frontend: NUNCA permite que cartas da mesma edição/número apareçam duplicadas
         const seen = new Set<string>();
         const uniqueCards = results.filter((c) => {
           const normName = c.name
@@ -232,18 +240,36 @@ export default function CardPicker({ onPick, selectedId, initialGame = 'pokemon'
             .replace(/^(sv|swsh|sm|bw|xy|dp|ex|me|b&w)\s*:\s*/i, '')
             .replace(/[^a-z0-9]/g, '');
 
-          // Chaves de unificação compatíveis
+          // 1. Chave exata por ID
+          if (c.id && seen.has(`id:${c.id}`)) return false;
+
+          // 2. Chave por imagem exata
+          if (c.imageUrl && seen.has(`img:${c.imageUrl}`)) return false;
+
+          // 3. Chave por nome + total + número base
           const k1 = total && base ? `${normName}|total:${total}|num:${base}` : '';
-          const k2 = normSet && base ? `${normName}|set:${normSet}|num:${base}` : '';
-          const k3 = cleanNum ? `${normName}|num:${base}` : c.id;
-
           if (k1 && seen.has(k1)) return false;
-          if (k2 && seen.has(k2)) return false;
-          if (!k1 && !k2 && seen.has(k3)) return false;
 
+          // 4. Chave por nome + set + número base
+          const k2 = normSet && base ? `${normName}|set:${normSet}|num:${base}` : '';
+          if (k2 && seen.has(k2)) return false;
+
+          // 5. Promo codes (ex: bw02, sm227, swsh172) ou busca direta por número (ex: "012/086" ou "012"):
+          // o par nome + base é globalmente único e não pode se repetir na grade!
+          const isPromo = /[a-z]/i.test(base);
+          const isNumSearch = Boolean(
+            searched &&
+            (/^\d+(\/\d+)?$/.test(searched.trim()) ||
+             /^[A-Za-z]*\d+[A-Za-z]*(?:\/[A-Za-z]*\d+[A-Za-z]*)?$/.test(searched.trim()))
+          );
+          const k3 = base ? `${normName}|base:${base}` : '';
+          if (k3 && (isPromo || isNumSearch) && seen.has(k3)) return false;
+
+          if (c.id) seen.add(`id:${c.id}`);
+          if (c.imageUrl) seen.add(`img:${c.imageUrl}`);
           if (k1) seen.add(k1);
           if (k2) seen.add(k2);
-          seen.add(k3);
+          if (k3) seen.add(k3);
           return true;
         });
 

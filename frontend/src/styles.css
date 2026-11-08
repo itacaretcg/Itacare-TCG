@@ -3295,6 +3295,7 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   scrollbar-width: none;
   -ms-overflow-style: none;
   padding: 2px 0;
+  scroll-behavior: smooth;
 }
 .card-picker-game-tabs-container::-webkit-scrollbar {
   display: none;
@@ -3302,8 +3303,10 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .card-picker-game-tabs {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   min-width: max-content;
+  direction: ltr;
 }
 .card-picker-tab-btn {
   display: inline-flex;
