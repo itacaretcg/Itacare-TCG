@@ -17,4 +17,11 @@ Disallow: /painel-vendedor
 Disallow: /notificacoes
 Disallow: /favoritos
 
+# Permitir indexadores de Busca com IA Generativa (ChatGPT, Perplexity)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
 Sitemap: https://itacaretcg.com.br/sitemap.xml
