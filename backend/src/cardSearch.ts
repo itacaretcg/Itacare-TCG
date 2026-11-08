@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CARD_RARITY_MAP } from './data.js';
 import { getCardNameAliases } from './cardNameAliases.js';
 import { fromMyp, resolveMypById } from './mypCards.js';
+import { searchSets } from './setCatalog.js';
 
 export type { MarketPrice } from './tcg/types.js';
 export type CardSearchResult = {
@@ -837,6 +838,16 @@ export async function searchCardsBySet(
       setRef: `local:${c.set}`, imageUrl: c.imageUrl, imageLarge: c.imageLarge,
     }));
     return { setName: rawId, items, total: sorted.length };
+  }
+
+  if (prefix === 'myp' || prefix === 'set') {
+    const sets = await searchSets();
+    const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);
+    if (!ed) return null;
+    const term = ed.namePt || ed.nameEn || ed.name;
+    const cards = await searchCards(term, 'pokemon');
+    const start = (page - 1) * pageSize;
+    return { setName: ed.name, items: cards.slice(start, start + pageSize), total: cards.length };
   }
 
   return null;

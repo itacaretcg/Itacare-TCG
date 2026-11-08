@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, brl, CONDITION_LABEL, hasCondition, RARITY_LABEL, type Product } from '../lib/api';
+import { api, brl, CONDITION_LABEL, hasCondition, RARITY_LABEL, type Product, type CardHit } from '../lib/api';
 import { OffersBadge, Thumb, WishlistButton, langVariantLabel } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
-import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TYPE_META } from '../components/Icons';
+import ImageZoom from '../components/ImageZoom';
+import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TagIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
 
 const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck', set: 'Set Completo' };
@@ -58,10 +59,13 @@ export default function ProductPage() {
               <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type]?.label ?? product.type}</>
             )}
             <span className="badge-group">
+              {product.category === 'set' && (
+                <span className="rarity-tag rarity-holo lg">Set Completo</span>
+              )}
               {hasCondition(product.category) && (
                 <span className="cond-tag lg" title="Condição">{product.condition} · {CONDITION_LABEL[product.condition]}</span>
               )}
-              {product.rarity !== 'common' && <span className="rarity-tag lg">{RARITY_LABEL[product.rarity]}</span>}
+              {product.category !== 'set' && product.rarity !== 'common' && <span className="rarity-tag lg">{RARITY_LABEL[product.rarity]}</span>}
               {langVariantLabel(product) && <span className="cond-tag lg">{langVariantLabel(product)}</span>}
             </span>
           </p>
@@ -95,6 +99,10 @@ export default function ProductPage() {
         </div>
       </div>
 
+      {product.category === 'set' && (
+        <SetCollectionPreview setRef={product.catalogRef} setName={product.setName} cardNumber={product.cardNumber} />
+      )}
+
       {related.length > 0 && (
         <div className="section">
           <h2 className="section-title">Você também pode gostar</h2>
@@ -104,5 +112,97 @@ export default function ProductPage() {
         </div>
       )}
     </section>
+  );
+}
+
+function SetCollectionPreview({ setRef, setName, cardNumber }: { setRef?: string; setName?: string; cardNumber?: string }) {
+  const [open, setOpen] = useState(false);
+  const [cards, setCards] = useState<CardHit[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const toggle = () => {
+    if (!open && !loaded) {
+      setBusy(true);
+      const queryRef = setRef || (setName ? `set:${setName}` : '');
+      if (queryRef) {
+        api
+          .cardsBySet(queryRef, 1, 60)
+          .then((res) => {
+            setCards(res.items);
+            setLoaded(true);
+          })
+          .catch(() => {
+            if (setName) {
+              return api.cardSearch(setName, 1, 40, 'pokemon').then((res) => {
+                setCards(res.items);
+                setLoaded(true);
+              });
+            }
+          })
+          .finally(() => setBusy(false));
+      }
+    }
+    setOpen((prev) => !prev);
+  };
+
+  return (
+    <div className="set-collection-box card">
+      <div className="set-collection-header" onClick={toggle} role="button" tabIndex={0}>
+        <div className="set-collection-info">
+          <span className="set-collection-icon"><TagIcon /></span>
+          <div>
+            <h3>Cartas Inclusas nesta Coleção</h3>
+            <p className="muted">
+              {cardNumber ? `${cardNumber} · ` : ''}Todas as cartas oficiais do set {setName || ''}
+            </p>
+          </div>
+        </div>
+        <button type="button" className="btn btn-outline btn-sm">
+          {open ? 'Ocultar cartas ▲' : 'Ver cartas inclusas ▼'}
+        </button>
+      </div>
+
+      {open && (
+        <div className="set-collection-body">
+          {busy && <p className="muted" style={{ padding: '20px 0', textAlign: 'center' }}>Carregando cartas do set...</p>}
+          {!busy && cards.length === 0 && (
+            <p className="muted" style={{ padding: '16px 0', textAlign: 'center' }}>
+              Este set inclui todas as cartas oficiais da edição {setName}.
+            </p>
+          )}
+          {!busy && cards.length > 0 && (
+            <ul className="card-picker-grid" style={{ marginTop: 16 }}>
+              {cards.map((c) => (
+                <li key={c.id}>
+                  <div className="card-pick">
+                    <span className="card-pick-art">
+                      <img
+                        src={c.imageUrl}
+                        alt={c.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (c.imageLarge && target.src !== c.imageLarge) {
+                            target.src = c.imageLarge;
+                            return;
+                          }
+                          if (target.src.includes('_pt.')) {
+                            target.src = target.src.replace('_pt.', '_en.');
+                          }
+                        }}
+                      />
+                    </span>
+                    <span className="card-pick-name">{c.name}</span>
+                    <span className="card-pick-meta">{c.number}</span>
+                  </div>
+                  {c.imageLarge && <ImageZoom src={c.imageLarge} alt={c.name} className="card-pick-zoom" />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

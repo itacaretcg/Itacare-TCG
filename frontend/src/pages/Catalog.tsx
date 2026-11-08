@@ -12,6 +12,7 @@ type View = 'grid' | 'list';
 const CATEGORIES = [
   { id: '', label: 'Todos' },
   { id: 'single', label: 'Single Cards' },
+  { id: 'set', label: 'Sets / Coleções' },
   { id: 'booster', label: 'Boosters' },
   { id: 'box', label: 'TCG Boxes' },
   { id: 'deck', label: 'Decks' },

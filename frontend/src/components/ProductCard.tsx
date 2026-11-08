@@ -144,7 +144,9 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
               {'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}
             </span>
           )}
-          {product.sellerIsOfficial ? (
+          {product.category === 'set' ? (
+            <span className="rarity-tag rarity-holo">Set Completo</span>
+          ) : product.sellerIsOfficial ? (
             <span className="official-badge">Oficial</span>
           ) : (
             product.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[product.rarity]}`}>{RARITY_LABEL[product.rarity]}</span>
@@ -179,7 +181,7 @@ export function ProductRow({ product }: { product: Product }) {
         <Thumb product={product} />
       </Link>
       <div className="row-info">
-        <Link to={`/produtos/${product.id}`}><strong title={product.name}>{gameInfo && <span className="product-row-game-badge">{'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}</span>}{product.name}</strong></Link>
+        <Link to={`/produtos/${product.id}`}><strong title={product.name}>{product.category === 'set' && <span className="rarity-tag rarity-holo" style={{ marginRight: 6 }}>Set Completo</span>}{gameInfo && <span className="product-row-game-badge">{'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}</span>}{product.name}</strong></Link>
         <span className="muted">
           {hasCondition(product.category) && (
             <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>

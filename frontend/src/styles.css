@@ -3896,3 +3896,56 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .set-picker-date {
   color: var(--muted);
 }
+
+/* Visualizador de Cartas Inclusas na Coleção (ProductPage) */
+.set-collection-box {
+  margin-top: 24px;
+  padding: 20px 24px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.set-collection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.set-collection-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.set-collection-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eef6ff;
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.set-collection-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.set-collection-info h3 {
+  margin: 0 0 2px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.set-collection-info p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.set-collection-body {
+  border-top: 1px solid #edf2f7;
+  margin-top: 16px;
+  padding-top: 16px;
+}
