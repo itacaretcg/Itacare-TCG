@@ -1,4 +1,4 @@
-export const CATEGORIES = ['booster', 'single', 'box', 'acessorio', 'deck'] as const;
+export const CATEGORIES = ['booster', 'single', 'box', 'acessorio', 'deck', 'set'] as const;
 
 export const TOP_GAMES = [
   { id: 'pokemon', label: 'Pokémon TCG', icon: '⚡' },

@@ -138,7 +138,7 @@ export const GAME_CARD_ATTRIBUTES: Record<string, { label: string; values: GameC
   },
 };
 
-export type Category = 'booster' | 'single' | 'box' | 'acessorio' | 'deck';
+export type Category = 'booster' | 'single' | 'box' | 'acessorio' | 'deck' | 'set';
 export type CardType = string;
 export type ProductStatus = 'ativo' | 'pendente' | 'inativo';
 export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';

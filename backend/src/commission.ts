@@ -6,7 +6,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // Carta avulsa e deck ficam de fora da cobrança — ver decisão do dono do site: carta avulsa
 // sempre livre de taxa (diferencial contra TCGplayer/Cardmarket, que cobram até de carta
 // avulsa); produto lacrado e deck pagam, porque é onde o "scalper"/revendedor ganha margem.
-export const FEE_CATEGORIES: Category[] = ['booster', 'box', 'acessorio', 'deck'];
+export const FEE_CATEGORIES: Category[] = ['booster', 'box', 'acessorio', 'deck', 'set'];
 export const isFeeCategory = (c: Category) => (FEE_CATEGORIES as string[]).includes(c);
 
 /** Comissão decrescente por volume (unidades de produto lacrado/deck já entregues, soma
