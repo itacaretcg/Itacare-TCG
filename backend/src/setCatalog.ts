@@ -143,28 +143,15 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     symbolUrl: 'https://images.scrydex.com/pokemon/me6-symbol/symbol',
   },
   {
-    id: 'myp:2980',
-    name: 'ME: 30th Celebration Classic Collection',
-    namePt: null,
-    nameEn: 'ME: 30th Celebration Classic Collection',
-    code: '30CC',
-    totalCards: 30,
-    releaseDate: '2026-09-16',
-    editionId: 2980,
-    setRef: 'myp:2980',
-    logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
-    symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
-  },
-  {
-    id: 'myp:2560',
+    id: 'local:ME: 30th Celebration',
     name: 'ME: 30th Celebration',
-    namePt: null,
+    namePt: 'ME: 30th Celebration',
     nameEn: 'ME: 30th Celebration',
     code: '30C',
-    totalCards: 19,
+    totalCards: 191,
     releaseDate: '2026-09-16',
     editionId: 2560,
-    setRef: 'myp:2560',
+    setRef: 'local:ME: 30th Celebration',
     logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
     symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
   },
@@ -224,52 +211,55 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
     if (res?.editions && Array.isArray(res.editions)) {
       const clean = (s?: string | null) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-      cachedEditions = res.editions.map((ed) => {
-        const displayName = ed.edition_pt || ed.edition_en || ed.edition_code;
-        const code = clean(ed.edition_code);
-        const pt = clean(ed.edition_pt);
-        const en = clean(ed.edition_en);
+      cachedEditions = res.editions
+        .filter((ed) => ed.edition_id !== 2980 && clean(ed.edition_code) !== '30cc')
+        .map((ed) => {
+          const is30th = ed.edition_id === 2560 || clean(ed.edition_code) === '30c' || (ed.edition_en || '').toLowerCase().includes('30th celebration');
+          const displayName = is30th ? 'ME: 30th Celebration' : (ed.edition_pt || ed.edition_en || ed.edition_code);
+          const code = clean(ed.edition_code);
+          const pt = clean(ed.edition_pt);
+          const en = clean(ed.edition_en);
 
-        let logoUrl: string | null = null;
-        let symbolUrl: string | null = null;
+          let logoUrl: string | null = null;
+          let symbolUrl: string | null = null;
 
-        // 1. Tabela de códigos conhecidos prioritários
-        if (code && KNOWN_CODE_LOGOS[code]) {
-          logoUrl = KNOWN_CODE_LOGOS[code].logo;
-          symbolUrl = KNOWN_CODE_LOGOS[code].symbol ?? null;
-        }
-
-        // 2. Lookup no catálogo de sets do Poké-folio (pokemontcg.io / serebii / scrydex)
-        if (!logoUrl && pokeFolioSets.length > 0) {
-          const hit = pokeFolioSets.find((s) => {
-            const sName = clean(s.name);
-            const sId = clean(s.id);
-            return (
-              (code && (sId === code || sName === code)) ||
-              (en && (sName === en || sName.includes(en) || en.includes(sName))) ||
-              (pt && (sName === pt || sName.includes(pt) || pt.includes(sName)))
-            );
-          });
-          if (hit) {
-            logoUrl = hit.logo;
-            symbolUrl = hit.symbol;
+          // 1. Tabela de códigos conhecidos prioritários
+          if (code && KNOWN_CODE_LOGOS[code]) {
+            logoUrl = KNOWN_CODE_LOGOS[code].logo;
+            symbolUrl = KNOWN_CODE_LOGOS[code].symbol ?? null;
           }
-        }
 
-        return {
-          id: `myp:${ed.edition_id}`,
-          name: displayName,
-          namePt: ed.edition_pt,
-          nameEn: ed.edition_en,
-          code: ed.edition_code,
-          totalCards: ed.total_cards,
-          releaseDate: ed.release_date,
-          editionId: ed.edition_id,
-          setRef: `myp:${ed.edition_id}`,
-          logoUrl,
-          symbolUrl,
-        };
-      });
+          // 2. Lookup no catálogo de sets do Poké-folio (pokemontcg.io / serebii / scrydex)
+          if (!logoUrl && pokeFolioSets.length > 0) {
+            const hit = pokeFolioSets.find((s) => {
+              const sName = clean(s.name);
+              const sId = clean(s.id);
+              return (
+                (code && (sId === code || sName === code)) ||
+                (en && (sName === en || sName.includes(en) || en.includes(sName))) ||
+                (pt && (sName === pt || sName.includes(pt) || pt.includes(sName)))
+              );
+            });
+            if (hit) {
+              logoUrl = hit.logo;
+              symbolUrl = hit.symbol;
+            }
+          }
+
+          return {
+            id: is30th ? 'local:ME: 30th Celebration' : `myp:${ed.edition_id}`,
+            name: displayName,
+            namePt: is30th ? 'ME: 30th Celebration' : ed.edition_pt,
+            nameEn: is30th ? 'ME: 30th Celebration' : ed.edition_en,
+            code: ed.edition_code,
+            totalCards: is30th ? 191 : ed.total_cards,
+            releaseDate: ed.release_date,
+            editionId: ed.edition_id,
+            setRef: is30th ? 'local:ME: 30th Celebration' : `myp:${ed.edition_id}`,
+            logoUrl,
+            symbolUrl,
+          };
+        });
 
       // Ordena por data de lançamento decrescente
       cachedEditions.sort((a, b) => {

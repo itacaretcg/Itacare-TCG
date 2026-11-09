@@ -39,3 +39,26 @@ test('round2 price adjustment by percent calculates correctly', () => {
   // Preço mínimo R$ 0.01
   assert.equal(adjust(0.05, -95), 0.01);
 });
+
+test('30th Anniversary celebration set is unified into a single set of 191 cards', async () => {
+  const res = await searchCardsBySet('local:ME: 30th Celebration', 1, 200);
+  assert.ok(res, 'Set ME: 30th Celebration deve existir');
+  assert.equal(res.total, 191, `Deveria ter 191 cartas, obteve ${res.total}`);
+  assert.equal(res.items.length, 191);
+
+  // Verifica que redireciona via código da edição MYP antiga 2560 ou 2980
+  const resMyp2560 = await searchCardsBySet('myp:2560', 1, 10);
+  assert.ok(resMyp2560);
+  assert.equal(resMyp2560.total, 191);
+
+  const resMyp2980 = await searchCardsBySet('myp:2980', 1, 10);
+  assert.ok(resMyp2980);
+  assert.equal(resMyp2980.total, 191);
+
+  // Verifica presença de cartas da coleção principal e do Classic Collection
+  const charizardClassic = res.items.find((c) => c.name.toLowerCase().includes('charizard'));
+  assert.ok(charizardClassic, 'Charizard deve estar presente no set unificado');
+  assert.ok(charizardClassic.imageUrl, 'Carta deve ter imageUrl');
+});
+
+

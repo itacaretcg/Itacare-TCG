@@ -32,6 +32,7 @@ type LocalJpCard = CardSearchResult & {
   tcgdexId?: string;
   printedTotal?: string | null;
   lang?: string;
+  sortOrder?: number;
 };
 
 type PokemonTcgCard = {
@@ -94,7 +95,11 @@ function loadLocalCards(filename: string): LocalJpCard[] {
 // promos "30th Celebration" do set mep) que a pokemontcg.io/tcgdex não indexam e a API
 // do MYP também não devolve pra esses nomes — adicionadas manualmente, mesma curadoria
 // já feita no poke-folio (nosso app irmão), em arquivo separado pra sobreviver a reexports.
-const localJpCards: LocalJpCard[] = [...loadLocalCards('jpCards.json'), ...loadLocalCards('manualPromoCards.json')];
+const localJpCards: LocalJpCard[] = [
+  ...loadLocalCards('jpCards.json').filter((c) => c.set !== 'ME: 30th Celebration'),
+  ...loadLocalCards('manualPromoCards.json'),
+  ...loadLocalCards('me30thCards.json'),
+];
 
 const NUMBER_RX = /^([A-Za-z]*\d+[A-Za-z]*)(?:\s*\/\s*[A-Za-z]*\d+[A-Za-z]*)?$/;
 
@@ -824,9 +829,17 @@ export async function searchCardsBySet(
 
   if (prefix === 'local') {
     // rawId aqui é o NOME do set (catálogo local não tem um id numérico separado).
-    const hits = localJpCards.filter((c) => c.set === rawId);
+    let targetSet = rawId;
+    const lower = rawId.toLowerCase();
+    if (lower.includes('30th') || lower.includes('30 anos') || lower.includes('celebration')) {
+      targetSet = 'ME: 30th Celebration';
+    }
+    const hits = localJpCards.filter((c) => c.set === targetSet || c.set === rawId);
     if (hits.length === 0) return null;
     const sorted = [...hits].sort((a, b) => {
+      const soA = (a as any).sortOrder;
+      const soB = (b as any).sortOrder;
+      if (typeof soA === 'number' && typeof soB === 'number') return soA - soB;
       const an = parseInt(a.number.split('/')[0] ?? '0', 10) || 0;
       const bn = parseInt(b.number.split('/')[0] ?? '0', 10) || 0;
       return an - bn;
@@ -837,10 +850,13 @@ export async function searchCardsBySet(
       number: localCardDisplayNumber(c), rarity: mapRarity(c.rarity), artist: c.artist,
       setRef: `local:${c.set}`, imageUrl: c.imageUrl, imageLarge: c.imageLarge,
     }));
-    return { setName: rawId, items, total: sorted.length };
+    return { setName: targetSet, items, total: sorted.length };
   }
 
   if (prefix === 'myp' || prefix === 'set') {
+    if (rawId === '2560' || rawId === '2980' || rawId.toLowerCase() === '30c' || rawId.toLowerCase() === '30cc' || rawId.toLowerCase().includes('30th')) {
+      return searchCardsBySet('local:ME: 30th Celebration', page, pageSize);
+    }
     const sets = await searchSets();
     const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);
     if (!ed) return null;
