@@ -5201,23 +5201,55 @@ tr.empty-row td,
 /* Abas no topo para alternar entre TCGs */
 .game-tabs-bar {
   margin-bottom: 1.5rem;
-  position: sticky;
-  top: 60px;
-  z-index: 10;
-  background: rgba(255, 243, 220, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 0.75rem 0;
+  padding: 0.25rem 0 0.5rem;
   border-bottom: 1px solid rgba(18, 40, 59, 0.08);
+}
+
+.game-tabs-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+}
+
+.game-tabs-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(18, 40, 59, 0.12);
+  background: #ffffff;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  padding: 0;
+}
+
+.game-tabs-nav-btn:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+  transform: scale(1.08);
+  box-shadow: 0 4px 10px rgba(11, 111, 214, 0.18);
+}
+
+.game-tabs-nav-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
 }
 
 .game-tabs-scroll {
   display: flex;
   gap: 0.6rem;
   overflow-x: auto;
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 0.25rem;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+  flex: 1;
 }
 
 .game-tabs-scroll::-webkit-scrollbar {
@@ -5258,69 +5290,87 @@ tr.empty-row td,
   font-size: 1.05rem;
 }
 
-/* Hero / Header do Jogo */
+/* Hero / Header do Jogo - Tamanho compacto e imagem completa sem cortes nas bordas */
 .game-sets-hero {
   position: relative;
-  border-radius: 1.25rem;
+  border-radius: 1.15rem;
   overflow: hidden;
-  background: #080e1c;
-  margin-bottom: 2rem;
+  background: #0f172a;
+  margin-bottom: 1.75rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.4);
-  /* Altura que permite exibir a arte do banner completa */
-  aspect-ratio: 16 / 7;
-  min-height: 300px;
-  max-height: 460px;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.2);
+  height: 200px;
+  min-height: 180px;
+  max-height: 220px;
   display: flex;
-  align-items: flex-end;
-}
-
-@media (max-width: 640px) {
-  .game-sets-hero {
-    aspect-ratio: 16 / 9;
-    min-height: 240px;
-  }
+  align-items: center;
 }
 
 .game-sets-hero-bg {
   position: absolute;
   inset: 0;
   z-index: 1;
+  overflow: hidden;
 }
 
-.game-sets-hero-bg img {
+.game-sets-hero-blur {
+  position: absolute;
+  inset: -15px;
+  width: calc(100% + 30px);
+  height: calc(100% + 30px);
+  object-fit: cover;
+  filter: blur(20px) brightness(0.65) saturate(1.2);
+  z-index: 1;
+}
+
+.game-sets-hero-contained {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center center;
-  filter: brightness(0.96) contrast(1.04);
+  object-fit: contain;
+  object-position: right center;
+  filter: brightness(1.02);
+  z-index: 2;
+}
+
+@media (max-width: 640px) {
+  .game-sets-hero-contained {
+    object-position: center center;
+    opacity: 0.55;
+  }
 }
 
 .game-sets-hero-overlay {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    to top,
-    rgba(10, 16, 28, 0.88) 0%,
-    rgba(10, 16, 28, 0.35) 45%,
-    rgba(10, 16, 28, 0.04) 100%
+    to right,
+    rgba(10, 16, 28, 0.85) 0%,
+    rgba(10, 16, 28, 0.5) 45%,
+    rgba(10, 16, 28, 0.05) 75%,
+    transparent 100%
   );
   pointer-events: none;
+  z-index: 3;
 }
 
 .game-sets-hero-content {
   position: relative;
-  z-index: 2;
-  padding: 2.25rem 1.75rem 1.75rem;
+  z-index: 4;
+  padding: 1.25rem 1.75rem;
   color: #ffffff;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .game-sets-hero-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -5329,48 +5379,48 @@ tr.empty-row td,
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.35);
-  padding: 0.25rem 0.75rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 9999px;
   width: fit-content;
-  margin-bottom: 0.65rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  margin-bottom: 0.45rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .game-sets-hero-icon {
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .game-sets-hero-title {
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.3rem;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
   font-weight: 800;
   color: #ffffff;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.01em;
   /* Contorno preto marcante e sombra para máxima visibilidade diretamente sobre a imagem */
   text-shadow:
-    -2px -2px 0 #000,
-     2px -2px 0 #000,
-    -2px  2px 0 #000,
-     2px  2px 0 #000,
+    -1.5px -1.5px 0 #000,
+     1.5px -1.5px 0 #000,
+    -1.5px  1.5px 0 #000,
+     1.5px  1.5px 0 #000,
      0 3px 8px rgba(0, 0, 0, 0.95),
      0 0 16px rgba(0, 0, 0, 0.85);
 }
 
 .game-sets-hero-subtitle {
   margin: 0;
-  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  font-size: clamp(0.85rem, 1.4vw, 0.95rem);
   font-weight: 600;
   color: #f8fafc;
-  max-width: 720px;
-  line-height: 1.45;
+  max-width: 620px;
+  line-height: 1.4;
   /* Contorno preto no subtítulo */
   text-shadow:
-    -1.5px -1.5px 0 #000,
-     1.5px -1.5px 0 #000,
-    -1.5px  1.5px 0 #000,
-     1.5px  1.5px 0 #000,
+    -1px -1px 0 #000,
+     1px -1px 0 #000,
+    -1px  1px 0 #000,
+     1px  1px 0 #000,
      0 2px 6px rgba(0, 0, 0, 0.95),
      0 0 12px rgba(0, 0, 0, 0.8);
 }

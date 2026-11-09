@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   api,
@@ -11,6 +11,35 @@ import {
 export default function GameSets() {
   const { game: urlGame } = useParams<{ game?: string }>();
   const navigate = useNavigate();
+  const tabsScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(true);
+
+  const checkTabsScroll = () => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    setCanScrollTabsLeft(el.scrollLeft > 6);
+    setCanScrollTabsRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 6);
+  };
+
+  const scrollTabs = (direction: 'left' | 'right') => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    const amount = Math.max(200, Math.floor(el.clientWidth * 0.6));
+    el.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    checkTabsScroll();
+    el.addEventListener('scroll', checkTabsScroll, { passive: true });
+    window.addEventListener('resize', checkTabsScroll);
+    return () => {
+      el.removeEventListener('scroll', checkTabsScroll);
+      window.removeEventListener('resize', checkTabsScroll);
+    };
+  }, []);
 
   // Garante que o jogo selecionado seja válido; padrão 'pokemon'
   const activeGameId = useMemo(() => {
@@ -85,25 +114,51 @@ export default function GameSets() {
     <div className="game-sets-page">
       {/* Abas superiores com troca de jogo estilo Jornada Games */}
       <nav className="game-tabs-bar" aria-label="Navegar por jogo">
-        <div className="game-tabs-scroll">
-          {TCG_SHOWCASE.map((g: TcgShowcaseItem) => {
-            const isActive = g.id === activeGameId;
-            return (
-              <button
-                key={g.id}
-                type="button"
-                className={`game-tab-pill ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  setSearchQuery('');
-                  navigate(`/colecoes/${g.id}`);
-                }}
-                style={isActive ? ({ ['--tab-color' as string]: g.accentColor } as React.CSSProperties) : undefined}
-              >
-                <span className="game-tab-icon">{g.icon}</span>
-                <span className="game-tab-name">{g.name}</span>
-              </button>
-            );
-          })}
+        <div className="game-tabs-wrapper">
+          <button
+            type="button"
+            className="game-tabs-nav-btn prev"
+            onClick={() => scrollTabs('left')}
+            disabled={!canScrollTabsLeft}
+            aria-label="Rolar jogos para a esquerda"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+
+          <div ref={tabsScrollRef} className="game-tabs-scroll">
+            {TCG_SHOWCASE.map((g: TcgShowcaseItem) => {
+              const isActive = g.id === activeGameId;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`game-tab-pill ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setSearchQuery('');
+                    navigate(`/colecoes/${g.id}`);
+                  }}
+                  style={isActive ? ({ ['--tab-color' as string]: g.accentColor } as React.CSSProperties) : undefined}
+                >
+                  <span className="game-tab-icon">{g.icon}</span>
+                  <span className="game-tab-name">{g.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="game-tabs-nav-btn next"
+            onClick={() => scrollTabs('right')}
+            disabled={!canScrollTabsRight}
+            aria-label="Rolar jogos para a direita"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
         </div>
       </nav>
 
@@ -111,7 +166,8 @@ export default function GameSets() {
       <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
         {activeGameMeta.bannerUrl && (
           <div className="game-sets-hero-bg">
-            <img src={activeGameMeta.bannerUrl} alt="" aria-hidden />
+            <img src={activeGameMeta.bannerUrl} alt="" className="game-sets-hero-blur" aria-hidden />
+            <img src={activeGameMeta.bannerUrl} alt={activeGameMeta.name} className="game-sets-hero-contained" />
             <div className="game-sets-hero-overlay" />
           </div>
         )}
