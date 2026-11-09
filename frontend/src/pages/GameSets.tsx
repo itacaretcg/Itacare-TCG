@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  api,
+  TCG_SHOWCASE,
+  TOP_GAMES,
+  type PokemonEditionSummary,
+  type TcgShowcaseItem,
+} from '../lib/api';
+import PageTitle from '../components/PageTitle';
+
+export default function GameSets() {
+  const { game: urlGame } = useParams<{ game?: string }>();
+  const navigate = useNavigate();
+
+  // Garante que o jogo selecionado seja válido; padrão 'pokemon'
+  const activeGameId = useMemo(() => {
+    if (!urlGame) return 'pokemon';
+    const match = TCG_SHOWCASE.find((g) => g.id.toLowerCase() === urlGame.toLowerCase());
+    return match ? match.id : urlGame.toLowerCase();
+  }, [urlGame]);
+
+  const activeGameMeta = useMemo(() => {
+    return (
+      TCG_SHOWCASE.find((g) => g.id === activeGameId) || {
+        id: activeGameId,
+        name: activeGameId.toUpperCase(),
+        icon: '🃏',
+        badge: 'TCG',
+        bannerUrl: '',
+        description: 'Coleções e expansões oficiais.',
+        accentColor: '#3B82F6',
+      }
+    );
+  }, [activeGameId]);
+
+  const [sets, setSets] = useState<PokemonEditionSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Busca as coleções do jogo ativo
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+
+    api
+      .searchSets('', activeGameId)
+      .then((res) => {
+        if (!cancelled) {
+          setSets(res.items || []);
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setError(err.message || 'Erro ao carregar coleções.');
+          setSets([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGameId]);
+
+  // Filtra por termo de busca localmente com resposta instantânea
+  const filteredSets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sets;
+    return sets.filter((s) => {
+      const name = (s.name || '').toLowerCase();
+      const pt = (s.namePt || '').toLowerCase();
+      const en = (s.nameEn || '').toLowerCase();
+      const code = (s.code || '').toLowerCase();
+      return name.includes(q) || pt.includes(q) || en.includes(q) || code.includes(q);
+    });
+  }, [sets, searchQuery]);
+
+  return (
+    <div className="game-sets-page">
+      {/* Abas superiores com troca de jogo estilo Jornada Games */}
+      <nav className="game-tabs-bar" aria-label="Navegar por jogo">
+        <div className="game-tabs-scroll">
+          {TCG_SHOWCASE.map((g: TcgShowcaseItem) => {
+            const isActive = g.id === activeGameId;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                className={`game-tab-pill ${isActive ? 'active' : ''}`}
+                onClick={() => {
+                  setSearchQuery('');
+                  navigate(`/colecoes/${g.id}`);
+                }}
+                style={isActive ? ({ ['--tab-color' as string]: g.accentColor } as React.CSSProperties) : undefined}
+              >
+                <span className="game-tab-icon">{g.icon}</span>
+                <span className="game-tab-name">{g.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Header do Jogo Ativo */}
+      <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
+        {activeGameMeta.bannerUrl && (
+          <div className="game-sets-hero-bg">
+            <img src={activeGameMeta.bannerUrl} alt="" aria-hidden />
+            <div className="game-sets-hero-overlay" />
+          </div>
+        )}
+
+        <div className="game-sets-hero-content">
+          <PageTitle
+            icon={<span className="text-3xl">{activeGameMeta.icon}</span>}
+            title={`Sets e Coleções de ${activeGameMeta.name}`}
+            subtitle={
+              loading
+                ? 'Carregando coleções oficiais...'
+                : `${sets.length} coleç${sets.length === 1 ? 'ão' : 'ões'} encontrada${sets.length === 1 ? '' : 's'}. Selecione um set para ver todas as cartas.`
+            }
+          />
+        </div>
+      </div>
+
+      {/* Barra de Filtro de Busca */}
+      <div className="game-sets-toolbar">
+        <div className="game-sets-search-box">
+          <svg
+            className="game-sets-search-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="search"
+            className="game-sets-search-input"
+            placeholder={`Buscar em ${activeGameMeta.name} por nome ou código (ex: 151, OP-05, Reinado Delta...)`}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="game-sets-clear-btn"
+              onClick={() => setSearchQuery('')}
+              aria-label="Limpar busca"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Estado de Carregamento */}
+      {loading && (
+        <div className="game-sets-loading-grid">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="game-set-skeleton-card" />
+          ))}
+        </div>
+      )}
+
+      {/* Erro */}
+      {!loading && error && (
+        <div className="game-sets-error-box">
+          <p className="error">{error}</p>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              setLoading(true);
+              api
+                .searchSets('', activeGameId)
+                .then((res) => setSets(res.items || []))
+                .catch((e: Error) => setError(e.message))
+                .finally(() => setLoading(false));
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {/* Vazio */}
+      {!loading && !error && filteredSets.length === 0 && (
+        <div className="game-sets-empty-box">
+          <span className="game-sets-empty-icon">🔍</span>
+          <h3>Nenhuma coleção encontrada</h3>
+          <p>
+            {searchQuery
+              ? `Nenhum set correspondeu ao termo "${searchQuery}". Tente outro nome ou código.`
+              : `Não encontramos sets cadastrados para ${activeGameMeta.name} no momento.`}
+          </p>
+          {searchQuery && (
+            <button
+              type="button"
+              className="btn btn-gold btn-sm"
+              onClick={() => setSearchQuery('')}
+            >
+              Limpar busca
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Grade de Sets */}
+      {!loading && !error && filteredSets.length > 0 && (
+        <div className="game-sets-grid">
+          {filteredSets.map((s) => {
+            const setRef = s.setRef || s.id;
+            const displayName = s.namePt || s.nameEn || s.name;
+            const logo = s.logoUrl || s.symbolUrl;
+
+            return (
+              <article key={s.id} className="game-set-card">
+                {/* Visual do Set (Logo ou Imagem de Fundo) */}
+                <Link
+                  to={`/busca/colecao/${encodeURIComponent(setRef)}`}
+                  className="game-set-card-media"
+                  aria-label={`Ver cartas de ${displayName}`}
+                >
+                  {logo ? (
+                    <div className="game-set-logo-wrap">
+                      <img
+                        src={logo}
+                        alt={displayName}
+                        loading="lazy"
+                        className="game-set-logo-img"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="game-set-fallback-art">
+                      <span className="game-set-fallback-icon">{activeGameMeta.icon}</span>
+                      <span className="game-set-fallback-code">{s.code || activeGameMeta.id.toUpperCase()}</span>
+                    </div>
+                  )}
+
+                  {s.code && (
+                    <span className="game-set-code-badge">
+                      {s.code}
+                    </span>
+                  )}
+                </Link>
+
+                {/* Conteúdo do Set */}
+                <div className="game-set-card-body">
+                  <div className="game-set-meta-row">
+                    {typeof s.totalCards === 'number' && s.totalCards > 0 && (
+                      <span className="game-set-cards-count">
+                        {s.totalCards} carta{s.totalCards === 1 ? '' : 's'}
+                      </span>
+                    )}
+                    {s.releaseDate && (
+                      <span className="game-set-release-date">
+                        {s.releaseDate.slice(0, 4)}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="game-set-title">
+                    <Link to={`/busca/colecao/${encodeURIComponent(setRef)}`} title={displayName}>
+                      {displayName}
+                    </Link>
+                  </h3>
+
+                  {s.nameEn && s.namePt && s.namePt !== s.nameEn && (
+                    <p className="game-set-subtitle">{s.nameEn}</p>
+                  )}
+
+                  {/* Ações */}
+                  <div className="game-set-actions">
+                    <Link
+                      to={`/busca/colecao/${encodeURIComponent(setRef)}`}
+                      className="game-set-btn-primary"
+                    >
+                      <span>Ver cartas da coleção</span>
+                      <span aria-hidden>→</span>
+                    </Link>
+
+                    <Link
+                      to={`/produtos?game=${activeGameId}&q=${encodeURIComponent(displayName)}`}
+                      className="game-set-btn-secondary"
+                      title="Ver anúncios à venda desta coleção"
+                    >
+                      Comprar agora
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

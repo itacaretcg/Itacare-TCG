@@ -226,11 +226,124 @@ export type PokemonEditionSummary = {
   code: string;
   totalCards: number | null;
   releaseDate?: string | null;
-  editionId: number;
+  editionId?: number;
   setRef: string;
   logoUrl?: string | null;
   symbolUrl?: string | null;
+  game?: string;
 };
+
+export type TcgShowcaseItem = {
+  id: string;
+  name: string;
+  badge?: string;
+  icon: string;
+  bannerUrl: string;
+  description: string;
+  accentColor: string;
+};
+
+export const TCG_SHOWCASE: TcgShowcaseItem[] = [
+  {
+    id: 'pokemon',
+    name: 'Pokémon TCG',
+    badge: 'Mais popular',
+    icon: '⚡',
+    bannerUrl: 'https://www.jornadagames.com/games/pokemon.webp',
+    description: 'Cartas avulsas, boosters e coleções completas da franquia mais amada.',
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'onepiece',
+    name: 'One Piece Card Game',
+    badge: 'Em alta',
+    icon: '🏴‍☠️',
+    bannerUrl: 'https://www.jornadagames.com/games/onepiece.jpeg',
+    description: 'Embarque na Grand Line com os líderes e piratas do universo de Eiichiro Oda.',
+    accentColor: '#EF4444',
+  },
+  {
+    id: 'lorcana',
+    name: 'Disney Lorcana',
+    badge: 'Colecionável',
+    icon: '✨',
+    bannerUrl: 'https://www.jornadagames.com/games/disney-lorcana.webp',
+    description: 'Convoque os glimmers dos seus personagens favoritos da Disney.',
+    accentColor: '#8B5CF6',
+  },
+  {
+    id: 'dbsfusion',
+    name: 'Dragon Ball Super',
+    badge: 'Fusion World',
+    icon: '🐉',
+    bannerUrl: 'https://www.jornadagames.com/games/dragonball.jpg',
+    description: 'Batalhas épicas e despertamentos com Goku, Vegeta e os guerreiros Z.',
+    accentColor: '#F97316',
+  },
+  {
+    id: 'magic',
+    name: 'Magic: The Gathering',
+    badge: 'Clássico',
+    icon: '🔮',
+    bannerUrl: 'https://www.jornadagames.com/games/magic.jpg',
+    description: 'O pioneiro dos card games com multiversos, planeswalkers e estratégias profundas.',
+    accentColor: '#3B82F6',
+  },
+  {
+    id: 'yugioh',
+    name: 'Yu-Gi-Oh!',
+    badge: 'Duelos Lendários',
+    icon: '👁️',
+    bannerUrl: 'https://www.jornadagames.com/games/yugioh.jpg',
+    description: 'Invoque monstros, ative mágicas e armadilhas no auge da emoção dos duelos.',
+    accentColor: '#A855F7',
+  },
+  {
+    id: 'digimon',
+    name: 'Digimon Card Game',
+    badge: 'Evolução',
+    icon: '🦖',
+    bannerUrl: 'https://www.jornadagames.com/games/digimon.jpg',
+    description: 'Evolua seus Digimons da fase bebê até Mega com o medidor de memória.',
+    accentColor: '#06B6D4',
+  },
+  {
+    id: 'gundam',
+    name: 'Gundam Card Game',
+    badge: 'Mobile Suit',
+    icon: '🤖',
+    bannerUrl: 'https://www.gundam.info/common/images/ogp.png',
+    description: 'Pilote os mobile suits mais poderosos na mais nova arena estratégica.',
+    accentColor: '#10B981',
+  },
+  {
+    id: 'fab',
+    name: 'Flesh and Blood',
+    badge: 'Competitivo',
+    icon: '⚔️',
+    bannerUrl: 'https://www.jornadagames.com/games/fleshandblood.png',
+    description: 'Combates 1v1 intensos empunhando heróis, armas e equipamentos refinados.',
+    accentColor: '#EC4899',
+  },
+  {
+    id: 'swunlimited',
+    name: 'Star Wars: Unlimited',
+    badge: 'Galáxia',
+    icon: '🌌',
+    bannerUrl: 'https://www.jornadagames.com/games/starwars.png',
+    description: 'Comande frotas e líderes icônicos em arenas espaciais e terrestres.',
+    accentColor: '#6366F1',
+  },
+  {
+    id: 'riftbound',
+    name: 'Riftbound',
+    badge: 'Novidade',
+    icon: '⚡',
+    bannerUrl: 'https://www.jornadagames.com/games/riftbound.jpg',
+    description: 'Desbrave fendas dimensionais com arte vibrante e mecânicas modernas.',
+    accentColor: '#14B8A6',
+  },
+];
 
 export type EditionPriceEstimate = {
   editionId: number;

@@ -345,6 +345,84 @@ export type GameEditionSummary = {
   game: string;
 };
 
+let cachedYgoSets: GameEditionSummary[] | null = null;
+let ygoCacheExpiresAt = 0;
+
+async function getYugiohSets(): Promise<GameEditionSummary[]> {
+  const now = Date.now();
+  if (cachedYgoSets && now < ygoCacheExpiresAt) return cachedYgoSets;
+  try {
+    const res = await fetch('https://db.ygoprodeck.com/api/v7/cardsets.php', { signal: AbortSignal.timeout(6000) });
+    if (res.ok) {
+      const data = (await res.json()) as Array<{
+        set_name: string;
+        set_code: string;
+        num_of_cards: number;
+        tcg_date?: string;
+        set_image?: string;
+      }>;
+      cachedYgoSets = data.map((s) => ({
+        id: `yugioh:${s.set_name}`,
+        name: s.set_name,
+        namePt: s.set_name,
+        nameEn: s.set_name,
+        code: s.set_code || '',
+        totalCards: s.num_of_cards || null,
+        releaseDate: s.tcg_date || null,
+        setRef: `yugioh:${s.set_name}`,
+        logoUrl: s.set_image || null,
+        game: 'yugioh',
+      }));
+      ygoCacheExpiresAt = now + 4 * 60 * 60 * 1000;
+      return cachedYgoSets;
+    }
+  } catch (err) {
+    console.warn('[setCatalog] Erro ao carregar sets de Yu-Gi-Oh:', err);
+  }
+  return cachedYgoSets || [];
+}
+
+let cachedMtgSets: GameEditionSummary[] | null = null;
+let mtgCacheExpiresAt = 0;
+
+async function getMagicSets(): Promise<GameEditionSummary[]> {
+  const now = Date.now();
+  if (cachedMtgSets && now < mtgCacheExpiresAt) return cachedMtgSets;
+  try {
+    const res = await fetch('https://api.scryfall.com/sets', {
+      headers: { 'User-Agent': 'ItacareTCG/1.0 (https://itacaretcg.com.br)' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const data = (json?.data ?? []) as Array<{
+        name: string;
+        code: string;
+        card_count: number;
+        released_at?: string;
+        icon_svg_uri?: string;
+      }>;
+      cachedMtgSets = data.map((s) => ({
+        id: `magic:${s.code}`,
+        name: s.name,
+        namePt: s.name,
+        nameEn: s.name,
+        code: s.code.toUpperCase(),
+        totalCards: s.card_count || null,
+        releaseDate: s.released_at || null,
+        setRef: `magic:${s.code}`,
+        symbolUrl: s.icon_svg_uri || null,
+        game: 'magic',
+      }));
+      mtgCacheExpiresAt = now + 4 * 60 * 60 * 1000;
+      return cachedMtgSets;
+    }
+  } catch (err) {
+    console.warn('[setCatalog] Erro ao carregar sets de Magic:', err);
+  }
+  return cachedMtgSets || [];
+}
+
 export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEditionSummary[]> {
   const normGame = (game || 'pokemon').toLowerCase().trim();
   const term = q.trim().toLowerCase();
@@ -383,6 +461,18 @@ export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEdit
     }));
     if (!term) return sets.slice(0, 50);
     return sets.filter((s) => s.name.toLowerCase().includes(term)).slice(0, 50);
+  }
+
+  if (normGame === 'yugioh') {
+    const sets = await getYugiohSets();
+    if (!term) return sets.slice(0, 50);
+    return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
+  }
+
+  if (normGame === 'magic') {
+    const sets = await getMagicSets();
+    if (!term) return sets.slice(0, 50);
+    return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
   }
 
   // Pokémon (default)

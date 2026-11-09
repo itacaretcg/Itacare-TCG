@@ -158,13 +158,15 @@ export default function SetFullPageEditor({
     setUnselectedCardIds(new Set());
     setMissingCards('');
 
-    try {
-      const est = await api.getSetEstimate(s.editionId);
-      if (est?.setValue && est.setValue > 0) {
-        setPrice(est.setValue);
+    if (typeof s.editionId === 'number' && s.editionId > 0) {
+      try {
+        const est = await api.getSetEstimate(s.editionId);
+        if (est?.setValue && est.setValue > 0) {
+          setPrice(est.setValue);
+        }
+      } catch {
+        // Opcional
       }
-    } catch {
-      // Opcional
     }
   };
 

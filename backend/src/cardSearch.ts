@@ -908,6 +908,78 @@ export async function searchCardsBySet(
     };
   }
 
+  if (prefix === 'yugioh') {
+    try {
+      const res = await fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?cardset=${encodeURIComponent(rawId)}`, {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const list = (data?.data ?? []) as any[];
+        const start = (page - 1) * pageSize;
+        const items: CardSearchResult[] = list.slice(start, start + pageSize).map((c) => {
+          const setMatch = c.card_sets?.find((s: any) => (s.set_name || '').toLowerCase() === rawId.toLowerCase()) || c.card_sets?.[0];
+          const primaryImg = c.card_images?.[0];
+          return {
+            id: `ygopd:${c.id}`,
+            name: c.name,
+            set: setMatch?.set_name || rawId,
+            number: setMatch?.set_code || String(c.id),
+            rarity: mapRarity(setMatch?.set_rarity || ''),
+            artist: '',
+            imageUrl: primaryImg?.image_url_small || `https://images.ygoprodeck.com/images/cards_small/${c.id}.jpg`,
+            imageLarge: primaryImg?.image_url || `https://images.ygoprodeck.com/images/cards/${c.id}.jpg`,
+            game: 'yugioh',
+            setRef: `yugioh:${rawId}`,
+          };
+        });
+        return { setName: rawId, items, total: list.length };
+      }
+    } catch (err) {
+      console.warn('[cardSearch] Erro ao buscar cartas de Yu-Gi-Oh por set:', err);
+    }
+    return null;
+  }
+
+  if (prefix === 'magic') {
+    try {
+      const res = await fetch(`https://api.scryfall.com/cards/search?q=set:${encodeURIComponent(rawId)}&order=set`, {
+        headers: { 'User-Agent': 'ItacareTCG/1.0' },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const list = (data?.data ?? []) as any[];
+        const start = (page - 1) * pageSize;
+        const items: CardSearchResult[] = list.slice(start, start + pageSize).map((c) => {
+          const img = c.image_uris?.normal || c.card_faces?.[0]?.image_uris?.normal || '';
+          const imgSmall = c.image_uris?.small || c.card_faces?.[0]?.image_uris?.small || img;
+          const imgLarge = c.image_uris?.large || c.card_faces?.[0]?.image_uris?.large || img;
+          return {
+            id: `scry:${c.id}`,
+            name: c.name,
+            set: c.set_name || rawId,
+            number: c.collector_number || '',
+            rarity: mapRarity(c.rarity || ''),
+            artist: c.artist || '',
+            imageUrl: imgSmall,
+            imageLarge: imgLarge,
+            game: 'magic',
+            setRef: `magic:${rawId}`,
+          };
+        });
+        return {
+          setName: list[0]?.set_name || rawId.toUpperCase(),
+          items,
+          total: typeof data.total_cards === 'number' ? data.total_cards : list.length,
+        };
+      }
+    } catch (err) {
+      console.warn('[cardSearch] Erro ao buscar cartas de Magic por set:', err);
+    }
+    return null;
+  }
+
   return null;
 }
 

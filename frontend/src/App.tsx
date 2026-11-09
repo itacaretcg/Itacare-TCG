@@ -16,6 +16,7 @@ import Home from './pages/Home';
 import Catalog from './pages/Catalog';
 import GlobalSearch from './pages/GlobalSearch';
 import GlobalCatalogProducts from './pages/GlobalCatalogProducts';
+import GameSets from './pages/GameSets';
 import SetDetail from './pages/SetDetail';
 import ProductPage from './pages/ProductPage';
 import ProductOffers from './pages/ProductOffers';
@@ -109,6 +110,8 @@ export default function App() {
           <Route path="/produtos" element={<Catalog />} />
           <Route path="/busca" element={<GlobalSearch />} />
           <Route path="/busca/produtos" element={<GlobalCatalogProducts />} />
+          <Route path="/colecoes" element={<GameSets />} />
+          <Route path="/colecoes/:game" element={<GameSets />} />
           <Route path="/busca/colecao/:setRef" element={<SetDetail />} />
           <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
           <Route path="/produtos/:id" element={<ProductPage />} />

@@ -6,6 +6,7 @@ import { EnergyIcon, MapIcon, TcgSymbolStrip, TruckIcon, TYPE_META } from '../co
 import ProductArt from '../components/Art';
 import HowItWorks from '../components/HowItWorks';
 import Intro from '../components/Intro';
+import TcgCarousel from '../components/TcgCarousel';
 
 const TYPE_STRIP: CardType[] = ['grass', 'fire', 'water', 'lightning', 'colorless', 'fighting'];
 const GOLD_STRIP: CardType[] = ['grass', 'darkness', 'lightning', 'fighting', 'psychic', 'colorless', 'metal'];
@@ -57,6 +58,8 @@ export default function Home() {
   return (
     <>
       <Intro />
+
+      <TcgCarousel />
 
       {error && <p className="error">{error}</p>}
 
