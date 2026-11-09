@@ -10,6 +10,7 @@ import {
   LANGUAGE_LABEL,
 } from '../lib/api';
 import { ArrowLeftIcon, SearchIcon, CloseIcon, TagIcon } from './Icons';
+import ImageZoom from './ImageZoom';
 
 interface SetFullPageEditorProps {
   initialProduct?: Product | null;
@@ -624,10 +625,17 @@ export default function SetFullPageEditor({
                             aria-label={`Incluir ${c.name} no set`}
                           />
                         </td>
-                        <td>
-                          <span className="set-table-thumb">
-                            {c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" /> : null}
-                          </span>
+                        <td onClick={(e) => e.stopPropagation()} title="Clique para ampliar a carta">
+                          {c.imageUrl ? (
+                            <ImageZoom
+                              src={c.imageUrl}
+                              zoomSrc={c.imageLarge || c.imageUrl}
+                              alt={`${c.name} · #${c.number}`}
+                              className="set-table-thumb-zoom"
+                            />
+                          ) : (
+                            <span className="set-table-thumb" />
+                          )}
                         </td>
                         <td>
                           <span className="set-table-num">#{c.number}</span>

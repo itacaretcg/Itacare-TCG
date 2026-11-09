@@ -4836,6 +4836,38 @@ tr.empty-row td,
   object-fit: contain;
 }
 
+.set-table-thumb-zoom {
+  width: 36px;
+  height: 50px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+  display: block;
+  cursor: zoom-in;
+  position: relative;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.set-table-thumb-zoom:hover {
+  transform: scale(1.18);
+  border-color: var(--blue, #0b6fd6);
+  box-shadow: 0 4px 12px rgba(11, 111, 214, 0.25);
+  z-index: 5;
+}
+
+.set-table-thumb-zoom img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.set-table-thumb-zoom .image-zoom-hint {
+  display: none;
+}
+
 .set-table-name {
   color: var(--blue-dark);
   font-size: 0.9rem;
