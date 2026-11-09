@@ -171,6 +171,7 @@ export interface Product {
   soldCount: number;
   status: ProductStatus;
   createdAt: string;
+  missingCards?: string;
   // Preenchidos sempre que veio do buscador (CardPicker/CatalogPicker) — "mesma carta/produto,
   // vários vendedores". catalogRef vazio (preenchido à mão) = offersCount sempre 1.
   catalogRef: string;
@@ -546,6 +547,7 @@ export interface AdminProductInput {
   stock: number;
   seller?: string;
   status: ProductStatus;
+  missingCards?: string;
 }
 
 export interface SellerProductInput {
@@ -567,6 +569,7 @@ export interface SellerProductInput {
   imageZoomUrl: string;
   catalogRef: string;
   stock: number;
+  missingCards?: string;
 }
 
 export interface BulkCreateResult {
@@ -801,8 +804,8 @@ export const api = {
     request<CardSearchPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&game=${encodeURIComponent(game)}`),
   cardsBySet: (setRef: string, page = 1, pageSize = 60) =>
     request<CardSetPage>(`/cards/set/${encodeURIComponent(setRef)}?page=${page}&pageSize=${pageSize}`),
-  searchSets: (q = '') =>
-    request<{ items: PokemonEditionSummary[]; total: number }>(`/cards/sets?q=${encodeURIComponent(q)}`),
+  searchSets: (q = '', game = 'pokemon') =>
+    request<{ items: PokemonEditionSummary[]; total: number }>(`/cards/sets?q=${encodeURIComponent(q)}&game=${encodeURIComponent(game)}`),
   getSetEstimate: (editionId: number) =>
     request<EditionPriceEstimate>(`/cards/sets/${editionId}/estimate`),
   catalogSearch: (q: string, page = 1, pageSize = 40) =>
@@ -935,6 +938,28 @@ export const api = {
     request<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
   adminUpdateProduct: (id: string, data: Partial<AdminProductInput>) =>
     request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminImportSet: (data: {
+    game: string;
+    setRef: string;
+    setName?: string;
+    defaultPrice?: number;
+    condition?: Condition;
+    status?: ProductStatus;
+    skipExisting?: boolean;
+  }) =>
+    request<{ totalCards: number; imported: number; skipped: number; setName: string }>(
+      '/admin/products/import-set',
+      { method: 'POST', body: JSON.stringify(data) },
+    ),
+  adminBulkAction: (data: {
+    action: 'activate' | 'pause' | 'adjust_price' | 'delete';
+    ids: string[];
+    percent?: number;
+  }) =>
+    request<{ ok: true; modifiedCount: number; deletedCount?: number; archivedCount?: number }>(
+      '/admin/products/bulk-action',
+      { method: 'POST', body: JSON.stringify(data) },
+    ),
   adminDeleteProduct: (id: string, opts?: { force?: boolean }) =>
     request<{ archived?: boolean; deleted?: boolean }>(`/admin/products/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   setStatus: (id: string, status: ProductStatus) =>

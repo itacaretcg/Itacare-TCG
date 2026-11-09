@@ -844,10 +844,51 @@ export async function searchCardsBySet(
     const sets = await searchSets();
     const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);
     if (!ed) return null;
+    if (ed.setRef && ed.setRef !== setRef && !ed.setRef.startsWith('myp:')) {
+      return searchCardsBySet(ed.setRef, page, pageSize);
+    }
     const term = ed.namePt || ed.nameEn || ed.name;
     const cards = await searchCards(term);
     const start = (page - 1) * pageSize;
     return { setName: ed.name, items: cards.slice(start, start + pageSize), total: cards.length };
+  }
+
+  if (['onepiece', 'dbsfusion', 'dbsmasters', 'gundam'].includes(prefix)) {
+    const { getCardsBySetFromCatalog } = await import('./tcg/localCatalog.js');
+    const cards = getCardsBySetFromCatalog(prefix, rawId);
+    if (cards.length === 0) return null;
+    const start = (page - 1) * pageSize;
+    return {
+      setName: rawId,
+      items: cards.slice(start, start + pageSize),
+      total: cards.length,
+    };
+  }
+
+  if (prefix === 'lorcana') {
+    const { getLorcanaAllCards } = await import('./tcg/providers/lorcanaProvider.js');
+    const all = await getLorcanaAllCards();
+    const cleanRaw = rawId.trim().toLowerCase();
+    const matches = all.filter((c) => (c.Set_Name || '').trim().toLowerCase() === cleanRaw);
+    if (matches.length === 0) return null;
+    const start = (page - 1) * pageSize;
+    const items: CardSearchResult[] = matches.slice(start, start + pageSize).map((c) => ({
+      id: `lorcana:${c.Unique_ID || c.Card_Num}`,
+      name: c.Name,
+      set: c.Set_Name,
+      number: String(c.Card_Num || ''),
+      rarity: mapRarity(c.Rarity || ''),
+      artist: c.Artist || '',
+      imageUrl: c.Image || '',
+      imageLarge: c.Image || '',
+      game: 'lorcana',
+      setRef: `lorcana:${c.Set_Name}`,
+    }));
+    return {
+      setName: rawId,
+      items,
+      total: matches.length,
+    };
   }
 
   return null;

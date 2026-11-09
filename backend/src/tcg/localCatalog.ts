@@ -69,6 +69,75 @@ export function loadCatalog(game: string): LocalCatalogCard[] {
   }
 }
 
+export function getLocalCatalogSets(game: string): Array<{
+  id: string;
+  name: string;
+  namePt: string | null;
+  nameEn: string | null;
+  code: string;
+  totalCards: number;
+  setRef: string;
+  logoUrl?: string | null;
+  game: string;
+}> {
+  const cards = loadCatalog(game);
+  const map = new Map<string, {
+    name: string;
+    code: string;
+    totalCards: number;
+    logoUrl?: string;
+  }>();
+
+  for (const c of cards) {
+    if (!c.set) continue;
+    const existing = map.get(c.set);
+    if (existing) {
+      existing.totalCards++;
+      if (!existing.code && c.setCode) existing.code = c.setCode;
+      if (!existing.logoUrl && c.imageUrl) existing.logoUrl = c.imageUrl;
+    } else {
+      map.set(c.set, {
+        name: c.set,
+        code: c.setCode || '',
+        totalCards: 1,
+        logoUrl: c.imageUrl,
+      });
+    }
+  }
+
+  return Array.from(map.values()).map((s) => ({
+    id: `${game}:${s.name}`,
+    name: s.name,
+    namePt: s.name,
+    nameEn: s.name,
+    code: s.code,
+    totalCards: s.totalCards,
+    setRef: `${game}:${s.name}`,
+    logoUrl: s.logoUrl,
+    game,
+  }));
+}
+
+export function getCardsBySetFromCatalog(game: string, setName: string): CardSearchResult[] {
+  const cards = loadCatalog(game);
+  const cleanTarget = setName.trim().toLowerCase();
+  const matched = cards.filter(
+    (c) => (c.set && c.set.toLowerCase() === cleanTarget) || (c.setCode && c.setCode.toLowerCase() === cleanTarget),
+  );
+  return matched.map((card) => ({
+    id: card.id,
+    name: card.name,
+    set: card.set,
+    number: card.number,
+    rarity: mapRarity(card.rarity || ''),
+    artist: card.artist || '',
+    imageUrl: card.imageUrl,
+    imageLarge: card.imageLarge,
+    sourceUrl: card.sourceUrl,
+    game: card.game || game,
+  }));
+}
+
 function normalizeCode(str: string): string {
   return str.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }

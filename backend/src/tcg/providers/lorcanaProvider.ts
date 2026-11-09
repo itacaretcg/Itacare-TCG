@@ -15,7 +15,7 @@ let cachedLorcanaCards: LorcanaApiCard[] | null = null;
 let lastLorcanaFetch = 0;
 const LORCANA_CACHE_TTL = 24 * 60 * 60 * 1000;
 
-async function getLorcanaAllCards(): Promise<LorcanaApiCard[]> {
+export async function getLorcanaAllCards(): Promise<LorcanaApiCard[]> {
   const now = Date.now();
   if (cachedLorcanaCards && now - lastLorcanaFetch < LORCANA_CACHE_TTL) {
     return cachedLorcanaCards;

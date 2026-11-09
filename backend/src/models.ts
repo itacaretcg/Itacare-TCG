@@ -88,6 +88,7 @@ const productSchema = new Schema(
     // "language override unsupported" (confirmado rodando contra o Mongo real nesta task).
     cardLanguage: { type: String, enum: ['', ...LANGUAGES], default: '' },
     variant: { type: String, enum: CARD_VARIANTS, default: 'normal' },
+    missingCards: { type: String, default: '', trim: true },
   },
   { timestamps: true, toJSON },
 );

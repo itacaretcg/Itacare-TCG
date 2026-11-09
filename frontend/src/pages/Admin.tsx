@@ -35,7 +35,7 @@ import {
   type PokemonEditionSummary,
   type EditionPriceEstimate,
 } from '../lib/api';
-import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
+import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -303,35 +303,183 @@ function ChannelBadge({ channel }: { channel: 'online' | 'manual' }) {
   return <span className={`channel-badge ${channel}`}>{channel === 'manual' ? 'Manual' : 'Online'}</span>;
 }
 
+function InlinePriceInput({ value, onSave }: { value: number; onSave: (val: number) => Promise<void> }) {
+  const [current, setCurrent] = useState(String(value));
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setCurrent(String(value));
+  }, [value]);
+
+  const commit = async () => {
+    const parsed = parseFloat(current.replace(',', '.'));
+    if (!isNaN(parsed) && parsed > 0 && parsed !== value) {
+      setSaving(true);
+      try {
+        await onSave(parsed);
+        setSaved(true);
+        setTimeout(() => setSaved(false), 1500);
+      } finally {
+        setSaving(false);
+      }
+    } else {
+      setCurrent(String(value));
+    }
+  };
+
+  return (
+    <div className="inline-edit-wrap">
+      <span className="inline-currency-prefix">R$</span>
+      <input
+        type="number"
+        step="0.01"
+        min="0.01"
+        className={`inline-edit-input${saved ? ' is-saved' : ''}${saving ? ' is-saving' : ''}`}
+        value={current}
+        onChange={(e) => setCurrent(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
+          }
+        }}
+        title="Clique para editar o preço e pressione Enter ou clique fora para salvar"
+      />
+      {saved && <span className="inline-saved-check" title="Preço salvo!">✓</span>}
+    </div>
+  );
+}
+
+function InlineStockInput({ value, onSave }: { value: number; onSave: (val: number) => Promise<void> }) {
+  const [current, setCurrent] = useState(String(value));
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setCurrent(String(value));
+  }, [value]);
+
+  const commit = async () => {
+    const parsed = parseInt(current, 10);
+    if (!isNaN(parsed) && parsed >= 0 && parsed !== value) {
+      setSaving(true);
+      try {
+        await onSave(parsed);
+        setSaved(true);
+        setTimeout(() => setSaved(false), 1500);
+      } finally {
+        setSaving(false);
+      }
+    } else {
+      setCurrent(String(value));
+    }
+  };
+
+  return (
+    <div className="inline-edit-wrap">
+      <input
+        type="number"
+        step="1"
+        min="0"
+        className={`inline-edit-input stock-input${saved ? ' is-saved' : ''}${saving ? ' is-saving' : ''}`}
+        value={current}
+        onChange={(e) => setCurrent(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
+          }
+        }}
+        title="Clique para editar o estoque e pressione Enter ou clique fora para salvar"
+      />
+      {saved && <span className="inline-saved-check" title="Estoque salvo!">✓</span>}
+    </div>
+  );
+}
+
 function ProductTable({
   rows,
   empty,
   onStatus,
   onEdit,
   onDelete,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onQuickUpdate,
 }: {
   rows: Product[];
   empty: string;
   onStatus: (id: string, status: ProductStatus) => void;
   onEdit?: (p: Product) => void;
   onDelete?: (p: Product) => void;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
+  onToggleSelectAll?: () => void;
+  onQuickUpdate?: (id: string, data: { price?: number; stock?: number }) => Promise<void>;
 }) {
+  const allSelected = rows.length > 0 && rows.every((r) => selectedIds?.has(r.id));
+
   return (
     <div className="table-wrap admin-product-table-wrap">
       <table className="admin-product-table">
         <thead>
-          <tr><th>Produto</th><th>Vendedor</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr>
+          <tr>
+            {onToggleSelectAll && (
+              <th className="col-checkbox">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={onToggleSelectAll}
+                  aria-label="Selecionar todos os produtos desta página"
+                />
+              </th>
+            )}
+            <th>Produto</th>
+            <th>Vendedor</th>
+            <th>Preço</th>
+            <th>Estoque</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
         </thead>
         <tbody>
           {rows.map((p) => (
-            <tr key={p.id} className="admin-product-row">
+            <tr key={p.id} className={`admin-product-row${selectedIds?.has(p.id) ? ' is-selected' : ''}`}>
+              {onToggleSelect && (
+                <td className="col-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds?.has(p.id) ?? false}
+                    onChange={() => onToggleSelect(p.id)}
+                    aria-label={`Selecionar ${p.name}`}
+                  />
+                </td>
+              )}
               <td data-label="Produto" className="col-product-name">
                 <span className="mini-thumb">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : <ProductArt category={p.category} type={p.type} />}</span>
-                <strong>{p.name}</strong>
+                <div>
+                  <strong>{p.name}</strong>
+                  {p.setName && <span className="admin-prod-sub">{p.setName}{p.cardNumber ? ` · ${p.cardNumber}` : ''}</span>}
+                  {p.missingCards && <span className="admin-prod-missing" title={p.missingCards}>⚠️ {p.missingCards}</span>}
+                </div>
               </td>
               <td data-label="Vendedor" className="col-product-seller">{p.seller}</td>
-              <td data-label="Preço" className="col-product-price"><strong>{brl(p.price)}</strong></td>
-              <td data-label="Estoque" className="col-product-stock">{p.stock}</td>
+              <td data-label="Preço" className="col-product-price">
+                {onQuickUpdate ? (
+                  <InlinePriceInput value={p.price} onSave={(val) => onQuickUpdate(p.id, { price: val })} />
+                ) : (
+                  <strong>{brl(p.price)}</strong>
+                )}
+              </td>
+              <td data-label="Estoque" className="col-product-stock">
+                {onQuickUpdate ? (
+                  <InlineStockInput value={p.stock} onSave={(val) => onQuickUpdate(p.id, { stock: val })} />
+                ) : (
+                  p.stock
+                )}
+              </td>
               <td data-label="Status" className="col-product-status"><span className={`pill ${p.status}`}>{p.status}</span></td>
               <td data-label="Ações" className="table-actions col-product-actions">
                 {p.status === 'pendente' && (
@@ -347,7 +495,7 @@ function ProductTable({
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={6} className="empty">{empty}</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={onToggleSelectAll ? 7 : 6} className="empty">{empty}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -891,6 +1039,15 @@ function ProductModal({
                 <select value={form.condition} onChange={(e) => set('condition', e.target.value as Condition)}>
                   {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
                 </select>
+              </label>
+              <label className="admin-field wide">Cartas faltantes / Observações do set (opcional)
+                <input
+                  maxLength={500}
+                  placeholder="Ex: Faltam as cartas 025/165 e 110/165. Demais 163 cartas inclusas."
+                  value={form.missingCards || ''}
+                  onChange={(e) => set('missingCards', e.target.value)}
+                />
+                <p className="muted small">Preencha caso o set esteja incompleto para deixar claro para o comprador.</p>
               </label>
             </>
           )}
@@ -1727,6 +1884,317 @@ function CommissionLedgerPanel() {
   );
 }
 
+function ImportSetModal({
+  onClose,
+  onImported,
+}: {
+  onClose: () => void;
+  onImported: (res: { totalCards: number; imported: number; skipped: number; setName: string }) => void;
+}) {
+  const [game, setGame] = useState('pokemon');
+  const [sets, setSets] = useState<PokemonEditionSummary[]>([]);
+  const [loadingSets, setLoadingSets] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selectedSet, setSelectedSet] = useState<PokemonEditionSummary | null>(null);
+  const [defaultPrice, setDefaultPrice] = useState(1.0);
+  const [condition, setCondition] = useState<Condition>('NM');
+  const [status, setStatus] = useState<ProductStatus>('inativo');
+  const [skipExisting, setSkipExisting] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoadingSets(true);
+    setSelectedSet(null);
+    setError('');
+    api
+      .searchSets(query, game)
+      .then((res) => {
+        if (active) {
+          setSets(res.items);
+          setLoadingSets(false);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Falha ao buscar coleções do jogo.');
+          setLoadingSets(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [game, query]);
+
+  const handleImport = async () => {
+    if (!selectedSet) return;
+    setImporting(true);
+    setError('');
+    try {
+      const res = await api.adminImportSet({
+        game,
+        setRef: selectedSet.setRef || selectedSet.id,
+        setName: selectedSet.name,
+        defaultPrice,
+        condition,
+        status,
+        skipExisting,
+      });
+      onImported(res);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao importar cartas do set.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const gameOptions = [
+    { id: 'pokemon', label: 'Pokémon TCG', icon: '⚡' },
+    { id: 'onepiece', label: 'One Piece Card Game', icon: '🏴‍☠️' },
+    { id: 'lorcana', label: 'Disney Lorcana', icon: '✨' },
+    { id: 'dbsfusion', label: 'DBS Fusion World', icon: '🐉' },
+    { id: 'gundam', label: 'Gundam', icon: '🤖' },
+  ];
+
+  return (
+    <Modal labelledBy="import-set-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue">
+      <div className="admin-form">
+        <ModalHero
+          titleId="import-set-modal-title"
+          tone="blue"
+          title="Importar Set Completo"
+          subtitle="Escolha o jogo e o set oficial para criar todas as cartas como rascunho (estoque 0 e preço de referência). Em seguida, ajuste o estoque e o preço direto na tabela!"
+          icon={<PackagePlusIcon />}
+        />
+
+        {error && <div className="alert alert-danger">{error}</div>}
+
+        <div className="admin-field wide">
+          <label>1. Escolha o Jogo</label>
+          <div className="game-tabs-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            {gameOptions.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={`chip${game === g.id ? ' on' : ''}`}
+                onClick={() => setGame(g.id)}
+              >
+                <span>{g.icon}</span> {g.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="admin-field wide">
+          <label>2. Buscar Coleção / Set</label>
+          <input
+            type="text"
+            placeholder="Digite o nome ou código da coleção (ex: 151, Reinado Delta, The Dominance of God)..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="set-picker-list-box" style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8, padding: 8, marginBottom: 16 }}>
+          {loadingSets && <p className="muted" style={{ padding: 12 }}>Carregando coleções oficiais...</p>}
+          {!loadingSets && sets.length === 0 && <p className="muted" style={{ padding: 12 }}>Nenhuma coleção encontrada.</p>}
+          {!loadingSets &&
+            sets.map((s) => {
+              const isSelected = selectedSet?.id === s.id;
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => setSelectedSet(s)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    background: isSelected ? 'var(--blue-subtle, rgba(59,130,246,0.15))' : 'transparent',
+                    border: isSelected ? '1px solid var(--blue, #3b82f6)' : '1px solid transparent',
+                    marginBottom: 4,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {s.logoUrl ? (
+                      <img src={s.logoUrl} alt="" style={{ height: 28, maxWidth: 60, objectFit: 'contain' }} />
+                    ) : (
+                      <span style={{ fontSize: 18 }}>🗃️</span>
+                    )}
+                    <div>
+                      <strong>{s.name}</strong>
+                      {s.code && <span className="muted small" style={{ marginLeft: 8 }}>({s.code})</span>}
+                    </div>
+                  </div>
+                  <span className="pill" style={{ fontSize: '0.8rem' }}>
+                    {s.totalCards ? `${s.totalCards} cartas` : 'Coleção oficial'}
+                  </span>
+                </div>
+              );
+            })}
+        </div>
+
+        {selectedSet && (
+          <div className="set-import-options" style={{ background: 'var(--card-bg, #1e293b)', padding: 14, borderRadius: 8, border: '1px solid var(--border)', marginBottom: 16 }}>
+            <h4 style={{ margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>✓</span> Set selecionado: {selectedSet.name} {selectedSet.totalCards ? `(${selectedSet.totalCards} cartas)` : ''}
+            </h4>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <label className="admin-field">
+                <span>Preço padrão de referência (R$)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={defaultPrice}
+                  onChange={(e) => setDefaultPrice(parseFloat(e.target.value) || 0)}
+                />
+              </label>
+
+              <label className="admin-field">
+                <span>Condição padrão</span>
+                <select value={condition} onChange={(e) => setCondition(e.target.value as Condition)}>
+                  {CONDITIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {CONDITION_LABEL[c]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="admin-field">
+                <span>Status inicial</span>
+                <select value={status} onChange={(e) => setStatus(e.target.value as ProductStatus)}>
+                  <option value="inativo">Inativo (Rascunho recomendado)</option>
+                  <option value="ativo">Ativo (visível na loja)</option>
+                </select>
+              </label>
+            </div>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, cursor: 'pointer', fontSize: '0.9rem' }}>
+              <input
+                type="checkbox"
+                checked={skipExisting}
+                onChange={(e) => setSkipExisting(e.target.checked)}
+              />
+              <span>Não duplicar cartas que eu já cadastrei desta coleção</span>
+            </label>
+          </div>
+        )}
+
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={importing}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-blue"
+            onClick={handleImport}
+            disabled={!selectedSet || importing}
+          >
+            {importing ? 'Importando cartas oficiais…' : selectedSet ? `Importar todas as cartas de ${selectedSet.name}` : 'Selecione uma coleção'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function BulkAdjustPriceModal({
+  count,
+  onClose,
+  onConfirm,
+}: {
+  count: number;
+  onClose: () => void;
+  onConfirm: (percent: number) => Promise<void>;
+}) {
+  const [percent, setPercent] = useState(10);
+  const [isIncrease, setIsIncrease] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const finalPercent = isIncrease ? Math.abs(percent) : -Math.abs(percent);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await onConfirm(finalPercent);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal labelledBy="bulk-price-modal-title" onClose={onClose} panelClassName="modal-tone-blue">
+      <form onSubmit={handleSubmit} className="admin-form">
+        <ModalHero
+          titleId="bulk-price-modal-title"
+          tone="blue"
+          title="Reajustar Preço em Massa"
+          subtitle={`Aplicar alteração percentual nos ${count} produto(s) selecionado(s).`}
+          icon={<TagIcon />}
+        />
+
+        <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+          <button
+            type="button"
+            className={`btn ${isIncrease ? 'btn-blue' : 'btn-outline'}`}
+            style={{ flex: 1 }}
+            onClick={() => setIsIncrease(true)}
+          >
+            + Aumentar Preço
+          </button>
+          <button
+            type="button"
+            className={`btn ${!isIncrease ? 'btn-danger' : 'btn-outline'}`}
+            style={{ flex: 1 }}
+            onClick={() => setIsIncrease(false)}
+          >
+            - Desconto / Reduzir
+          </button>
+        </div>
+
+        <label className="admin-field wide">
+          <span>Porcentagem (%)</span>
+          <input
+            type="number"
+            min="0.1"
+            max="1000"
+            step="0.5"
+            required
+            value={percent}
+            onChange={(e) => setPercent(parseFloat(e.target.value) || 0)}
+          />
+        </label>
+
+        <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)', borderRadius: 6, padding: '10px 14px', fontSize: '0.9rem', marginBottom: 16 }}>
+          <strong>Simulação:</strong> Uma carta de R$ 10,00 passará a custar{' '}
+          <strong style={{ color: isIncrease ? 'var(--green, #22c55e)' : 'var(--amber, #f59e0b)' }}>
+            R$ {(10 * (1 + finalPercent / 100)).toFixed(2).replace('.', ',')}
+          </strong>{' '}
+          ({finalPercent > 0 ? `+${finalPercent}%` : `${finalPercent}%`}).
+        </div>
+
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn-blue" disabled={busy || percent <= 0}>
+            {busy ? 'Aplicando reajuste…' : `Reajustar ${count} anúncio(s)`}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function AdminPanel() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1746,6 +2214,9 @@ function AdminPanel() {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('todos');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [importingSet, setImportingSet] = useState(false);
+  const [bulkPriceModalOpen, setBulkPriceModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [archiveWarning, setArchiveWarning] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState(false);
@@ -1874,6 +2345,71 @@ function AdminPanel() {
       const updated = await api.setStatus(id, status);
       setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
     });
+
+  const toggleSelectProduct = (id: string) => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllProducts = () => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      const currentPageIds = productsPage.items.map((p) => p.id);
+      const allSelected = currentPageIds.length > 0 && currentPageIds.every((id) => next.has(id));
+      if (allSelected) {
+        for (const id of currentPageIds) next.delete(id);
+      } else {
+        for (const id of currentPageIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const quickUpdateProduct = async (id: string, data: { price?: number; stock?: number }) => {
+    try {
+      await api.adminUpdateProduct(id, data);
+      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...data } : p)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao atualizar produto');
+    }
+  };
+
+  const handleBulkAction = async (action: 'activate' | 'pause' | 'delete' | 'adjust_price', percent?: number) => {
+    if (selectedProductIds.size === 0) return;
+    const ids = Array.from(selectedProductIds);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminBulkAction({ action, ids, percent });
+      if (action === 'activate') {
+        setProducts((prev) => prev.map((p) => (selectedProductIds.has(p.id) ? { ...p, status: 'ativo' } : p)));
+        setNotice(`${res.modifiedCount} produto(s) ativado(s)!`);
+      } else if (action === 'pause') {
+        setProducts((prev) => prev.map((p) => (selectedProductIds.has(p.id) ? { ...p, status: 'inativo' } : p)));
+        setNotice(`${res.modifiedCount} produto(s) pausado(s)!`);
+      } else if (action === 'adjust_price') {
+        const factor = 1 + (percent || 0) / 100;
+        setProducts((prev) =>
+          prev.map((p) =>
+            selectedProductIds.has(p.id)
+              ? { ...p, price: Math.max(0.01, Math.round(p.price * factor * 100) / 100) }
+              : p,
+          ),
+        );
+        setNotice(`Preço de ${res.modifiedCount} produto(s) reajustado em ${percent && percent > 0 ? `+${percent}%` : `${percent}%`}!`);
+      } else if (action === 'delete') {
+        setProducts((prev) => prev.filter((p) => !selectedProductIds.has(p.id)));
+        setNotice(`${res.modifiedCount} produto(s) excluído(s)/arquivado(s)!`);
+      }
+      setSelectedProductIds(new Set());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao executar ação em lote');
+    }
+  };
 
   const performDeleteProduct = async (force = false) => {
     if (!deleteTarget) return;
@@ -2362,15 +2898,81 @@ function AdminPanel() {
                   <h3>Produtos</h3>
                   <div className="panel-tools">
                     {search}
+                    <button type="button" className="btn btn-outline admin-add" onClick={() => setImportingSet(true)}>
+                      <PackagePlusIcon /> Importar set completo
+                    </button>
                     <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
                       <PlusIcon /> Novo produto
                     </button>
                   </div>
                 </div>
                 <Chips options={PRODUCT_FILTERS.map((f) => ({ ...f, count: productCount(f.id) }))} value={productFilter} onChange={setProductFilter} />
-                <ProductTable rows={productsPage.items} empty="Nenhum produto encontrado." onStatus={changeProductStatus} onEdit={(p) => setEditing(p)} onDelete={openDeleteConfirm} />
+                <ProductTable
+                  rows={productsPage.items}
+                  empty="Nenhum produto encontrado."
+                  onStatus={changeProductStatus}
+                  onEdit={(p) => setEditing(p)}
+                  onDelete={openDeleteConfirm}
+                  selectedIds={selectedProductIds}
+                  onToggleSelect={toggleSelectProduct}
+                  onToggleSelectAll={toggleSelectAllProducts}
+                  onQuickUpdate={quickUpdateProduct}
+                />
                 <Pager page={productsPage.page} pageCount={productsPage.pageCount} onChange={productsPage.setPage} total={productRows.length} />
                 <p className="table-foot">Mostrando {productsPage.items.length} de {productRows.length} · {products.length} no total</p>
+
+                {selectedProductIds.size > 0 && (
+                  <div className="admin-bulk-floating-bar">
+                    <div className="bulk-bar-info">
+                      <strong>{selectedProductIds.size}</strong> produto(s) selecionado(s)
+                    </div>
+                    <div className="bulk-bar-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => handleBulkAction('activate')}
+                        title="Ativar anúncios selecionados"
+                      >
+                        ✓ Ativar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => handleBulkAction('pause')}
+                        title="Pausar anúncios selecionados"
+                      >
+                        ⏸ Pausar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-blue"
+                        onClick={() => setBulkPriceModalOpen(true)}
+                        title="Alterar preço em porcentagem"
+                      >
+                        % Reajustar Preço
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() => {
+                          if (confirm(`Tem certeza que deseja excluir ${selectedProductIds.size} produto(s) selecionado(s)? Se houver pedidos associados, ficarão inativos.`)) {
+                            handleBulkAction('delete');
+                          }
+                        }}
+                        title="Excluir anúncios selecionados"
+                      >
+                        <TrashIcon /> Excluir
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => setSelectedProductIds(new Set())}
+                      >
+                        Desmarcar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -2516,6 +3118,27 @@ function AdminPanel() {
             setEditing(null);
             await reloadAll();
             setNotice(`"${saved.name}" salvo.`);
+          }}
+        />
+      )}
+      {importingSet && (
+        <ImportSetModal
+          onClose={() => setImportingSet(false)}
+          onImported={async (res) => {
+            setImportingSet(false);
+            await reloadAll();
+            setProductFilter('inativo');
+            setQuery(res.setName);
+            setNotice(`${res.imported} carta(s) de "${res.setName}" importada(s) como rascunho com sucesso! ${res.skipped > 0 ? `(${res.skipped} já existiam). ` : ''}Ajuste estoque e preço na tabela abaixo.`);
+          }}
+        />
+      )}
+      {bulkPriceModalOpen && (
+        <BulkAdjustPriceModal
+          count={selectedProductIds.size}
+          onClose={() => setBulkPriceModalOpen(false)}
+          onConfirm={async (pct) => {
+            await handleBulkAction('adjust_price', pct);
           }}
         />
       )}

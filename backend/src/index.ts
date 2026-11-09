@@ -22,7 +22,7 @@ import {
 import { executeAutoQuarantine } from './securitySentinel.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
 import { resolveCardById, searchCards, searchCardsBySet } from './cardSearch.js';
-import { searchSets, getSetMarketEstimate } from './setCatalog.js';
+import { searchSets, getSetMarketEstimate, getSetsForGame } from './setCatalog.js';
 import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
@@ -801,7 +801,7 @@ const productSchema = z.object({
   rarity: z.enum(RARITIES).default('common'),
   setName: z.string().trim().max(80).default(''),
   cardNumber: z.string().trim().max(20).default(''),
-  stock: z.number().int().min(1).max(9999).default(1),
+  stock: z.number().int().min(0).max(9999).default(1),
   imageUrl: z.string().max(500).default(''),
   imageZoomUrl: z.string().max(500).default(''),
   catalogRef: z.string().trim().max(120).default(''),
@@ -809,6 +809,7 @@ const productSchema = z.object({
   // comentário em models.ts).
   cardLanguage: z.enum(['', ...LANGUAGES]).default(''),
   variant: z.enum(CARD_VARIANTS).default('normal'),
+  missingCards: z.string().trim().max(500).default(''),
 });
 
 
@@ -855,13 +856,14 @@ app.get(
   }),
 );
 
-// Catálogo de sets/coleções oficiais de Pokémon (edições completas para venda em lote)
+// Catálogo de sets/coleções oficiais (edições completas para venda em lote)
 app.get(
   '/api/cards/sets',
   searchLimiter,
   wrap(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q : '';
-    const items = await searchSets(q);
+    const game = typeof req.query.game === 'string' ? req.query.game : 'pokemon';
+    const items = await getSetsForGame(game, q);
     res.json({ items, total: items.length });
   }),
 );
@@ -2324,6 +2326,161 @@ app.delete(
     }
     await doc.deleteOne();
     res.json({ deleted: true });
+  }),
+);
+
+const adminImportSetSchema = z.object({
+  game: z.string().trim().default('pokemon'),
+  setRef: z.string().trim().min(1),
+  setName: z.string().trim().optional(),
+  defaultPrice: z.number().min(0).max(1_000_000).optional(),
+  condition: z.enum(CONDITIONS).default('NM'),
+  status: z.enum(PRODUCT_STATUSES).default('inativo'),
+  skipExisting: z.boolean().default(true),
+});
+
+app.post(
+  '/api/admin/products/import-set',
+  wrap(async (req, res) => {
+    const parsed = adminImportSetSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const { game, setRef, setName: overrideSetName, defaultPrice, condition, status, skipExisting } = parsed.data;
+
+    const own = (await ownSeller(req)) ?? (await Seller.findOne({ isOfficial: true }));
+    if (!own) return res.status(400).json({ message: 'Vendedor oficial não encontrado. Configure sua loja antes de importar.' });
+
+    // Busca todas as cartas oficiais da coleção (até 1000)
+    const setResult = await searchCardsBySet(setRef, 1, 1000);
+    if (!setResult || setResult.items.length === 0) {
+      return res.status(404).json({ message: 'Nenhuma carta oficial encontrada para esta coleção.' });
+    }
+
+    const resolvedSetName = overrideSetName || setResult.setName;
+
+    // Se skipExisting, consulta cartas já cadastradas para esse vendedor na mesma coleção
+    const existingSet = new Set<string>();
+    if (skipExisting) {
+      const existingProducts = await Product.find({
+        seller: own._id,
+        setName: resolvedSetName,
+      }).select('cardNumber condition');
+      for (const p of existingProducts) {
+        existingSet.add(`${(p.cardNumber || '').trim().toLowerCase()}|${p.condition}`);
+      }
+    }
+
+    const toInsert: any[] = [];
+    let skippedCount = 0;
+
+    for (const card of setResult.items) {
+      const cardNum = (card.number || '').trim();
+      const key = `${cardNum.toLowerCase()}|${condition}`;
+      if (skipExisting && existingSet.has(key)) {
+        skippedCount++;
+        continue;
+      }
+
+      const price = defaultPrice && defaultPrice > 0 ? defaultPrice : (card.marketPrice?.avg ?? 1.00);
+      toInsert.push({
+        name: card.name,
+        description: `Carta oficial ${card.name} (${card.number}) da coleção ${resolvedSetName}.`,
+        price,
+        game: card.game || game || 'pokemon',
+        category: 'single',
+        type: 'colorless',
+        condition,
+        rarity: card.rarity || 'common',
+        setName: resolvedSetName,
+        cardNumber: card.number,
+        stock: 0, // Rascunho sem estoque até o lojista preencher
+        status, // 'inativo' por padrão
+        soldCount: 0,
+        imageUrl: card.imageUrl || '',
+        imageZoomUrl: card.imageLarge || '',
+        catalogRef: `card:${card.id}`,
+        seller: own._id,
+      });
+    }
+
+    if (toInsert.length > 0) {
+      await Product.insertMany(toInsert);
+    }
+
+    res.status(201).json({
+      totalCards: setResult.total,
+      imported: toInsert.length,
+      skipped: skippedCount,
+      setName: resolvedSetName,
+    });
+  }),
+);
+
+const adminBulkActionSchema = z.object({
+  action: z.enum(['activate', 'pause', 'adjust_price', 'delete']),
+  ids: z.array(z.string().refine((id) => mongoose.isValidObjectId(id), 'ID inválido')).min(1),
+  percent: z.number().min(-100).max(1000).optional(),
+});
+
+app.post(
+  '/api/admin/products/bulk-action',
+  wrap(async (req, res) => {
+    const parsed = adminBulkActionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const { action, ids, percent } = parsed.data;
+
+    if (action === 'activate') {
+      const result = await Product.updateMany({ _id: { $in: ids } }, { $set: { status: 'ativo' } });
+      return res.json({ ok: true, modifiedCount: result.modifiedCount });
+    }
+
+    if (action === 'pause') {
+      const result = await Product.updateMany({ _id: { $in: ids } }, { $set: { status: 'inativo' } });
+      return res.json({ ok: true, modifiedCount: result.modifiedCount });
+    }
+
+    if (action === 'delete') {
+      const orderedProductIds = (
+        await Order.find({ 'items.product': { $in: ids } }).distinct('items.product')
+      ).map(String);
+      const archiveIds = ids.filter((id) => orderedProductIds.includes(id));
+      const deleteIds = ids.filter((id) => !orderedProductIds.includes(id));
+
+      if (archiveIds.length > 0) {
+        await Product.updateMany({ _id: { $in: archiveIds } }, { $set: { status: 'inativo' } });
+      }
+      if (deleteIds.length > 0) {
+        await Product.deleteMany({ _id: { $in: deleteIds } });
+      }
+      return res.json({
+        ok: true,
+        deletedCount: deleteIds.length,
+        archivedCount: archiveIds.length,
+        modifiedCount: deleteIds.length + archiveIds.length,
+      });
+    }
+
+    if (action === 'adjust_price') {
+      if (typeof percent !== 'number' || Number.isNaN(percent)) {
+        return res.status(400).json({ message: 'Informe o percentual de ajuste.' });
+      }
+      const products = await Product.find({ _id: { $in: ids } }).select('_id price');
+      const ops = products.map((p) => {
+        const factor = 1 + percent / 100;
+        const newPrice = Math.max(0.01, round2(p.price * factor));
+        return {
+          updateOne: {
+            filter: { _id: p._id },
+            update: { $set: { price: newPrice } },
+          },
+        };
+      });
+      if (ops.length > 0) {
+        await Product.bulkWrite(ops);
+      }
+      return res.json({ ok: true, modifiedCount: ops.length });
+    }
+
+    res.status(400).json({ message: 'Ação não reconhecida' });
   }),
 );
 

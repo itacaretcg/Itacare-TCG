@@ -868,6 +868,15 @@ function SellerProductModal({
                   {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
                 </select>
               </label>
+              <label className="admin-field wide">Cartas faltantes / Observações do set (opcional)
+                <input
+                  maxLength={500}
+                  placeholder="Ex: Faltam as cartas 025/165 e 110/165. Demais 163 cartas inclusas."
+                  value={form.missingCards || ''}
+                  onChange={(e) => set('missingCards', e.target.value)}
+                />
+                <p className="muted small">Preencha caso o set esteja incompleto para deixar claro para o comprador.</p>
+              </label>
             </>
           )}
           {kind === 'single' && (

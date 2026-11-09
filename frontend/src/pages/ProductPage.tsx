@@ -231,6 +231,16 @@ export default function ProductPage() {
         </div>
       </div>
 
+      {product.category === 'set' && product.missingCards && (
+        <div className="product-missing-cards-banner">
+          <div className="missing-cards-header">
+            <span>⚠️</span>
+            <strong>Observações do Vendedor sobre este Set:</strong>
+          </div>
+          <p className="missing-cards-body">{product.missingCards}</p>
+        </div>
+      )}
+
       {product.category === 'set' && (
         <SetCollectionPreview setRef={product.catalogRef} setName={product.setName} cardNumber={product.cardNumber} />
       )}

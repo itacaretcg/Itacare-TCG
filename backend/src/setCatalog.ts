@@ -340,3 +340,67 @@ export async function getSetMarketEstimate(editionId: number): Promise<EditionPr
   return null;
 }
 
+export type GameEditionSummary = {
+  id: string;
+  name: string;
+  namePt: string | null;
+  nameEn: string | null;
+  code: string;
+  totalCards: number | null;
+  releaseDate?: string | null;
+  editionId?: number;
+  setRef: string;
+  logoUrl?: string | null;
+  symbolUrl?: string | null;
+  game: string;
+};
+
+export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEditionSummary[]> {
+  const normGame = (game || 'pokemon').toLowerCase().trim();
+  const term = q.trim().toLowerCase();
+
+  if (['onepiece', 'dbsfusion', 'dbsmasters', 'gundam'].includes(normGame)) {
+    const { getLocalCatalogSets } = await import('./tcg/localCatalog.js');
+    const sets = getLocalCatalogSets(normGame);
+    if (!term) return sets.slice(0, 50);
+    return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
+  }
+
+  if (normGame === 'lorcana') {
+    const { getLorcanaAllCards } = await import('./tcg/providers/lorcanaProvider.js');
+    const all = await getLorcanaAllCards();
+    const map = new Map<string, { name: string; totalCards: number; logoUrl?: string }>();
+    for (const c of all) {
+      if (!c.Set_Name) continue;
+      const ex = map.get(c.Set_Name);
+      if (ex) {
+        ex.totalCards++;
+        if (!ex.logoUrl && c.Image) ex.logoUrl = c.Image;
+      } else {
+        map.set(c.Set_Name, { name: c.Set_Name, totalCards: 1, logoUrl: c.Image });
+      }
+    }
+    const sets: GameEditionSummary[] = Array.from(map.values()).map((s) => ({
+      id: `lorcana:${s.name}`,
+      name: s.name,
+      namePt: s.name,
+      nameEn: s.name,
+      code: '',
+      totalCards: s.totalCards,
+      setRef: `lorcana:${s.name}`,
+      logoUrl: s.logoUrl,
+      game: 'lorcana',
+    }));
+    if (!term) return sets.slice(0, 50);
+    return sets.filter((s) => s.name.toLowerCase().includes(term)).slice(0, 50);
+  }
+
+  // Pokémon (default)
+  const pkmnSets = await searchSets(term);
+  return pkmnSets.map((s) => ({
+    ...s,
+    game: 'pokemon',
+  }));
+}
+
+
