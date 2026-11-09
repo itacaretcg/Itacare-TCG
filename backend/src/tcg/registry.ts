@@ -23,6 +23,9 @@ const specificProviders: Record<string, TcgCardProvider> = {
   magic: magicProvider,
   lorcana: lorcanaProvider,
   digimon: digimonProvider,
+  gundam: new GenericMypProvider('gundam'),
+  dbsfusion: new GenericMypProvider('dbsfusion'),
+  dbsmasters: new GenericMypProvider('dbsmasters'),
 };
 
 const genericProviders = new Map<string, TcgCardProvider>();

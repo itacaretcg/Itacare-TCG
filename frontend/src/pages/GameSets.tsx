@@ -166,8 +166,15 @@ export default function GameSets() {
       <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
         {activeGameMeta.bannerUrl && (
           <div className="game-sets-hero-bg">
-            <img src={activeGameMeta.bannerUrl} alt="" className="game-sets-hero-blur" aria-hidden />
-            <img src={activeGameMeta.bannerUrl} alt={activeGameMeta.name} className="game-sets-hero-contained" />
+            <img
+              src={activeGameMeta.bannerUrl}
+              alt={activeGameMeta.name}
+              className="game-sets-hero-img"
+              onError={(e) => {
+                // Se a imagem falhar por qualquer motivo, oculta suavemente
+                e.currentTarget.style.display = 'none';
+              }}
+            />
             <div className="game-sets-hero-overlay" />
           </div>
         )}

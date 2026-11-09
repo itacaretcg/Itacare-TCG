@@ -5290,18 +5290,18 @@ tr.empty-row td,
   font-size: 1.05rem;
 }
 
-/* Hero / Header do Jogo - Tamanho compacto e imagem completa sem cortes nas bordas */
+/* Hero / Header do Jogo - A imagem cobre todo o header com iluminação nítida */
 .game-sets-hero {
   position: relative;
   border-radius: 1.15rem;
   overflow: hidden;
   background: #0f172a;
   margin-bottom: 1.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.2);
-  height: 200px;
-  min-height: 180px;
-  max-height: 220px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.4);
+  height: 220px;
+  min-height: 200px;
+  max-height: 250px;
   display: flex;
   align-items: center;
 }
@@ -5313,32 +5313,13 @@ tr.empty-row td,
   overflow: hidden;
 }
 
-.game-sets-hero-blur {
-  position: absolute;
-  inset: -15px;
-  width: calc(100% + 30px);
-  height: calc(100% + 30px);
-  object-fit: cover;
-  filter: blur(20px) brightness(0.65) saturate(1.2);
-  z-index: 1;
-}
-
-.game-sets-hero-contained {
-  position: absolute;
-  inset: 0;
+.game-sets-hero-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  object-position: right center;
-  filter: brightness(1.02);
-  z-index: 2;
-}
-
-@media (max-width: 640px) {
-  .game-sets-hero-contained {
-    object-position: center center;
-    opacity: 0.55;
-  }
+  object-fit: cover;
+  object-position: center 30%;
+  filter: brightness(1) contrast(1.05);
+  display: block;
 }
 
 .game-sets-hero-overlay {
@@ -5346,18 +5327,18 @@ tr.empty-row td,
   inset: 0;
   background: linear-gradient(
     to right,
-    rgba(10, 16, 28, 0.85) 0%,
-    rgba(10, 16, 28, 0.5) 45%,
-    rgba(10, 16, 28, 0.05) 75%,
+    rgba(10, 16, 28, 0.72) 0%,
+    rgba(10, 16, 28, 0.45) 45%,
+    rgba(10, 16, 28, 0.1) 75%,
     transparent 100%
   );
   pointer-events: none;
-  z-index: 3;
+  z-index: 2;
 }
 
 .game-sets-hero-content {
   position: relative;
-  z-index: 4;
+  z-index: 3;
   padding: 1.25rem 1.75rem;
   color: #ffffff;
   width: 100%;

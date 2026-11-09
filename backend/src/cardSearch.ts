@@ -782,6 +782,11 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
 
   if (id.startsWith('myp:')) return resolveMypById(id);
 
+  if (id.startsWith('tcg:')) {
+    const { resolveLocalCatalogCardById } = await import('./tcg/localCatalog.js');
+    return resolveLocalCatalogCardById(id);
+  }
+
   const hit = localJpCards.find((c) => c.id === id);
   if (!hit) return null;
   return {
@@ -890,6 +895,19 @@ export async function searchCardsBySet(
   if (prefix === 'myp' || prefix === 'set') {
     if (rawId === '2560' || rawId === '2980' || rawId.toLowerCase() === '30c' || rawId.toLowerCase() === '30cc' || rawId.toLowerCase().includes('30th')) {
       return searchCardsBySet('local:ME: 30th Celebration', page, pageSize);
+    }
+    if (rawId.includes(':')) {
+      const subParts = rawId.split(':');
+      const targetGame = subParts[0]!;
+      const targetSetName = decodeURIComponent(subParts.slice(2).join(':') || subParts[1] || '');
+      const { searchTcgCards } = await import('./tcg/registry.js');
+      const cards = await searchTcgCards(targetGame, targetSetName);
+      const start = (page - 1) * pageSize;
+      return {
+        setName: targetSetName,
+        items: cards.slice(start, start + pageSize),
+        total: cards.length,
+      };
     }
     const sets = await searchSets();
     const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);

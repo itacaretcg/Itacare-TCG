@@ -475,6 +475,53 @@ export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEdit
     return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
   }
 
+  // Outros TCGs suportados via MYP Cards (Digimon, Flesh and Blood, Vanguard, Union Arena, Weiss Schwarz, Battle Scenes, etc.)
+  if (normGame !== 'pokemon') {
+    const cacheHit = otherGamesEditionsCache.get(normGame);
+    let sets = cacheHit && Date.now() - cacheHit.at < 3600_000 ? cacheHit.items : null;
+
+    if (!sets) {
+      try {
+        const res = (await mypApiGet(`/${normGame}/edicoes`)) as {
+          editions?: Array<{
+            edition_id: number;
+            edition_code?: string;
+            edition_pt?: string | null;
+            edition_en?: string | null;
+            release_date?: string | null;
+            total_cards?: number | null;
+          }>;
+        } | null;
+
+        if (res?.editions && Array.isArray(res.editions)) {
+          sets = res.editions.map((ed) => {
+            const name = ed.edition_pt || ed.edition_en || ed.edition_code || 'Coleção';
+            return {
+              id: `myp:${ed.edition_id}`,
+              name,
+              namePt: ed.edition_pt || null,
+              nameEn: ed.edition_en || null,
+              code: ed.edition_code || '',
+              totalCards: ed.total_cards || null,
+              releaseDate: ed.release_date || null,
+              editionId: ed.edition_id,
+              setRef: `myp:${normGame}:${ed.edition_id}:${encodeURIComponent(name)}`,
+              game: normGame,
+            };
+          });
+          otherGamesEditionsCache.set(normGame, { at: Date.now(), items: sets });
+        }
+      } catch (err) {
+        console.warn(`[setCatalog] Falha ao carregar edições de ${normGame} via MYP:`, err);
+      }
+    }
+
+    if (sets && sets.length > 0) {
+      if (!term) return sets.slice(0, 50);
+      return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
+    }
+  }
+
   // Pokémon (default)
   const pkmnSets = await searchSets(term);
   return pkmnSets.map((s) => ({
@@ -482,5 +529,7 @@ export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEdit
     game: 'pokemon',
   }));
 }
+
+const otherGamesEditionsCache = new Map<string, { at: number; items: GameEditionSummary[] }>();
 
 
