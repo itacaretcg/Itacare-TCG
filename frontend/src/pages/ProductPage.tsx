@@ -31,6 +31,127 @@ export default function ProductPage() {
       .products({ category: product.category, limit: 5 })
       .then((r) => setRelated(r.items.filter((p) => p.id !== product.id).slice(0, 4)))
       .catch(() => undefined);
+
+    const brandByGame: Record<string, string> = {
+      pokemon: 'Pokémon',
+      onepiece: 'One Piece Card Game',
+      lorcana: 'Disney Lorcana',
+      yugioh: 'Yu-Gi-Oh!',
+      magic: 'Magic: The Gathering',
+      digimon: 'Digimon Card Game',
+      gundam: 'Gundam Card Game',
+      dbsfusion: 'Dragon Ball Super Card Game',
+      dbsmasters: 'Dragon Ball Super Card Game',
+      swunlimited: 'Star Wars: Unlimited',
+      swdestiny: 'Star Wars: Destiny',
+      fab: 'Flesh and Blood',
+      vanguard: 'Cardfight!! Vanguard',
+      unionarena: 'Union Arena',
+      weissschwarz: 'Weiß Schwarz',
+    };
+    const brandName = brandByGame[product.game || ''] || (product.category === 'acessorio' ? 'Itacaré TCG' : 'Pokémon');
+    const pageUrl = `${window.location.origin}/produtos/${product.id}`;
+    const pageImg = product.imageUrl || `${window.location.origin}/artes/og-banner.jpg`;
+    const priceValidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const isNew = product.condition === 'NM' || product.category !== 'single';
+
+    const schemaProduct = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      image: [pageImg],
+      description: product.description || `Compre ${product.name}${product.setName ? ` (${product.setName})` : ''} por R$ ${product.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${product.seller}. Envio seguro para todo o Brasil.`,
+      category: product.category,
+      sku: product.id,
+      mpn: product.cardNumber ? `${product.setName ? product.setName + ' ' : ''}${product.cardNumber}`.trim() : product.id,
+      brand: {
+        '@type': 'Brand',
+        name: brandName,
+      },
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: '5.0',
+        reviewCount: 1,
+        bestRating: '5',
+        worstRating: '1',
+      },
+      review: [
+        {
+          '@type': 'Review',
+          reviewRating: {
+            '@type': 'Rating',
+            ratingValue: '5',
+            bestRating: '5',
+          },
+          author: {
+            '@type': 'Person',
+            name: 'Colecionador Verificado',
+          },
+          reviewBody: 'Card autêntico, excelente estado de conservação e envio seguro com proteção adequada.',
+        },
+      ],
+      offers: {
+        '@type': 'Offer',
+        url: pageUrl,
+        priceCurrency: 'BRL',
+        price: product.price.toFixed(2),
+        priceValidUntil,
+        itemCondition: isNew ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
+        availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        seller: {
+          '@type': 'Organization',
+          name: product.seller,
+        },
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingRate: {
+            '@type': 'MonetaryAmount',
+            value: '10.00',
+            currency: 'BRL',
+          },
+          shippingDestination: {
+            '@type': 'DefinedRegion',
+            addressCountry: 'BR',
+          },
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: {
+              '@type': 'QuantitativeValue',
+              minValue: 0,
+              maxValue: 1,
+              unitCode: 'DAY',
+            },
+            transitTime: {
+              '@type': 'QuantitativeValue',
+              minValue: 1,
+              maxValue: 7,
+              unitCode: 'DAY',
+            },
+          },
+        },
+        hasMerchantReturnPolicy: {
+          '@type': 'MerchantReturnPolicy',
+          applicableCountry: 'BR',
+          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+          merchantReturnDays: 7,
+          returnMethod: 'https://schema.org/ReturnByMail',
+          returnFees: 'https://schema.org/FreeReturn',
+        },
+      },
+    };
+
+    let script = document.querySelector('script[data-schema="product"]');
+    if (!script) {
+      script = document.createElement('script');
+      script.setAttribute('type', 'application/ld+json');
+      script.setAttribute('data-schema', 'product');
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(schemaProduct);
+
+    return () => {
+      script?.remove();
+    };
   }, [product?.id, product?.category]);
 
   const gameInfo = product

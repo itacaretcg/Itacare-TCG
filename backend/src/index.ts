@@ -49,6 +49,7 @@ import {
   PRODUCT_STATUSES,
   RARITIES,
   TOP_GAMES,
+  buildProductStructuredData,
   deliveryOptions,
   inferGameFromProduct,
   type Category,
@@ -2526,9 +2527,10 @@ if (fs.existsSync(frontendDist)) {
       if (req.path.startsWith('/produtos/')) {
         const prodId = req.path.replace('/produtos/', '').split('/')[0]?.split('?')[0];
         if (mongoose.isValidObjectId(prodId)) {
-          const prod = await Product.findById(prodId).populate('seller', 'name').lean();
+          const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
           if (prod) {
-            const sellerName = (prod.seller as { name?: string })?.name || 'Itacaré TCG';
+            const seller = prod.seller as { name?: string; ratingAvg?: number; ratingCount?: number } | null;
+            const sellerName = seller?.name || 'Itacaré TCG';
             const pageTitle = `${prod.name} | Itacaré TCG`;
             const pageDesc = `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
             const pageImg = prod.imageUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
@@ -2547,26 +2549,8 @@ if (fs.existsSync(frontendDist)) {
               .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}" />`)
               .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${pageImg}" />`);
 
-            const schemaProduct = {
-              '@context': 'https://schema.org',
-              '@type': 'Product',
-              name: prod.name,
-              image: [pageImg],
-              description: prod.description || pageDesc,
-              category: prod.category,
-              offers: {
-                '@type': 'Offer',
-                url: pageUrl,
-                priceCurrency: 'BRL',
-                price: prod.price.toFixed(2),
-                availability: prod.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-                seller: {
-                  '@type': 'Organization',
-                  name: sellerName,
-                },
-              },
-            };
-            html = html.replace('</head>', `    <script type="application/ld+json">${JSON.stringify(schemaProduct)}</script>\n  </head>`);
+            const schemaProduct = buildProductStructuredData(prod, 'https://itacaretcg.com.br');
+            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${JSON.stringify(schemaProduct)}</script>\n  </head>`);
           }
         }
       }
@@ -2591,6 +2575,24 @@ if (fs.existsSync(frontendDist)) {
               .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
               .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
               .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${pageImg}" />`);
+
+            const schemaStore = {
+              '@context': 'https://schema.org',
+              '@type': 'OnlineStore',
+              name: s.name,
+              url: pageUrl,
+              image: pageImg,
+              description: pageDesc,
+              currenciesAccepted: 'BRL',
+              paymentAccepted: 'Pix, Cartão de Crédito',
+              priceRange: '$$',
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: s.city || 'Itacaré',
+                addressCountry: 'BR',
+              },
+            };
+            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${JSON.stringify(schemaStore)}</script>\n  </head>`);
           }
         }
       }

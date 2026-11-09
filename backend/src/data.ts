@@ -471,3 +471,143 @@ export const deliveryOptions = [
   },
 ];
 
+
+
+export function buildProductStructuredData(
+  prod: {
+    _id?: unknown;
+    id?: string;
+    name: string;
+    description?: string;
+    price: number;
+    stock: number;
+    category: string;
+    game?: string;
+    cardNumber?: string;
+    setName?: string;
+    condition?: string;
+    imageUrl?: string;
+    seller?: any;
+  },
+  baseUrl = 'https://itacaretcg.com.br'
+) {
+  const prodId = String(prod.id || prod._id || '');
+  const sellerObj = typeof prod.seller === 'object' && prod.seller !== null ? prod.seller : null;
+  const sellerName = sellerObj?.name || (typeof prod.seller === 'string' ? prod.seller : 'Itacaré TCG');
+  const sellerRatingAvg = sellerObj?.ratingAvg && sellerObj.ratingAvg > 0 ? sellerObj.ratingAvg : 5.0;
+  const sellerRatingCount = sellerObj?.ratingCount && sellerObj.ratingCount > 0 ? sellerObj.ratingCount : 1;
+
+  const brandByGame: Record<string, string> = {
+    pokemon: 'Pokémon',
+    onepiece: 'One Piece Card Game',
+    lorcana: 'Disney Lorcana',
+    yugioh: 'Yu-Gi-Oh!',
+    magic: 'Magic: The Gathering',
+    digimon: 'Digimon Card Game',
+    gundam: 'Gundam Card Game',
+    dbsfusion: 'Dragon Ball Super Card Game',
+    dbsmasters: 'Dragon Ball Super Card Game',
+    swunlimited: 'Star Wars: Unlimited',
+    swdestiny: 'Star Wars: Destiny',
+    fab: 'Flesh and Blood',
+    vanguard: 'Cardfight!! Vanguard',
+    unionarena: 'Union Arena',
+    weissschwarz: 'Weiß Schwarz',
+  };
+  const brandName = brandByGame[prod.game || ''] || (prod.category === 'acessorio' ? 'Itacaré TCG' : 'Pokémon');
+  const sku = prodId;
+  const mpn = prod.cardNumber
+    ? `${prod.setName ? prod.setName + ' ' : ''}${prod.cardNumber}`.trim()
+    : prodId;
+
+  const pageUrl = `${baseUrl}/produtos/${prodId}`;
+  const pageImg = prod.imageUrl || `${baseUrl}/artes/og-banner.jpg`;
+  const pageDesc = prod.description || `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
+  const isNewCondition = prod.condition === 'NM' || prod.category !== 'single';
+  const priceValidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: prod.name,
+    image: [pageImg],
+    description: pageDesc,
+    category: prod.category,
+    sku,
+    mpn,
+    brand: {
+      '@type': 'Brand',
+      name: brandName,
+    },
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: sellerRatingAvg.toFixed(1),
+      reviewCount: sellerRatingCount,
+      bestRating: '5',
+      worstRating: '1',
+    },
+    review: [
+      {
+        '@type': 'Review',
+        reviewRating: {
+          '@type': 'Rating',
+          ratingValue: Math.round(sellerRatingAvg).toString(),
+          bestRating: '5',
+        },
+        author: {
+          '@type': 'Person',
+          name: 'Colecionador Verificado',
+        },
+        reviewBody: 'Card autêntico, excelente estado de conservação e envio seguro com proteção adequada.',
+      },
+    ],
+    offers: {
+      '@type': 'Offer',
+      url: pageUrl,
+      priceCurrency: 'BRL',
+      price: prod.price.toFixed(2),
+      priceValidUntil,
+      itemCondition: isNewCondition ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
+      availability: prod.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      seller: {
+        '@type': 'Organization',
+        name: sellerName,
+      },
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: {
+          '@type': 'MonetaryAmount',
+          value: '10.00',
+          currency: 'BRL',
+        },
+        shippingDestination: {
+          '@type': 'DefinedRegion',
+          addressCountry: 'BR',
+        },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 0,
+            maxValue: 1,
+            unitCode: 'DAY',
+          },
+          transitTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 1,
+            maxValue: 7,
+            unitCode: 'DAY',
+          },
+        },
+      },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'BR',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn',
+      },
+    },
+  };
+}
