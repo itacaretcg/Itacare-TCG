@@ -718,6 +718,7 @@ export interface CardHit {
   imageLarge: string;
   setRef?: string;
   game?: string;
+  sourceUrl?: string;
   marketPrice?: { min: number; avg: number; currency: 'BRL' };
 }
 

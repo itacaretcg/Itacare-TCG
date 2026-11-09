@@ -720,22 +720,55 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
     const raw = id.slice('ptcg:'.length);
     if (!raw) return null;
     const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
-    // A API devolve uma LISTA (não um erro) pra um id que não bate com nenhuma carta, em vez de
-    // 404 — por isso o formato da resposta precisa ser conferido, não só se ela veio.
-    const res = await getJson<{ data: PokemonTcgCard }>(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(raw)}`, headers);
-    const c = res?.data;
-    if (!c || Array.isArray(c) || !c.set || !c.images) return null;
-    return {
-      id,
-      name: c.name,
-      set: c.set.name,
-      number: c.number,
-      rarity: mapRarity(c.rarity ?? ''),
-      artist: c.artist ?? '',
-      setRef: `ptcg:${c.set.id}`,
-      imageUrl: c.images.small,
-      imageLarge: c.images.large,
-    };
+    try {
+      const res = await getJson<{ data: PokemonTcgCard }>(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(raw)}`, headers);
+      const c = res?.data;
+      if (c && !Array.isArray(c) && c.set && c.images) {
+        return {
+          id,
+          name: c.name,
+          set: c.set.name,
+          number: c.number,
+          rarity: mapRarity(c.rarity ?? ''),
+          artist: c.artist ?? '',
+          setRef: `ptcg:${c.set.id}`,
+          imageUrl: c.images.small,
+          imageLarge: c.images.large,
+        };
+      }
+    } catch {
+      // Ignora falha de rede da API oficial
+    }
+
+    // Fallback: se raw for no formato setId-number (ex: sv3pt5-1), resolve via tcgdex ou cria representação oficial
+    const dash = raw.lastIndexOf('-');
+    if (dash !== -1) {
+      const setId = raw.slice(0, dash);
+      const cardNum = raw.slice(dash + 1);
+      const padded = cardNum.padStart(3, '0');
+      const tcgdexSetId = setId.replace(/^sv(\d+)pt(\d+)$/, 'sv0$1.$2').replace(/^swsh(\d+)pt(\d+)$/, 'swsh$1.$2');
+      try {
+        const d = await getJson<TcgdexFull>(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(`${tcgdexSetId}-${padded}`)}`);
+        if (d && d.image) {
+          const mapped = mapTcgdexFull(d);
+          return { ...mapped, id, rarity: mapRarity(mapped.rarity) };
+        }
+      } catch {
+        // Fallback silencioso
+      }
+      return {
+        id,
+        name: `Card #${cardNum}`,
+        set: setId.toUpperCase(),
+        number: cardNum,
+        rarity: 'common',
+        artist: '',
+        imageUrl: `https://images.pokemontcg.io/${setId}/${cardNum}.png`,
+        imageLarge: `https://images.pokemontcg.io/${setId}/${cardNum}_hires.png`,
+        setRef: `ptcg:${setId}`,
+      };
+    }
+    return null;
   }
 
   if (id.startsWith('tcgdex:')) {

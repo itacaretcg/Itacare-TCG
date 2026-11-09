@@ -68,7 +68,25 @@ export default function SetDetail() {
           <ul className="card-picker-grid">
             {items.map((c) => (
               <li key={c.id} className={RARITY_CLASS[c.rarity]}>
-                <Link to={`/produtos/ofertas/${encodeURIComponent(`card:${c.id}`)}`} className="card-pick">
+                <Link
+                  to={`/produtos/ofertas/${encodeURIComponent(`card:${c.id}`)}`}
+                  state={{
+                    fallbackCard: {
+                      name: c.name,
+                      imageUrl: c.imageUrl,
+                      imageZoomUrl: c.imageLarge || c.imageUrl,
+                      setName: c.set,
+                      setRef: c.setRef || setRef,
+                      number: c.number,
+                      rarity: c.rarity,
+                      artist: c.artist,
+                      game: c.game || 'pokemon',
+                      sourceUrl: c.sourceUrl,
+                      refType: 'card',
+                    },
+                  }}
+                  className="card-pick"
+                >
                   <span className="card-pick-art">
                     <img
                       src={c.imageUrl}

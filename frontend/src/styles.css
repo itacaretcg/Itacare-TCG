@@ -5263,13 +5263,23 @@ tr.empty-row td,
   position: relative;
   border-radius: 1.25rem;
   overflow: hidden;
-  background: #0f172a;
-  margin-bottom: 1.75rem;
+  background: #080e1c;
+  margin-bottom: 2rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.35);
-  min-height: 220px;
+  box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.4);
+  /* Altura que permite exibir a arte do banner completa */
+  aspect-ratio: 16 / 7;
+  min-height: 300px;
+  max-height: 460px;
   display: flex;
   align-items: flex-end;
+}
+
+@media (max-width: 640px) {
+  .game-sets-hero {
+    aspect-ratio: 16 / 9;
+    min-height: 240px;
+  }
 }
 
 .game-sets-hero-bg {
@@ -5282,8 +5292,8 @@ tr.empty-row td,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 25%;
-  filter: brightness(0.92) contrast(1.05);
+  object-position: center center;
+  filter: brightness(0.96) contrast(1.04);
 }
 
 .game-sets-hero-overlay {
@@ -5292,8 +5302,8 @@ tr.empty-row td,
   background: linear-gradient(
     to top,
     rgba(10, 16, 28, 0.88) 0%,
-    rgba(10, 16, 28, 0.45) 45%,
-    rgba(10, 16, 28, 0.08) 100%
+    rgba(10, 16, 28, 0.35) 45%,
+    rgba(10, 16, 28, 0.04) 100%
   );
   pointer-events: none;
 }
@@ -5669,5 +5679,112 @@ tr.empty-row td,
   color: var(--muted);
   font-size: 0.95rem;
 }
+
+/* ==========================================================================
+   ESTADO VAZIO / SEM OFERTAS AMIGÁVEL (ProductOffers)
+   ========================================================================== */
+
+.no-offers-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  background: #ffffff;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(18, 40, 59, 0.1);
+  padding: 2.25rem 2rem;
+  margin-top: 1.75rem;
+  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.06);
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .no-offers-banner {
+    flex-direction: row;
+    align-items: center;
+    padding: 2.5rem 3rem;
+    gap: 2.5rem;
+  }
+}
+
+.no-offers-art {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.no-offers-mascot {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(11, 111, 214, 0.2));
+  animation: floatMascot 4s infinite ease-in-out;
+}
+
+@keyframes floatMascot {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.no-offers-body {
+  flex: 1;
+}
+
+.no-offers-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--orange, #ff7a2f);
+  background: rgba(255, 122, 47, 0.1);
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  margin-bottom: 0.65rem;
+}
+
+.no-offers-body h2 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.no-offers-body p {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.no-offers-cta-box {
+  background: #f8fafc;
+  border: 1px dashed rgba(11, 111, 214, 0.25);
+  border-radius: 1rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.no-offers-cta-question {
+  margin: 0 0 0.35rem !important;
+  color: var(--blue-dark) !important;
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+}
+
+.no-offers-cta-sub {
+  margin: 0 0 1rem !important;
+  font-size: 0.88rem !important;
+  color: var(--muted) !important;
+}
+
+.no-offers-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
 
 

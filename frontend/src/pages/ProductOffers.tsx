@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, RARITY_LABEL, type Product, type ReferenceData } from '../lib/api';
+import { api, EXTENDED_GAMES, RARITY_LABEL, TOP_GAMES, type Product, type ReferenceData } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ProductRow } from '../components/ProductCard';
 import AddToStoreModal from '../components/AddToStoreModal';
@@ -24,22 +24,37 @@ export default function ProductOffers() {
   // só acontece sem histórico de navegação real (ex.: link direto/aba nova) — aí não tem pra
   // onde voltar de verdade, então cai no catálogo.
   const goBack = () => (location.key === 'default' ? navigate('/produtos') : navigate(-1));
-  const [reference, setReference] = useState<ReferenceData | null | undefined>(undefined);
+  const locationState = location.state as { fallbackCard?: ReferenceData } | null;
+  const [reference, setReference] = useState<ReferenceData | null | undefined>(
+    locationState?.fallbackCard ?? undefined,
+  );
   const [offers, setOffers] = useState<Product[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [sellerCheck, setSellerCheck] = useState<SellerCheck>('checking');
   const [addOpen, setAddOpen] = useState(false);
 
+  const effectiveRef = reference || locationState?.fallbackCard || null;
+
   const load = () => {
     setError('');
     api.productOffers(catalogRef)
-      .then((r) => { setReference(r.reference); setOffers(r.offers); })
-      .catch((e: Error) => setError(e.message));
+      .then((r) => {
+        setReference(r.reference || locationState?.fallbackCard || null);
+        setOffers(r.offers);
+      })
+      .catch((e: Error) => {
+        if (locationState?.fallbackCard) {
+          setReference(locationState.fallbackCard);
+          setOffers([]);
+        } else {
+          setError(e.message);
+        }
+      });
   };
 
   useEffect(() => {
-    setReference(undefined);
+    setReference(locationState?.fallbackCard ?? undefined);
     setOffers([]);
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,55 +66,86 @@ export default function ProductOffers() {
     api.mySeller().then(() => setSellerCheck('has-seller')).catch(() => setSellerCheck('none'));
   }, [user]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (reference === undefined) return <p className="empty">Carregando...</p>;
+  if (error && !effectiveRef) return <p className="error">{error}</p>;
+  if (reference === undefined && !effectiveRef) return <p className="empty">Carregando...</p>;
+
+  const gameLabel =
+    [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal' }].find(
+      (g) => g.id === effectiveRef?.game,
+    )?.label || effectiveRef?.game || 'Pokémon TCG';
 
   return (
     <section className="section">
       <PageTitle
         icon={<UsersIcon />}
-        title={reference ? reference.name : 'Carta não encontrada'}
-        subtitle={offers.length > 0 ? `${offers.length} vendedor${offers.length === 1 ? '' : 'es'} · do menor pro maior preço` : 'Nenhum vendedor ativo no momento'}
+        title={effectiveRef ? effectiveRef.name : 'Carta não encontrada'}
+        subtitle={offers.length > 0 ? `${offers.length} vendedor${offers.length === 1 ? '' : 'es'} · do menor pro maior preço` : 'Nenhum vendedor com estoque no momento'}
         onBack={goBack}
       />
 
-      {!reference ? (
-        <p className="empty">Essa carta/produto não foi encontrado — o link pode estar errado ou desatualizado.</p>
+      {!effectiveRef ? (
+        <div className="no-offers-banner card">
+          <div className="no-offers-art">
+            <img src="/logo.png" alt="Lugia Itacaré TCG" className="no-offers-mascot" />
+          </div>
+          <div className="no-offers-body">
+            <span className="no-offers-badge">Sem anúncios no momento</span>
+            <h2>Não temos essa carta à venda no momento</h2>
+            <p>
+              Não encontramos nenhum anúncio ativo para essa carta no momento. Pode ser que o estoque tenha acabado
+              ou que nenhum colecionador a tenha listado ainda. Volte outra hora para conferir novas ofertas!
+            </p>
+
+            <div className="no-offers-cta-box">
+              <p className="no-offers-cta-question">
+                💡 <strong>Você tem essa carta na sua coleção e quer vender?</strong>
+              </p>
+              <p className="no-offers-cta-sub">
+                Crie seu anúncio em poucos minutos e venda para colecionadores de toda a Bahia e do Brasil.
+              </p>
+              <div className="no-offers-btns">
+                <Link to="/vender" className="btn btn-gold btn-lg">Abrir minha loja e vender</Link>
+                <Link to="/colecoes" className="btn btn-outline">Ver coleções e TCGs</Link>
+                <Link to="/produtos" className="btn btn-outline">Explorar catálogo</Link>
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="product-detail card">
           <div className="thumb">
-            <ImageZoom src={reference.imageUrl} zoomSrc={reference.imageZoomUrl || undefined} alt={reference.name} className="thumb-image" />
+            <ImageZoom src={effectiveRef.imageUrl} zoomSrc={effectiveRef.imageZoomUrl || undefined} alt={effectiveRef.name} className="thumb-image" />
           </div>
           <div>
-            <p className="kicker">{reference.setName}</p>
-            <h1>{reference.name}</h1>
-            {reference.rarity && reference.rarity !== 'common' && (
-              <span className="rarity-tag lg">{RARITY_LABEL[reference.rarity as keyof typeof RARITY_LABEL] ?? reference.rarity}</span>
+            <p className="kicker">{effectiveRef.setName}</p>
+            <h1>{effectiveRef.name}</h1>
+            {effectiveRef.rarity && effectiveRef.rarity !== 'common' && (
+              <span className="rarity-tag lg">{RARITY_LABEL[effectiveRef.rarity as keyof typeof RARITY_LABEL] ?? effectiveRef.rarity}</span>
             )}
 
             <dl className="ref-info-grid">
-              <div><dt>Categoria</dt><dd>{reference.refType === 'sealed' ? 'Produto lacrado' : 'Carta avulsa'}</dd></div>
+              <div><dt>Categoria</dt><dd>{effectiveRef.refType === 'sealed' ? 'Produto lacrado' : 'Carta avulsa'}</dd></div>
               <div>
                 <dt>Coleção</dt>
                 <dd>
-                  {reference.setRef ? (
-                    <Link to={`/busca/colecao/${encodeURIComponent(reference.setRef)}`} className="link">{reference.setName || '—'}</Link>
+                  {effectiveRef.setRef ? (
+                    <Link to={`/busca/colecao/${encodeURIComponent(effectiveRef.setRef)}`} className="link">{effectiveRef.setName || '—'}</Link>
                   ) : (
-                    reference.setName || '—'
+                    effectiveRef.setName || '—'
                   )}
                 </dd>
               </div>
-              {reference.number && <div><dt>Número</dt><dd>{reference.number}</dd></div>}
-              {reference.artist && <div><dt>Artista</dt><dd>{reference.artist}</dd></div>}
-              <div><dt>Jogo</dt><dd>Pokémon TCG</dd></div>
+              {effectiveRef.number && <div><dt>Número</dt><dd>{effectiveRef.number}</dd></div>}
+              {effectiveRef.artist && <div><dt>Artista</dt><dd>{effectiveRef.artist}</dd></div>}
+              <div><dt>Jogo</dt><dd>{gameLabel}</dd></div>
             </dl>
 
             {notice && <p className="success">{notice}</p>}
 
             <div className="ref-actions-row">
-              {reference.sourceUrl && (
-                <a href={reference.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">
-                  {reference.sourceLabel ? `Dados: ${reference.sourceLabel}` : 'Ver mais detalhes na fonte oficial'} ↗
+              {effectiveRef.sourceUrl && (
+                <a href={effectiveRef.sourceUrl} target="_blank" rel="noreferrer" className="link ref-source-link">
+                  {effectiveRef.sourceLabel ? `Dados: ${effectiveRef.sourceLabel}` : 'Ver mais detalhes na fonte oficial'} ↗
                 </a>
               )}
               {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
@@ -114,17 +160,57 @@ export default function ProductOffers() {
         </div>
       )}
 
-      {offers.length === 0 ? (
-        reference && <p className="empty">Não há nenhum vendedor ativo pra essa carta/produto ainda.</p>
+      {effectiveRef && offers.length === 0 ? (
+        <div className="no-offers-banner card">
+          <div className="no-offers-art">
+            <img src="/logo.png" alt="Lugia Itacaré TCG" className="no-offers-mascot" />
+          </div>
+          <div className="no-offers-body">
+            <span className="no-offers-badge">Sem estoque no momento</span>
+            <h2>Não temos essa carta à venda no momento</h2>
+            <p>
+              Nenhum colecionador ou loja está vendendo <strong>{effectiveRef.name}</strong> agora.
+              Volte outra hora para conferir novas ofertas de colecionadores na região!
+            </p>
+
+            <div className="no-offers-cta-box">
+              <p className="no-offers-cta-question">
+                💡 <strong>Você tem essa carta na sua coleção e quer vender?</strong>
+              </p>
+              <p className="no-offers-cta-sub">
+                Anuncie agora mesmo em poucos cliques e alcance centenas de colecionadores em busca desse card.
+              </p>
+              <div className="no-offers-btns">
+                {sellerCheck === 'checking' ? null : sellerCheck === 'none' && !user ? (
+                  <Link to="/entrar" className="btn btn-gold btn-lg">Entrar para vender essa carta</Link>
+                ) : sellerCheck === 'none' ? (
+                  <Link to="/vender" className="btn btn-gold btn-lg">Abrir minha loja e vender</Link>
+                ) : (
+                  <button type="button" className="btn btn-gold btn-lg" onClick={() => setAddOpen(true)}>
+                    ➕ Anunciar esta carta na minha loja
+                  </button>
+                )}
+                {effectiveRef.setRef && (
+                  <Link to={`/busca/colecao/${encodeURIComponent(effectiveRef.setRef)}`} className="btn btn-outline">
+                    ← Ver outras cartas desta coleção
+                  </Link>
+                )}
+                <Link to="/produtos" className="btn btn-outline">
+                  Ver produtos à venda no catálogo
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="rows">
           {offers.map((p) => <ProductRow key={p.id} product={p} />)}
         </div>
       )}
 
-      {addOpen && reference && (
+      {addOpen && effectiveRef && (
         <AddToStoreModal
-          reference={{ ...reference, catalogRef }}
+          reference={{ ...effectiveRef, catalogRef }}
           onClose={() => setAddOpen(false)}
           onDone={(saved) => {
             setAddOpen(false);
