@@ -11,7 +11,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717607_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 0
+    "sortOrder": 0,
+    "marketPrice": {
+      "min": 22777.2,
+      "avg": 25606.97,
+      "max": 285000,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717608",
@@ -25,7 +31,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717608_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 0
+    "sortOrder": 0,
+    "marketPrice": {
+      "min": 17743.47,
+      "avg": 18037.08,
+      "max": 285000,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717609",
@@ -39,7 +51,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717609_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 0
+    "sortOrder": 0,
+    "marketPrice": {
+      "min": 26789.89,
+      "avg": 24302.52,
+      "max": 285000,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716435",
@@ -53,7 +71,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716435_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 1
+    "sortOrder": 1,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 199.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716436",
@@ -67,7 +91,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716436_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 2
+    "sortOrder": 2,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 113.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716437",
@@ -81,7 +111,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716437_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 3
+    "sortOrder": 3,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 30.15,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716438",
@@ -95,7 +131,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716438_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 4
+    "sortOrder": 4,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716439",
@@ -109,7 +151,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716439_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 5
+    "sortOrder": 5,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.63,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716440",
@@ -123,7 +171,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716440_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 6
+    "sortOrder": 6,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.8,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716441",
@@ -137,7 +191,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716441_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 7
+    "sortOrder": 7,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716442",
@@ -151,7 +211,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716442_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 8
+    "sortOrder": 8,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716443",
@@ -165,7 +231,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716443_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 9
+    "sortOrder": 9,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716444",
@@ -179,7 +251,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716444_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 10
+    "sortOrder": 10,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 30.15,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716445",
@@ -193,7 +271,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716445_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 11
+    "sortOrder": 11,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 2397.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716446",
@@ -207,7 +291,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716446_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 12
+    "sortOrder": 12,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.2,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696830",
@@ -221,7 +311,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696830_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 13
+    "sortOrder": 13,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716447",
@@ -235,7 +331,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716447_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 14
+    "sortOrder": 14,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.91,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716448",
@@ -249,7 +351,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716448_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 15
+    "sortOrder": 15,
+    "marketPrice": {
+      "min": 0.57,
+      "avg": 2.17,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716449",
@@ -263,7 +371,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716449_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 16
+    "sortOrder": 16,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.37,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716450",
@@ -277,7 +391,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716450_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 17
+    "sortOrder": 17,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.2,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716451",
@@ -291,7 +411,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716451_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 18
+    "sortOrder": 18,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 113.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716452",
@@ -305,7 +431,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716452_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 19
+    "sortOrder": 19,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.91,
+      "max": 199.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716453",
@@ -319,7 +451,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716453_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 20
+    "sortOrder": 20,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.74,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696676",
@@ -333,7 +471,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696676_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 21
+    "sortOrder": 21,
+    "marketPrice": {
+      "min": 0.86,
+      "avg": 1.88,
+      "max": 285,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716454",
@@ -347,7 +491,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716454_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 22
+    "sortOrder": 22,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712934",
@@ -361,7 +511,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712934_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 23
+    "sortOrder": 23,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 2.96,
+      "max": 342,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716309",
@@ -375,7 +531,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716309_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 24
+    "sortOrder": 24,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 3.25,
+      "max": 233.76,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712935",
@@ -389,7 +551,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712935_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 25
+    "sortOrder": 25,
+    "marketPrice": {
+      "min": 1.03,
+      "avg": 2.45,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712936",
@@ -403,7 +571,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712936_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 26
+    "sortOrder": 26,
+    "marketPrice": {
+      "min": 1.65,
+      "avg": 3.71,
+      "max": 142.44,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716310",
@@ -417,7 +591,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716310_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 27
+    "sortOrder": 27,
+    "marketPrice": {
+      "min": 2,
+      "avg": 4.45,
+      "max": 427.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712937",
@@ -431,7 +611,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712937_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 28
+    "sortOrder": 28,
+    "marketPrice": {
+      "min": 0.23,
+      "avg": 4.28,
+      "max": 267.9,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716311",
@@ -445,7 +631,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716311_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 29
+    "sortOrder": 29,
+    "marketPrice": {
+      "min": 0.51,
+      "avg": 2.85,
+      "max": 450.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712938",
@@ -459,7 +651,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712938_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 30
+    "sortOrder": 30,
+    "marketPrice": {
+      "min": 1.08,
+      "avg": 2.79,
+      "max": 284.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716312",
@@ -473,7 +671,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716312_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 31
+    "sortOrder": 31,
+    "marketPrice": {
+      "min": 0.97,
+      "avg": 3.25,
+      "max": 236.61,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712939",
@@ -487,7 +691,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712939_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 32
+    "sortOrder": 32,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 4.5,
+      "max": 564.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712940",
@@ -501,7 +711,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712940_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 33
+    "sortOrder": 33,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 3.08,
+      "max": 270.18,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712941",
@@ -515,7 +731,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712941_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 34
+    "sortOrder": 34,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 4.16,
+      "max": 427.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716313",
@@ -529,7 +751,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716313_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 35
+    "sortOrder": 35,
+    "marketPrice": {
+      "min": 1.65,
+      "avg": 3.36,
+      "max": 401.91,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696680",
@@ -543,7 +771,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696680_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 36
+    "sortOrder": 36,
+    "marketPrice": {
+      "min": 0.57,
+      "avg": 5.59,
+      "max": 313.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696681",
@@ -557,7 +791,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696681_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 37
+    "sortOrder": 37,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 2.57,
+      "max": 233.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712942",
@@ -571,7 +811,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712942_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 38
+    "sortOrder": 38,
+    "marketPrice": {
+      "min": 0.86,
+      "avg": 2.96,
+      "max": 142.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712943",
@@ -585,7 +831,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712943_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 39
+    "sortOrder": 39,
+    "marketPrice": {
+      "min": 1.65,
+      "avg": 3.19,
+      "max": 285,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712944",
@@ -599,7 +851,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712944_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 40
+    "sortOrder": 40,
+    "marketPrice": {
+      "min": 10.55,
+      "avg": 16.07,
+      "max": 1596,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712945",
@@ -613,7 +871,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712945_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 41
+    "sortOrder": 41,
+    "marketPrice": {
+      "min": 0.8,
+      "avg": 3.02,
+      "max": 314.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712946",
@@ -627,7 +891,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712946_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 42
+    "sortOrder": 42,
+    "marketPrice": {
+      "min": 1.31,
+      "avg": 3.25,
+      "max": 262.2,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712947",
@@ -641,7 +911,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712947_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 43
+    "sortOrder": 43,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 3.31,
+      "max": 113.03,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712948",
@@ -655,7 +931,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712948_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 44
+    "sortOrder": 44,
+    "marketPrice": {
+      "min": 1.71,
+      "avg": 3.48,
+      "max": 233.7,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716314",
@@ -669,7 +951,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716314_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 45
+    "sortOrder": 45,
+    "marketPrice": {
+      "min": 0.68,
+      "avg": 2.79,
+      "max": 233.7,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716315",
@@ -683,7 +971,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716315_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 46
+    "sortOrder": 46,
+    "marketPrice": {
+      "min": 1.37,
+      "avg": 3.88,
+      "max": 262.2,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696682",
@@ -697,7 +991,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696682_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 47
+    "sortOrder": 47,
+    "marketPrice": {
+      "min": 1.6,
+      "avg": 4.85,
+      "max": 233.7,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716316",
@@ -711,7 +1011,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716316_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 48
+    "sortOrder": 48,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 3.48,
+      "max": 399,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712949",
@@ -725,7 +1031,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712949_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 49
+    "sortOrder": 49,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 2.79,
+      "max": 233.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712950",
@@ -739,7 +1051,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712950_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 50
+    "sortOrder": 50,
+    "marketPrice": {
+      "min": 2.22,
+      "avg": 3.71,
+      "max": 233.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716317",
@@ -753,7 +1071,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716317_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 51
+    "sortOrder": 51,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 2.39,
+      "max": 262.2,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716318",
@@ -767,7 +1091,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716318_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 52
+    "sortOrder": 52,
+    "marketPrice": {
+      "min": 1.31,
+      "avg": 2.85,
+      "max": 233.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712951",
@@ -781,7 +1111,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712951_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 53
+    "sortOrder": 53,
+    "marketPrice": {
+      "min": 0.91,
+      "avg": 3.59,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712952",
@@ -795,7 +1131,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712952_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 54
+    "sortOrder": 54,
+    "marketPrice": {
+      "min": 2,
+      "avg": 4.85,
+      "max": 142.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716455",
@@ -809,7 +1151,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716455_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 55
+    "sortOrder": 55,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.31,
+      "max": 30.49,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716456",
@@ -823,7 +1171,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716456_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 56
+    "sortOrder": 56,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696831",
@@ -837,7 +1191,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696831_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 57
+    "sortOrder": 57,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716457",
@@ -851,7 +1211,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716457_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 58
+    "sortOrder": 58,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.74,
+      "max": 199.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716458",
@@ -865,7 +1231,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716458_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 59
+    "sortOrder": 59,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716459",
@@ -879,7 +1251,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716459_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 60
+    "sortOrder": 60,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 199.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716460",
@@ -893,7 +1271,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716460_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 61
+    "sortOrder": 61,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716461",
@@ -907,7 +1291,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716461_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 62
+    "sortOrder": 62,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716462",
@@ -921,7 +1311,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716462_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 63
+    "sortOrder": 63,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.77,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716463",
@@ -935,7 +1331,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716463_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 64
+    "sortOrder": 64,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 3.36,
+      "max": 85.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716464",
@@ -949,7 +1351,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716464_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 65
+    "sortOrder": 65,
+    "marketPrice": {
+      "min": 0.29,
+      "avg": 2.51,
+      "max": 128.25,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716465",
@@ -963,7 +1371,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716465_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 66
+    "sortOrder": 66,
+    "marketPrice": {
+      "min": 5.53,
+      "avg": 7.98,
+      "max": 279.24,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716466",
@@ -977,7 +1391,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716466_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 67
+    "sortOrder": 67,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716467",
@@ -991,7 +1411,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716467_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 68
+    "sortOrder": 68,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.03,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696678",
@@ -1005,7 +1431,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696678_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 69
+    "sortOrder": 69,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.2,
+      "max": 273.54,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696834",
@@ -1019,7 +1451,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696834_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 70
+    "sortOrder": 70,
+    "marketPrice": {
+      "min": 1.14,
+      "avg": 3.19,
+      "max": 427.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696677",
@@ -1033,7 +1471,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696677_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 71
+    "sortOrder": 71,
+    "marketPrice": {
+      "min": 2.17,
+      "avg": 3.82,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716468",
@@ -1047,7 +1491,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716468_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 72
+    "sortOrder": 72,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.37,
+      "max": 85.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716469",
@@ -1061,7 +1511,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716469_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 73
+    "sortOrder": 73,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716470",
@@ -1075,7 +1531,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716470_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 74
+    "sortOrder": 74,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716471",
@@ -1089,7 +1551,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716471_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 75
+    "sortOrder": 75,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 136.8,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716472",
@@ -1103,7 +1571,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716472_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 76
+    "sortOrder": 76,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716473",
@@ -1117,7 +1591,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716473_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 77
+    "sortOrder": 77,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.8,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716474",
@@ -1131,7 +1611,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716474_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 78
+    "sortOrder": 78,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.74,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716475",
@@ -1145,7 +1631,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716475_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 79
+    "sortOrder": 79,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716476",
@@ -1159,7 +1651,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716476_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 80
+    "sortOrder": 80,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716477",
@@ -1173,7 +1671,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716477_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 81
+    "sortOrder": 81,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.8,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716478",
@@ -1187,7 +1691,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716478_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 82
+    "sortOrder": 82,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.31,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716479",
@@ -1201,7 +1711,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716479_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 83
+    "sortOrder": 83,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.2,
+      "max": 30.15,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716480",
@@ -1215,7 +1731,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716480_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 84
+    "sortOrder": 84,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716481",
@@ -1229,7 +1751,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716481_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 85
+    "sortOrder": 85,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 171,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716482",
@@ -1243,7 +1771,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716482_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 86
+    "sortOrder": 86,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.91,
+      "max": 142.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716483",
@@ -1257,7 +1791,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716483_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 87
+    "sortOrder": 87,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716484",
@@ -1271,7 +1811,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716484_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 88
+    "sortOrder": 88,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.68,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714359",
@@ -1285,7 +1831,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714359_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 89
+    "sortOrder": 89,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716485",
@@ -1299,7 +1851,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716485_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 90
+    "sortOrder": 90,
+    "marketPrice": {
+      "min": 2.85,
+      "avg": 5.24,
+      "max": 203.43,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696679",
@@ -1313,7 +1871,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696679_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 91
+    "sortOrder": 91,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.6,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696835",
@@ -1327,7 +1891,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696835_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 92
+    "sortOrder": 92,
+    "marketPrice": {
+      "min": 2.22,
+      "avg": 3.93,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716486",
@@ -1341,7 +1911,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716486_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 93
+    "sortOrder": 93,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 14.19,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716487",
@@ -1355,7 +1931,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716487_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 94
+    "sortOrder": 94,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.91,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716488",
@@ -1369,7 +1951,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716488_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 95
+    "sortOrder": 95,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716489",
@@ -1383,7 +1971,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716489_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 96
+    "sortOrder": 96,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716490",
@@ -1397,7 +1991,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716490_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 97
+    "sortOrder": 97,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716491",
@@ -1411,7 +2011,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716491_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 98
+    "sortOrder": 98,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716492",
@@ -1425,7 +2031,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716492_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 99
+    "sortOrder": 99,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716493",
@@ -1439,7 +2051,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716493_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 100
+    "sortOrder": 100,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716494",
@@ -1453,7 +2071,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716494_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 101
+    "sortOrder": 101,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716495",
@@ -1467,7 +2091,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716495_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 102
+    "sortOrder": 102,
+    "marketPrice": {
+      "min": 0.86,
+      "avg": 2.39,
+      "max": 171,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716496",
@@ -1481,7 +2111,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716496_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 103
+    "sortOrder": 103,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.8,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716497",
@@ -1495,7 +2131,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716497_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 104
+    "sortOrder": 104,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.74,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716498",
@@ -1509,7 +2151,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716498_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 105
+    "sortOrder": 105,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 142.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716499",
@@ -1523,7 +2171,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716499_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 106
+    "sortOrder": 106,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716500",
@@ -1537,7 +2191,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716500_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 107
+    "sortOrder": 107,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 30.72,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716501",
@@ -1551,7 +2211,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716501_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 108
+    "sortOrder": 108,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716502",
@@ -1565,7 +2231,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716502_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 109
+    "sortOrder": 109,
+    "marketPrice": {
+      "min": 0.4,
+      "avg": 1.94,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716503",
@@ -1579,7 +2251,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716503_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 110
+    "sortOrder": 110,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.91,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716504",
@@ -1593,7 +2271,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716504_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 111
+    "sortOrder": 111,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.97,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716505",
@@ -1607,7 +2291,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716505_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 112
+    "sortOrder": 112,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 29.93,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714356",
@@ -1621,7 +2311,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714356_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 113
+    "sortOrder": 113,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 0.86,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716506",
@@ -1635,7 +2331,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716506_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 114
+    "sortOrder": 114,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 199.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716507",
@@ -1649,7 +2351,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716507_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 115
+    "sortOrder": 115,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.37,
+      "max": 222.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714357",
@@ -1663,7 +2371,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714357_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 116
+    "sortOrder": 116,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.48,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696832",
@@ -1677,7 +2391,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696832_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 117
+    "sortOrder": 117,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.54,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696833",
@@ -1691,7 +2411,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696833_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 118
+    "sortOrder": 118,
+    "marketPrice": {
+      "min": 0.29,
+      "avg": 1.43,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716508",
@@ -1705,7 +2431,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716508_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 119
+    "sortOrder": 119,
+    "marketPrice": {
+      "min": 0.17,
+      "avg": 1.43,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716509",
@@ -1719,7 +2451,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716509_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 120
+    "sortOrder": 120,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.82,
+      "max": 30.15,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716510",
@@ -1733,7 +2471,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716510_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 121
+    "sortOrder": 121,
+    "marketPrice": {
+      "min": 0.23,
+      "avg": 1.54,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716511",
@@ -1747,7 +2491,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716511_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 122
+    "sortOrder": 122,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.25,
+      "max": 279.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716512",
@@ -1761,7 +2511,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716512_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 123
+    "sortOrder": 123,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.37,
+      "max": 142.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716513",
@@ -1775,7 +2531,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716513_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 124
+    "sortOrder": 124,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.14,
+      "max": 57,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716514",
@@ -1789,7 +2551,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716514_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 125
+    "sortOrder": 125,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.2,
+      "max": 114,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716515",
@@ -1803,7 +2571,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716515_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 126
+    "sortOrder": 126,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.48,
+      "max": 444.6,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716516",
@@ -1817,7 +2591,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716516_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 127
+    "sortOrder": 127,
+    "marketPrice": {
+      "min": 0.06,
+      "avg": 1.08,
+      "max": 29.87,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716517",
@@ -1831,7 +2611,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716517_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 128
+    "sortOrder": 128,
+    "marketPrice": {
+      "min": 0.17,
+      "avg": 1.25,
+      "max": 71.82,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716218",
@@ -1845,7 +2631,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716218_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 129
+    "sortOrder": 129,
+    "marketPrice": {
+      "min": 3.99,
+      "avg": 6.73,
+      "max": 427.44,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716219",
@@ -1859,7 +2651,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716219_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 130
+    "sortOrder": 130,
+    "marketPrice": {
+      "min": 13.11,
+      "avg": 18.3,
+      "max": 997.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696683",
@@ -1873,7 +2671,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696683_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 131
+    "sortOrder": 131,
+    "marketPrice": {
+      "min": 11.4,
+      "avg": 18.18,
+      "max": 427.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716220",
@@ -1887,7 +2691,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716220_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 132
+    "sortOrder": 132,
+    "marketPrice": {
+      "min": 11.34,
+      "avg": 15.85,
+      "max": 1134.24,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716221",
@@ -1901,7 +2711,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716221_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 133
+    "sortOrder": 133,
+    "marketPrice": {
+      "min": 13.91,
+      "avg": 19.49,
+      "max": 1425,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716222",
@@ -1915,7 +2731,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716222_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 134
+    "sortOrder": 134,
+    "marketPrice": {
+      "min": 5.13,
+      "avg": 7.35,
+      "max": 826.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716223",
@@ -1929,7 +2751,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716223_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 135
+    "sortOrder": 135,
+    "marketPrice": {
+      "min": 11.34,
+      "avg": 15.68,
+      "max": 513,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696684",
@@ -1943,7 +2771,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696684_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 136
+    "sortOrder": 136,
+    "marketPrice": {
+      "min": 5.7,
+      "avg": 10.37,
+      "max": 313.44,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716224",
@@ -1957,7 +2791,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716224_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 137
+    "sortOrder": 137,
+    "marketPrice": {
+      "min": 4.28,
+      "avg": 7.07,
+      "max": 507.24,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696685",
@@ -1971,7 +2811,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696685_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 138
+    "sortOrder": 138,
+    "marketPrice": {
+      "min": 3.88,
+      "avg": 5.7,
+      "max": 250.8,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714360",
@@ -1985,7 +2831,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714360_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 139
+    "sortOrder": 139,
+    "marketPrice": {
+      "min": 17.1,
+      "avg": 23.31,
+      "max": 569.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716225",
@@ -1999,7 +2851,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716225_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 140
+    "sortOrder": 140,
+    "marketPrice": {
+      "min": 3.65,
+      "avg": 5.24,
+      "max": 513,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716226",
@@ -2013,7 +2871,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716226_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 141
+    "sortOrder": 141,
+    "marketPrice": {
+      "min": 18.81,
+      "avg": 23.48,
+      "max": 3351.6,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716227",
@@ -2027,7 +2891,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716227_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 142
+    "sortOrder": 142,
+    "marketPrice": {
+      "min": 3.65,
+      "avg": 5.47,
+      "max": 513,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717621",
@@ -2041,7 +2911,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717621_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 143
+    "sortOrder": 143,
+    "marketPrice": {
+      "min": 1.43,
+      "avg": 5.07,
+      "max": 456,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714358",
@@ -2055,7 +2931,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714358_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 144
+    "sortOrder": 144,
+    "marketPrice": {
+      "min": 19.95,
+      "avg": 24.97,
+      "max": 564.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696686",
@@ -2069,7 +2951,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696686_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 145
+    "sortOrder": 145,
+    "marketPrice": {
+      "min": 9.69,
+      "avg": 14.08,
+      "max": 370.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716228",
@@ -2083,7 +2971,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716228_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 146
+    "sortOrder": 146,
+    "marketPrice": {
+      "min": 21.38,
+      "avg": 28.73,
+      "max": 3419.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716229",
@@ -2097,7 +2991,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716229_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 147
+    "sortOrder": 147,
+    "marketPrice": {
+      "min": 48.45,
+      "avg": 52.55,
+      "max": 570,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716230",
@@ -2111,7 +3011,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716230_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 148
+    "sortOrder": 148,
+    "marketPrice": {
+      "min": 68.4,
+      "avg": 79,
+      "max": 1139.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712953",
@@ -2125,7 +3031,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712953_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 149
+    "sortOrder": 149,
+    "marketPrice": {
+      "min": 185.54,
+      "avg": 190.89,
+      "max": 6264.3,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:712954",
@@ -2139,7 +3051,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/712954_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 150
+    "sortOrder": 150,
+    "marketPrice": {
+      "min": 214.09,
+      "avg": 224.81,
+      "max": 3857.53,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717603",
@@ -2153,7 +3071,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717603_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 151
+    "sortOrder": 151,
+    "marketPrice": {
+      "min": 176.7,
+      "avg": 190.55,
+      "max": 28500,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717605",
@@ -2167,7 +3091,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717605_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 152
+    "sortOrder": 152,
+    "marketPrice": {
+      "min": 341.83,
+      "avg": 342.46,
+      "max": 5700,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716231",
@@ -2181,7 +3111,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716231_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 153
+    "sortOrder": 153,
+    "marketPrice": {
+      "min": 182.4,
+      "avg": 192.95,
+      "max": 19949.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:717610",
@@ -2195,7 +3131,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/717610_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 154
+    "sortOrder": 154,
+    "marketPrice": {
+      "min": 259.29,
+      "avg": 273.2,
+      "max": 1710,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716232",
@@ -2209,7 +3151,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716232_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 155
+    "sortOrder": 155,
+    "marketPrice": {
+      "min": 158.12,
+      "avg": 162.51,
+      "max": 7124.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716233",
@@ -2223,7 +3171,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716233_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 156
+    "sortOrder": 156,
+    "marketPrice": {
+      "min": 56.83,
+      "avg": 62.02,
+      "max": 575.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696687",
@@ -2237,7 +3191,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696687_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 157
+    "sortOrder": 157,
+    "marketPrice": {
+      "min": 141.36,
+      "avg": 148.94,
+      "max": 11399.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:696688",
@@ -2251,7 +3211,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/696688_400w.jpg",
     "printedTotal": "128",
     "lang": "en",
-    "sortOrder": 158
+    "sortOrder": 158,
+    "marketPrice": {
+      "min": 185.59,
+      "avg": 190.49,
+      "max": 45600,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714372",
@@ -2265,7 +3231,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714372_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1004
+    "sortOrder": 1004,
+    "marketPrice": {
+      "min": 678.3,
+      "avg": 691.18,
+      "max": 4274.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716156",
@@ -2279,7 +3251,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716156_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1005
+    "sortOrder": 1005,
+    "marketPrice": {
+      "min": 14.19,
+      "avg": 20.41,
+      "max": 569.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716157",
@@ -2293,7 +3271,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716157_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1011
+    "sortOrder": 1011,
+    "marketPrice": {
+      "min": 16.07,
+      "avg": 27.99,
+      "max": 5699.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716158",
@@ -2307,7 +3291,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716158_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1011
+    "sortOrder": 1011,
+    "marketPrice": {
+      "min": 23.94,
+      "avg": 31.29,
+      "max": 512.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716159",
@@ -2321,7 +3311,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716159_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1018
+    "sortOrder": 1018,
+    "marketPrice": {
+      "min": 11.4,
+      "avg": 24.85,
+      "max": 570,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716160",
@@ -2335,7 +3331,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716160_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1019
+    "sortOrder": 1019,
+    "marketPrice": {
+      "min": 48.45,
+      "avg": 54.21,
+      "max": 5699.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716161",
@@ -2349,7 +3351,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716161_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1025
+    "sortOrder": 1025,
+    "marketPrice": {
+      "min": 15.62,
+      "avg": 18.87,
+      "max": 2850,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714373",
@@ -2363,7 +3371,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714373_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1033
+    "sortOrder": 1033,
+    "marketPrice": {
+      "min": 114,
+      "avg": 122.44,
+      "max": 1424.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716162",
@@ -2377,7 +3391,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716162_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1041
+    "sortOrder": 1041,
+    "marketPrice": {
+      "min": 47.77,
+      "avg": 50.22,
+      "max": 570,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716163",
@@ -2391,7 +3411,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716163_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1043
+    "sortOrder": 1043,
+    "marketPrice": {
+      "min": 15.62,
+      "avg": 20.98,
+      "max": 1253.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716191",
@@ -2405,7 +3431,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716191_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1047
+    "sortOrder": 1047,
+    "marketPrice": {
+      "min": 14.25,
+      "avg": 21.6,
+      "max": 1282.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716192",
@@ -2419,7 +3451,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716192_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1050
+    "sortOrder": 1050,
+    "marketPrice": {
+      "min": 37.05,
+      "avg": 41.61,
+      "max": 2849.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716193",
@@ -2433,7 +3471,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716193_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1057
+    "sortOrder": 1057,
+    "marketPrice": {
+      "min": 11.4,
+      "avg": 16.53,
+      "max": 855,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716194",
@@ -2447,7 +3491,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716194_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1058
+    "sortOrder": 1058,
+    "marketPrice": {
+      "min": 57,
+      "avg": 79.17,
+      "max": 2849.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716195",
@@ -2461,7 +3511,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716195_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1069
+    "sortOrder": 1069,
+    "marketPrice": {
+      "min": 30.78,
+      "avg": 35.68,
+      "max": 518.64,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716196",
@@ -2475,7 +3531,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716196_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1085
+    "sortOrder": 1085,
+    "marketPrice": {
+      "min": 95.99,
+      "avg": 101.92,
+      "max": 3989.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716197",
@@ -2489,7 +3551,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716197_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1089
+    "sortOrder": 1089,
+    "marketPrice": {
+      "min": 29.13,
+      "avg": 34.77,
+      "max": 1065.84,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716198",
@@ -2503,7 +3571,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716198_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1094
+    "sortOrder": 1094,
+    "marketPrice": {
+      "min": 228,
+      "avg": 236.78,
+      "max": 11399.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716199",
@@ -2517,7 +3591,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716199_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1099
+    "sortOrder": 1099,
+    "marketPrice": {
+      "min": 91.2,
+      "avg": 97.36,
+      "max": 1994.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716200",
@@ -2531,7 +3611,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716200_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1100
+    "sortOrder": 1100,
+    "marketPrice": {
+      "min": 78.2,
+      "avg": 88.01,
+      "max": 1139.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716202",
@@ -2545,7 +3631,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716202_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1101
+    "sortOrder": 1101,
+    "marketPrice": {
+      "min": 62.64,
+      "avg": 67.49,
+      "max": 2564.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716203",
@@ -2559,7 +3651,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716203_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1106
+    "sortOrder": 1106,
+    "marketPrice": {
+      "min": 47.82,
+      "avg": 52.5,
+      "max": 541.5,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716204",
@@ -2573,7 +3671,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716204_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1106
+    "sortOrder": 1106,
+    "marketPrice": {
+      "min": 51.19,
+      "avg": 58.88,
+      "max": 2849.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716205",
@@ -2587,7 +3691,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716205_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1106
+    "sortOrder": 1106,
+    "marketPrice": {
+      "min": 91.2,
+      "avg": 100.26,
+      "max": 1139.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716206",
@@ -2601,7 +3711,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716206_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1108
+    "sortOrder": 1108,
+    "marketPrice": {
+      "min": 48.45,
+      "avg": 56.26,
+      "max": 3419.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716207",
@@ -2615,7 +3731,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716207_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1114
+    "sortOrder": 1114,
+    "marketPrice": {
+      "min": 85.9,
+      "avg": 94.68,
+      "max": 1994.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716208",
@@ -2629,7 +3751,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716208_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1123
+    "sortOrder": 1123,
+    "marketPrice": {
+      "min": 47.71,
+      "avg": 51.7,
+      "max": 569.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716209",
@@ -2643,7 +3771,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716209_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1138
+    "sortOrder": 1138,
+    "marketPrice": {
+      "min": 23.43,
+      "avg": 30.89,
+      "max": 569.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:714386",
@@ -2657,7 +3791,13 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/714386_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1149
+    "sortOrder": 1149,
+    "marketPrice": {
+      "min": 741,
+      "avg": 737.41,
+      "max": 17099.94,
+      "currency": "BRL"
+    }
   },
   {
     "id": "tcg:716210",
@@ -2671,6 +3811,12 @@
     "imageLarge": "https://tcgplayer-cdn.tcgplayer.com/product/716210_400w.jpg",
     "printedTotal": "102",
     "lang": "en",
-    "sortOrder": 1203
+    "sortOrder": 1203,
+    "marketPrice": {
+      "min": 362.69,
+      "avg": 383.04,
+      "max": 11399.94,
+      "currency": "BRL"
+    }
   }
 ]

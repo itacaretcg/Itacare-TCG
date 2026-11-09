@@ -43,6 +43,7 @@ import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
 import SetPicker from '../components/SetPicker';
 import SetItemsEditor from '../components/SetItemsEditor';
+import SetFullPageEditor from '../components/SetFullPageEditor';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
 
@@ -412,7 +413,7 @@ function ProductTable({
 }: {
   rows: Product[];
   empty: string;
-  onStatus: (id: string, status: ProductStatus) => void;
+  onStatus: (id: string, status: ProductStatus, product?: Product) => void;
   onEdit?: (p: Product) => void;
   onDelete?: (p: Product) => void;
   selectedIds?: Set<string>;
@@ -490,19 +491,28 @@ function ProductTable({
                 <div className="admin-product-actions-wrap">
                   {p.status === 'pendente' && (
                     <>
-                      <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Aprovar</button>
-                      <button type="button" className="table-btn danger" onClick={() => onStatus(p.id, 'inativo')}>Recusar</button>
+                      <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo', p)}>Aprovar</button>
+                      <button type="button" className="table-btn danger" onClick={() => onStatus(p.id, 'inativo', p)}>Recusar</button>
                     </>
                   )}
-                  {p.status === 'ativo' && <button type="button" className="table-btn" onClick={() => onStatus(p.id, 'inativo')}>Pausar</button>}
-                  {p.status === 'inativo' && <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Reativar</button>}
+                  {p.status === 'ativo' && <button type="button" className="table-btn" onClick={() => onStatus(p.id, 'inativo', p)}>Pausar</button>}
+                  {p.status === 'inativo' && <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo', p)}>Reativar</button>}
                   {onEdit && <button type="button" className="table-btn" onClick={() => onEdit(p)}>Editar</button>}
                   {onDelete && <button type="button" className="table-btn danger" onClick={() => onDelete(p)}>Excluir</button>}
                 </div>
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={onToggleSelectAll ? 7 : 6} className="empty">{empty}</td></tr>}
+          {rows.length === 0 && (
+            <tr className="empty-row">
+              <td colSpan={onToggleSelectAll ? 7 : 6} className="admin-table-empty-cell">
+                <div className="admin-empty-state">
+                  <span className="admin-empty-icon">✓</span>
+                  <p className="admin-empty-msg">{empty}</p>
+                </div>
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
@@ -668,12 +678,14 @@ function ProductModal({
   onSaved,
   onClose,
   onDelete,
+  onOpenFullSetEditor,
 }: {
   product: Product | null;
   sellers: AdminSeller[];
   onSaved: (p: Product) => void;
   onClose: () => void;
   onDelete?: (p: Product) => void;
+  onOpenFullSetEditor?: (p: Product) => void;
 }) {
   const { user } = useAuth();
   const officialSeller = sellers.find((s) => s.isOfficial) ?? (user?.email ? sellers.find((s) => s.email === user.email) : undefined) ?? sellers[0];
@@ -1060,6 +1072,24 @@ function ProductModal({
                 />
                 <p className="muted small">Preencha caso o set esteja incompleto para deixar claro para o comprador.</p>
               </label>
+
+              {onOpenFullSetEditor && (
+                <div className="admin-field wide" style={{ marginTop: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-block"
+                    onClick={() => {
+                      onOpenFullSetEditor({
+                        ...(product || {}),
+                        ...form,
+                        category: 'set',
+                      } as Product);
+                    }}
+                  >
+                    ✨ Abrir no Editor Completo em Tela Cheia (com checklist e cotações)
+                  </button>
+                </div>
+              )}
 
               {hasSelectedSet && !isPickingCard && (
                 <div className="admin-field wide" style={{ marginTop: 8 }}>
@@ -2256,6 +2286,22 @@ function AdminPanel() {
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [archiveWarning, setArchiveWarning] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState(false);
+
+  // Editor em tela cheia para sets completos
+  const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
+  const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
+
+  // Modais de confirmação e sucesso para aprovação/recusa de anúncios pendentes
+  const [statusConfirmTarget, setStatusConfirmTarget] = useState<{
+    product: Product;
+    nextStatus: 'ativo' | 'inativo';
+  } | null>(null);
+  const [statusActionBusy, setStatusActionBusy] = useState(false);
+  const [statusSuccessNotice, setStatusSuccessNotice] = useState<{
+    title: string;
+    message: string;
+    status: 'ativo' | 'inativo';
+  } | null>(null);
   const openDeleteConfirm = (p: Product) => {
     setDeleteTarget(p);
     setArchiveWarning(false);
@@ -2376,11 +2422,51 @@ function AdminPanel() {
     }
   };
 
-  const changeProductStatus = (id: string, status: ProductStatus) =>
+  const confirmProductStatusChange = async () => {
+    if (!statusConfirmTarget) return;
+    setStatusActionBusy(true);
+    setError('');
+    try {
+      const { product, nextStatus } = statusConfirmTarget;
+      const updated = await api.setStatus(product.id, nextStatus);
+      setProducts((prev) => prev.map((p) => (p.id === product.id ? updated : p)));
+      setStatusConfirmTarget(null);
+
+      const isApprove = nextStatus === 'ativo';
+      setStatusSuccessNotice({
+        title: isApprove ? 'Anúncio aprovado com sucesso!' : 'Anúncio recusado com sucesso!',
+        message: isApprove
+          ? `O anúncio "${product.name}" foi aprovado e agora está disponível para venda na loja.`
+          : `O anúncio "${product.name}" foi recusado e movido para a lista de inativos.`,
+        status: nextStatus,
+      });
+      setNotice(
+        isApprove
+          ? `"${product.name}" aprovado com sucesso.`
+          : `"${product.name}" recusado e inativado.`
+      );
+    } catch (err) {
+      setError((err as Error).message || 'Falha ao atualizar status do anúncio');
+    } finally {
+      setStatusActionBusy(false);
+    }
+  };
+
+  const changeProductStatus = (id: string, status: ProductStatus, prod?: Product) => {
+    const targetProduct = prod || products.find((p) => p.id === id);
+    if (targetProduct && targetProduct.status === 'pendente') {
+      setStatusConfirmTarget({
+        product: targetProduct,
+        nextStatus: status === 'ativo' ? 'ativo' : 'inativo',
+      });
+      return;
+    }
+
     run(async () => {
       const updated = await api.setStatus(id, status);
       setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
     });
+  };
 
   const toggleSelectProduct = (id: string) => {
     setSelectedProductIds((prev) => {
@@ -2767,7 +2853,19 @@ function AdminPanel() {
                       </button>
                     )}
                   </div>
-                  <ProductTable rows={pendingProducts.slice(0, 6)} empty="Nada pendente. Tudo em dia." onStatus={changeProductStatus} />
+                  <ProductTable
+                    rows={pendingProducts.slice(0, 6)}
+                    empty="Nada pendente. Tudo em dia."
+                    onStatus={changeProductStatus}
+                    onEdit={(p) => {
+                      if (p.category === 'set') {
+                        setEditingSetProduct(p);
+                        setSetFullPageEditorOpen(true);
+                      } else {
+                        setEditing(p);
+                      }
+                    }}
+                  />
                 </div>
 
                 <div className="panel admin-panel-gap">
@@ -2937,7 +3035,10 @@ function AdminPanel() {
                     <button
                       type="button"
                       className="btn btn-gold admin-add"
-                      onClick={() => setEditing({ category: 'set', name: '', price: 0, stock: 1, condition: 'NM' } as any)}
+                      onClick={() => {
+                        setEditingSetProduct(null);
+                        setSetFullPageEditorOpen(true);
+                      }}
                       title="Cadastrar um set completo oficial como produto único para venda"
                     >
                       <TagIcon /> + Vender set completo
@@ -2952,7 +3053,14 @@ function AdminPanel() {
                   rows={productsPage.items}
                   empty="Nenhum produto encontrado."
                   onStatus={changeProductStatus}
-                  onEdit={(p) => setEditing(p)}
+                  onEdit={(p) => {
+                    if (p.category === 'set') {
+                      setEditingSetProduct(p);
+                      setSetFullPageEditorOpen(true);
+                    } else {
+                      setEditing(p);
+                    }
+                  }}
                   onDelete={openDeleteConfirm}
                   selectedIds={selectedProductIds}
                   onToggleSelect={toggleSelectProduct}
@@ -3166,6 +3274,11 @@ function AdminPanel() {
           sellers={sellers}
           onClose={() => setEditing(null)}
           onDelete={openDeleteConfirm}
+          onOpenFullSetEditor={(p) => {
+            setEditing(null);
+            setEditingSetProduct(p);
+            setSetFullPageEditorOpen(true);
+          }}
           onSaved={async (saved) => {
             setEditing(null);
             await reloadAll();
@@ -3340,6 +3453,140 @@ function AdminPanel() {
               <button type="button" className="btn btn-outline" onClick={closeDeleteUser}>Manter desativada</button>
               <button type="button" className="btn btn-danger" disabled={deletingUser} onClick={() => performDeleteUser(true)}>
                 {deletingUser ? 'Excluindo…' : 'Forçar exclusão'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {setFullPageEditorOpen && (
+        <SetFullPageEditor
+          initialProduct={editingSetProduct}
+          isAdmin={true}
+          onClose={() => {
+            setSetFullPageEditorOpen(false);
+            setEditingSetProduct(null);
+          }}
+          onSaved={async (saved) => {
+            setSetFullPageEditorOpen(false);
+            setEditingSetProduct(null);
+            await reloadAll();
+            setNotice(`"${saved.name}" salvo com sucesso!`);
+          }}
+        />
+      )}
+
+      {statusConfirmTarget && (
+        <Modal
+          labelledBy="confirm-status-product-title"
+          onClose={() => !statusActionBusy && setStatusConfirmTarget(null)}
+          panelClassName="modal-tone-violet"
+        >
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-status-product-title"
+              tone="violet"
+              title={
+                statusConfirmTarget.nextStatus === 'ativo'
+                  ? 'Aprovar e publicar anúncio?'
+                  : 'Recusar anúncio do vendedor?'
+              }
+              subtitle={
+                statusConfirmTarget.nextStatus === 'ativo'
+                  ? `O anúncio "${statusConfirmTarget.product.name}" de ${
+                      statusConfirmTarget.product.seller || 'Vendedor'
+                    } será aprovado e ficará visível publicamente na loja para todos os compradores.`
+                  : `Tem certeza que deseja recusar o anúncio "${statusConfirmTarget.product.name}" de ${
+                      statusConfirmTarget.product.seller || 'Vendedor'
+                    }? O produto ficará inativo e não aparecerá para compra na loja.`
+              }
+              icon={
+                statusConfirmTarget.nextStatus === 'ativo' ? (
+                  <CheckIcon />
+                ) : (
+                  <CloseIcon />
+                )
+              }
+            />
+
+            <div
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                marginTop: 4,
+              }}
+            >
+              {statusConfirmTarget.product.imageUrl && (
+                <img
+                  src={statusConfirmTarget.product.imageUrl}
+                  alt=""
+                  style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 4 }}
+                />
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.92rem' }}>
+                  {statusConfirmTarget.product.name}
+                </div>
+                <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 2 }}>
+                  Vendedor: <strong>{statusConfirmTarget.product.seller || 'Loja'}</strong> • Preço: <strong>{brl(statusConfirmTarget.product.price)}</strong> • Estoque: <strong>{statusConfirmTarget.product.stock}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: 16 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={statusActionBusy}
+                onClick={() => setStatusConfirmTarget(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={`btn ${
+                  statusConfirmTarget.nextStatus === 'ativo' ? 'btn-blue' : 'btn-danger'
+                }`}
+                disabled={statusActionBusy}
+                onClick={confirmProductStatusChange}
+              >
+                {statusActionBusy
+                  ? 'Processando...'
+                  : statusConfirmTarget.nextStatus === 'ativo'
+                  ? '✓ Aprovar anúncio'
+                  : '✕ Recusar anúncio'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {statusSuccessNotice && (
+        <Modal
+          labelledBy="status-success-title"
+          onClose={() => setStatusSuccessNotice(null)}
+          panelClassName="modal-tone-violet"
+        >
+          <div className="admin-form" style={{ textAlign: 'center' }}>
+            <ModalHero
+              titleId="status-success-title"
+              tone="violet"
+              title={statusSuccessNotice.title}
+              subtitle={statusSuccessNotice.message}
+              icon={statusSuccessNotice.status === 'ativo' ? <CheckIcon /> : <CloseIcon />}
+            />
+            <div className="modal-actions" style={{ justifyContent: 'center', marginTop: 16 }}>
+              <button
+                type="button"
+                className="btn btn-blue"
+                onClick={() => setStatusSuccessNotice(null)}
+              >
+                OK, entendido
               </button>
             </div>
           </div>

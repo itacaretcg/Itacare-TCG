@@ -39,6 +39,7 @@ import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
 import SetPicker from '../components/SetPicker';
 import SetItemsEditor from '../components/SetItemsEditor';
+import SetFullPageEditor from '../components/SetFullPageEditor';
 import ImageZoom from '../components/ImageZoom';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
@@ -508,11 +509,13 @@ function SellerProductModal({
   seller,
   onSaved,
   onClose,
+  onOpenFullSetEditor,
 }: {
   product: Product | null;
   seller: Seller;
   onSaved: (p: Product) => void;
   onClose: () => void;
+  onOpenFullSetEditor?: (p: Product) => void;
 }) {
   const [form, setForm] = useState<SellerProductInput>(() =>
     product
@@ -883,6 +886,24 @@ function SellerProductModal({
                 <p className="muted small">Preencha caso o set esteja incompleto para deixar claro para o comprador.</p>
               </label>
 
+              {onOpenFullSetEditor && (
+                <div className="admin-field wide" style={{ marginTop: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-block"
+                    onClick={() => {
+                      onOpenFullSetEditor({
+                        ...(product || {}),
+                        ...form,
+                        category: 'set',
+                      } as Product);
+                    }}
+                  >
+                    ✨ Abrir no Editor Completo em Tela Cheia (com checklist e cotações)
+                  </button>
+                </div>
+              )}
+
               {hasSelectedSet && !isPickingCard && (
                 <div className="admin-field wide" style={{ marginTop: 8 }}>
                   <SetItemsEditor
@@ -1145,6 +1166,8 @@ export default function SellerDashboard() {
   const [seller, setSeller] = useState<Seller | null | 'none'>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
+  const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -1241,7 +1264,10 @@ export default function SellerDashboard() {
               <button
                 type="button"
                 className="btn btn-gold admin-add"
-                onClick={() => setEditing({ category: 'set', name: '', price: 0, stock: 1, condition: 'NM' } as any)}
+                onClick={() => {
+                  setEditingSetProduct(null);
+                  setSetFullPageEditorOpen(true);
+                }}
                 title="Cadastrar um set completo oficial como produto único para venda"
               >
                 <TagIcon /> + Vender set completo
@@ -1265,7 +1291,14 @@ export default function SellerDashboard() {
                   <ProductRow
                     key={p.id}
                     product={p}
-                    onEdit={() => setEditing(p)}
+                    onEdit={() => {
+                      if (p.category === 'set') {
+                        setEditingSetProduct(p);
+                        setSetFullPageEditorOpen(true);
+                      } else {
+                        setEditing(p);
+                      }
+                    }}
                     onDelete={() => {
                       setDeleteError('');
                       setDeleteTarget(p);
@@ -1329,12 +1362,38 @@ export default function SellerDashboard() {
           product={editing === 'new' ? null : editing}
           seller={seller}
           onClose={() => setEditing(null)}
+          onOpenFullSetEditor={(p) => {
+            setEditing(null);
+            setEditingSetProduct(p);
+            setSetFullPageEditorOpen(true);
+          }}
           onSaved={(saved) => {
             const isNew = editing === 'new';
             setEditing(null);
             load();
             if (!isNew) setNotice(`"${saved.name}" atualizado.`);
             else setNotice(saved.status === 'pendente' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" publicado.`);
+          }}
+        />
+      )}
+
+      {setFullPageEditorOpen && (
+        <SetFullPageEditor
+          initialProduct={editingSetProduct}
+          isAdmin={false}
+          onClose={() => {
+            setSetFullPageEditorOpen(false);
+            setEditingSetProduct(null);
+          }}
+          onSaved={(saved) => {
+            setSetFullPageEditorOpen(false);
+            setEditingSetProduct(null);
+            load();
+            setNotice(
+              saved.status === 'pendente'
+                ? `"${saved.name}" enviado para aprovação.`
+                : `"${saved.name}" publicado com sucesso.`
+            );
           }}
         />
       )}

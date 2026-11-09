@@ -849,6 +849,7 @@ export async function searchCardsBySet(
       id: c.id, name: c.name, set: c.set,
       number: localCardDisplayNumber(c), rarity: mapRarity(c.rarity), artist: c.artist,
       setRef: `local:${c.set}`, imageUrl: c.imageUrl, imageLarge: c.imageLarge,
+      marketPrice: c.marketPrice,
     }));
     return { setName: targetSet, items, total: sorted.length };
   }
