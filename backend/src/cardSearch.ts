@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CARD_RARITY_MAP } from './data.js';
+import { CARD_RARITY_MAP, inferGameFromProduct } from './data.js';
 import { getCardNameAliases } from './cardNameAliases.js';
 import { fromMyp, resolveMypById } from './mypCards.js';
 import { searchSets } from './setCatalog.js';
@@ -609,7 +609,7 @@ async function fromJornada(q: string): Promise<CardSearchResult[]> {
         artist: item.artist || '',
         imageUrl: item.imageUrl || '',
         imageLarge: item.imageUrl || '',
-        game: 'pokemon',
+        game: inferGameFromProduct(`card:jornada:${item.publicId || item.id}`, item.setName || item.setCode, item.name) || 'pokemon',
         marketPrice,
         sourceUrl: `https://www.jornadagames.com/product/${item.publicId}`,
       };

@@ -273,11 +273,6 @@ app.get(
       if (q.category === 'acessorio') {
         // Na categoria acessórios, inclui tanto os acessórios do jogo quanto os universais (sleeves, toploaders etc.)
         andClauses.push({ $or: [{ game: g }, { game: 'universal' }] });
-      } else if (g === 'pokemon') {
-        // Suporte a pokemon + fallback defensivo para qualquer documento legado sem game
-        andClauses.push({
-          $or: [{ game: 'pokemon' }, { game: { $exists: false } }, { game: null }, { game: '' }],
-        });
       } else {
         andClauses.push({ game: g });
       }

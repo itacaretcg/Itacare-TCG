@@ -79,7 +79,7 @@ export async function backfillProductDefaults() {
 
 export async function reconcileProductGames() {
   const candidates = await Product.find({
-    $or: [{ game: 'pokemon' }, { game: { $exists: false } }, { game: null }],
+    $or: [{ game: 'pokemon' }, { game: { $exists: false } }, { game: null }, { game: '' as any }],
   }).lean();
 
   const ops: { updateOne: { filter: { _id: unknown }; update: { $set: { game: GameId } } } }[] = [];

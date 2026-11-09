@@ -1005,6 +1005,7 @@ function BulkSingleModal({ onClose, onDone }: { onClose: () => void; onDone: (re
         name: r.hit.name, description: '', price: r.price, type: 'colorless' as CardType, condition: r.condition,
         rarity: r.hit.rarity, setName: r.hit.set, cardNumber: r.hit.number, stock: r.stock,
         imageUrl: r.hit.imageUrl, imageZoomUrl: r.hit.imageLarge, catalogRef: `card:${r.hit.id}`,
+        game: (r.hit.game as any) || 'pokemon',
       }));
       const result = await api.bulkCreateProducts(items);
       const failedUids = new Set(result.errors.map((e) => rows[e.index]?.uid));

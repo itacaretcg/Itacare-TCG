@@ -3462,7 +3462,7 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 /* Badges de TCG no Card de Produto */
 .product-card-game-badge {
   position: absolute;
-  top: 8px;
+  bottom: 8px;
   left: 8px;
   background: rgba(15, 23, 42, 0.88);
   color: #f8fafc;

@@ -84,31 +84,18 @@ export function inferGameFromProduct(
       const slug = tcgPart.split(':')[0]?.trim();
       if (slug && (GAME_IDS as readonly string[]).includes(slug)) return slug as GameId;
     }
-    if (ref.includes('lorcana:')) return 'lorcana';
+    if (ref.includes('lorcana:') || ref.includes('lorcana')) return 'lorcana';
     if (ref.includes('ygopd:')) return 'yugioh';
     if (ref.includes('scry:')) return 'magic';
-    if (ref.includes('digi:')) return 'digimon';
+    if (ref.includes('digi:') || ref.includes('digimon')) return 'digimon';
     if (ref.includes('ptcg:') || ref.includes('tcgdex:') || ref.includes('local:') || ref.startsWith('set:')) return 'pokemon';
   }
 
   // 2. Heurística por setName e name
-  if (set.includes('steel requiem') || n.includes('gundam') || set.includes('gundam')) return 'gundam';
+  // One Piece
   if (
-    set.includes('winterspell') ||
-    set.includes('attack of the vine') ||
-    set.includes('first chapter') ||
-    set.includes('floodborn') ||
-    set.includes('inklands') ||
-    set.includes('ursula') ||
-    set.includes('shimmering skies') ||
-    set.includes('azurite sea') ||
-    n.includes('lorcana') ||
-    n.includes('grandmother willow') ||
-    n.includes('pocahontas')
-  ) {
-    return 'lorcana';
-  }
-  if (
+    set.includes("the world's strongest warriors") ||
+    set.includes('the time of battle') ||
     set.includes('one piece') ||
     set.includes('romance dawn') ||
     set.includes('paramount war') ||
@@ -117,10 +104,111 @@ export function inferGameFromProduct(
     set.includes('wings of the captain') ||
     set.includes('500 years in the future') ||
     set.includes('two legends') ||
-    set.includes('emperors in the new world')
+    set.includes('emperors in the new world') ||
+    set.includes('memorial collection') ||
+    set.includes('extra booster') ||
+    /\bop-?\d{1,2}\b/i.test(set) ||
+    /\bop\d{1,2}-\d{1,4}\b/i.test(n) ||
+    /\bop-?\d{1,2}\b/i.test(n) ||
+    n.includes('monkey.d.luffy') ||
+    n.includes('roronoa zoro') ||
+    n.includes('edward.newgate') ||
+    n.includes('rocks.d.xebec') ||
+    n.includes('gloriosa') ||
+    n.includes('shiki') ||
+    n.includes('shanks') ||
+    n.includes('kaido') ||
+    n.includes('yasopp') ||
+    n.includes('kingdew') ||
+    n.includes('trafalgar law') ||
+    n.includes('portgas.d.ace')
   ) {
     return 'onepiece';
   }
+
+  // Disney Lorcana
+  if (
+    set === '13' ||
+    set.includes('set 13') ||
+    set.includes('attack of the vine') ||
+    set.includes('winterspell') ||
+    set.includes('first chapter') ||
+    set.includes('floodborn') ||
+    set.includes('inklands') ||
+    set.includes('ursula') ||
+    set.includes('shimmering skies') ||
+    set.includes('azurite sea') ||
+    set.includes('archipelagos') ||
+    n.includes('lorcana') ||
+    n.includes('grandmother willow') ||
+    n.includes('pocahontas') ||
+    n.includes('dash parr') ||
+    n.includes('violet parr') ||
+    n.includes('quackerjack') ||
+    n.includes('the horned king') ||
+    n.includes('sun yee') ||
+    n.includes('mushu') ||
+    n.includes('scar - created by') ||
+    n.includes('jasmine - vine') ||
+    n.includes('donald duck - fred') ||
+    n.includes('roz - always') ||
+    n.includes('kevin - flightless') ||
+    n.includes('merida - wisp')
+  ) {
+    return 'lorcana';
+  }
+
+  // Digimon
+  if (
+    set.includes('ex-12') ||
+    set.includes('ex12') ||
+    set.includes('digital world shambala') ||
+    set.includes('timeless bonds') ||
+    set.includes('cyber eden') ||
+    set.includes('digimon') ||
+    /\bex\d{1,2}-\d{1,3}\b/i.test(n) ||
+    /\bbt\d{1,2}-\d{1,3}\b/i.test(n) ||
+    n.includes('diarbbitmon') ||
+    n.includes('nezhamon') ||
+    n.includes('kaguyamon') ||
+    n.includes('chaosdramon') ||
+    n.includes('proximamon') ||
+    n.includes('takutoumon') ||
+    n.includes('seitengokuumon') ||
+    n.includes('ravemon') ||
+    n.includes('amaterasumon') ||
+    n.includes('amphimon')
+  ) {
+    return 'digimon';
+  }
+
+  // Gundam
+  if (
+    set.includes('steel requiem') ||
+    set.includes('phantom aria') ||
+    set.includes('gundam') ||
+    n.includes('gundam') ||
+    n.includes('gfred') ||
+    n.includes('gquuuuuux') ||
+    n.includes('altron')
+  ) {
+    return 'gundam';
+  }
+
+  // Dragon Ball Super
+  if (
+    set.includes('ultra limit') ||
+    set.includes('awakened pulse') ||
+    set.includes('blazing aura') ||
+    set.includes('raging roar') ||
+    n.includes('son goku') ||
+    n.includes('vegeta') ||
+    /\bfb0\d-\d{1,3}\b/i.test(n)
+  ) {
+    return 'dbsfusion';
+  }
+
+  // Magic: The Gathering
   if (
     set.includes('magic: the gathering') ||
     set.includes('bloomburrow') ||
@@ -132,8 +220,49 @@ export function inferGameFromProduct(
   ) {
     return 'magic';
   }
+
+  // Yu-Gi-Oh!
   if (set.includes('yu-gi-oh') || set.includes('yugioh')) return 'yugioh';
-  if (set.includes('digimon')) return 'digimon';
+
+  // Pokémon
+  if (
+    set.includes('30th celebration') ||
+    set.includes('ascended heroes') ||
+    set.includes('chaos rising') ||
+    set.includes('pitch black') ||
+    set.includes('phantasmal flames') ||
+    set.includes('perfect order') ||
+    set.includes('prismatic evolutions') ||
+    set.includes('evoluções prismáticas') ||
+    set.includes('shrouded fable') ||
+    set.includes('fábulas nebulosas') ||
+    set.includes('twilight masquerade') ||
+    set.includes('paldean fates') ||
+    set.includes('destined rivals') ||
+    set.includes('fagulhas impetuosas') ||
+    set.includes('crown zenith') ||
+    set.includes('silver tempest') ||
+    set.includes('darkness ablaze') ||
+    set.includes('fusion strike') ||
+    set.includes('escuridão incandescente') ||
+    set.includes('golpe fusão') ||
+    set.includes('heróis excelsos') ||
+    set.includes('gem pack') ||
+    set.includes('first partner') ||
+    set.includes('terastal gathering') ||
+    set.includes('white flare') ||
+    set.includes('mega evolution') ||
+    set.includes('megaevolução') ||
+    set.includes('mega evolução') ||
+    set.includes('abyss eye') ||
+    set.includes('mega dream') ||
+    /^(me|sv)\d+/i.test(set) ||
+    n.includes('pikachu') ||
+    n.includes('charizard') ||
+    n.includes('mewtwo')
+  ) {
+    return 'pokemon';
+  }
 
   return undefined;
 }

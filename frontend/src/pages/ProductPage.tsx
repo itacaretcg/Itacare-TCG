@@ -33,6 +33,12 @@ export default function ProductPage() {
       .catch(() => undefined);
   }, [product?.id, product?.category]);
 
+  const gameInfo = product
+    ? [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal', icon: '🌐' }].find(
+        (g) => g.id === (product.game || 'pokemon')
+      )
+    : null;
+
   if (error) return <p className="error">{error}</p>;
   if (!product) return <p className="empty">Carregando...</p>;
 
@@ -59,9 +65,9 @@ export default function ProductPage() {
               <><EnergyIcon type={product.type} size={26} /> {TYPE_META[product.type]?.label ?? product.type}</>
             )}
             <span className="badge-group">
-              {product.game && product.game !== 'pokemon' && (
-                <span className="product-card-game-badge lg">
-                  {[...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game)?.label || product.game}
+              {gameInfo && (
+                <span className="product-card-game-badge lg" title={gameInfo.label}>
+                  {'icon' in gameInfo ? `${gameInfo.icon} ` : ''}{gameInfo.label}
                 </span>
               )}
               {product.category === 'set' && (

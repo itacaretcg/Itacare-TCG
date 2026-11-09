@@ -131,8 +131,9 @@ function AddToCart({ product, compact = false }: { product: Product; compact?: b
 export default function ProductCard({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const lowStock = product.stock > 0 && product.stock <= 2;
   const langVariant = langVariantLabel(product);
-  const isNonPokemon = product.game && product.game !== 'pokemon';
-  const gameInfo = isNonPokemon ? [...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game) : null;
+  const gameInfo = [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal', icon: '🌐' }].find(
+    (g) => g.id === (product.game || 'pokemon')
+  );
   return (
     <article className="card product-card">
       <Link to={`/produtos/${product.id}`} className="product-card-media">
@@ -173,8 +174,9 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
  * direto, só que num formato mais denso/escaneável (igual "Últimas ofertas locais" na Home). */
 export function ProductRow({ product }: { product: Product }) {
   const langVariant = langVariantLabel(product);
-  const isNonPokemon = product.game && product.game !== 'pokemon';
-  const gameInfo = isNonPokemon ? [...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === product.game) : null;
+  const gameInfo = [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal', icon: '🌐' }].find(
+    (g) => g.id === (product.game || 'pokemon')
+  );
   return (
     <article className="card row-card product-row">
       <Link to={`/produtos/${product.id}`} className="row-thumb-link">
