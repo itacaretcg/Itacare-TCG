@@ -242,7 +242,12 @@ export default function ProductPage() {
       )}
 
       {product.category === 'set' && (
-        <SetCollectionPreview setRef={product.catalogRef} setName={product.setName} cardNumber={product.cardNumber} />
+        <SetCollectionPreview
+          setRef={product.catalogRef}
+          setName={product.setName}
+          cardNumber={product.cardNumber}
+          missingCards={product.missingCards}
+        />
       )}
 
       {related.length > 0 && (
@@ -257,7 +262,17 @@ export default function ProductPage() {
   );
 }
 
-function SetCollectionPreview({ setRef, setName, cardNumber }: { setRef?: string; setName?: string; cardNumber?: string }) {
+function SetCollectionPreview({
+  setRef,
+  setName,
+  cardNumber,
+  missingCards,
+}: {
+  setRef?: string;
+  setName?: string;
+  cardNumber?: string;
+  missingCards?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [cards, setCards] = useState<CardHit[]>([]);
   const [busy, setBusy] = useState(false);
@@ -269,14 +284,14 @@ function SetCollectionPreview({ setRef, setName, cardNumber }: { setRef?: string
       const queryRef = setRef || (setName ? `set:${setName}` : '');
       if (queryRef) {
         api
-          .cardsBySet(queryRef, 1, 60)
+          .cardsBySet(queryRef, 1, 500)
           .then((res) => {
             setCards(res.items);
             setLoaded(true);
           })
           .catch(() => {
             if (setName) {
-              return api.cardSearch(setName, 1, 40, 'pokemon').then((res) => {
+              return api.cardSearch(setName, 1, 100, 'pokemon').then((res) => {
                 setCards(res.items);
                 setLoaded(true);
               });
@@ -288,20 +303,27 @@ function SetCollectionPreview({ setRef, setName, cardNumber }: { setRef?: string
     setOpen((prev) => !prev);
   };
 
+  const isCardMissing = (c: CardHit) => {
+    if (!missingCards) return false;
+    const lower = missingCards.toLowerCase();
+    const rawNum = c.number.split('/')[0]?.replace(/^0+/, '') || '---';
+    return lower.includes(rawNum) || lower.includes(c.name.toLowerCase());
+  };
+
   return (
     <div className="set-collection-box card">
       <div className="set-collection-header" onClick={toggle} role="button" tabIndex={0}>
         <div className="set-collection-info">
           <span className="set-collection-icon"><TagIcon /></span>
           <div>
-            <h3>Cartas Inclusas nesta Coleção</h3>
+            <h3>Cartas Desta Coleção</h3>
             <p className="muted">
-              {cardNumber ? `${cardNumber} · ` : ''}Todas as cartas oficiais do set {setName || ''}
+              {cardNumber ? `${cardNumber} · ` : ''}Catálogo oficial do set {setName || ''}
             </p>
           </div>
         </div>
         <button type="button" className="btn btn-outline btn-sm">
-          {open ? 'Ocultar cartas ▲' : 'Ver cartas inclusas ▼'}
+          {open ? 'Ocultar cartas ▲' : 'Ver checklist de cartas ▼'}
         </button>
       </div>
 
@@ -310,37 +332,48 @@ function SetCollectionPreview({ setRef, setName, cardNumber }: { setRef?: string
           {busy && <p className="muted" style={{ padding: '20px 0', textAlign: 'center' }}>Carregando cartas do set...</p>}
           {!busy && cards.length === 0 && (
             <p className="muted" style={{ padding: '16px 0', textAlign: 'center' }}>
-              Este set inclui todas as cartas oficiais da edição {setName}.
+              Este set inclui as cartas oficiais da edição {setName}.
             </p>
           )}
           {!busy && cards.length > 0 && (
             <ul className="card-picker-grid" style={{ marginTop: 16 }}>
-              {cards.map((c) => (
-                <li key={c.id}>
-                  <div className="card-pick">
-                    <span className="card-pick-art">
-                      <img
-                        src={c.imageUrl}
-                        alt={c.name}
-                        loading="lazy"
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          if (c.imageLarge && target.src !== c.imageLarge) {
-                            target.src = c.imageLarge;
-                            return;
-                          }
-                          if (target.src.includes('_pt.')) {
-                            target.src = target.src.replace('_pt.', '_en.');
-                          }
-                        }}
-                      />
-                    </span>
-                    <span className="card-pick-name">{c.name}</span>
-                    <span className="card-pick-meta">{c.number}</span>
-                  </div>
-                  {c.imageLarge && <ImageZoom src={c.imageLarge} alt={c.name} className="card-pick-zoom" />}
-                </li>
-              ))}
+              {cards.map((c) => {
+                const missing = isCardMissing(c);
+                return (
+                  <li key={c.id}>
+                    <div className={`card-pick ${missing ? 'card-pick-missing' : ''}`} style={missing ? { opacity: 0.6, borderColor: '#fca5a5' } : undefined}>
+                      <span className="card-pick-art">
+                        <img
+                          src={c.imageUrl}
+                          alt={c.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (c.imageLarge && target.src !== c.imageLarge) {
+                              target.src = c.imageLarge;
+                              return;
+                            }
+                            if (target.src.includes('_pt.')) {
+                              target.src = target.src.replace('_pt.', '_en.');
+                            }
+                          }}
+                        />
+                      </span>
+                      <span className="card-pick-name">{c.name}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 2 }}>
+                        <span className="card-pick-meta">{c.number}</span>
+                        <span
+                          className={`pill ${missing ? 'inativo' : 'ativo'}`}
+                          style={{ fontSize: '0.68rem', padding: '1px 6px' }}
+                        >
+                          {missing ? 'Faltando' : 'Inclusa ✓'}
+                        </span>
+                      </div>
+                    </div>
+                    {c.imageLarge && <ImageZoom src={c.imageLarge} alt={c.name} className="card-pick-zoom" />}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

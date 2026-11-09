@@ -42,6 +42,7 @@ import Avatar from '../components/Avatar';
 import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
 import SetPicker from '../components/SetPicker';
+import SetItemsEditor from '../components/SetItemsEditor';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
 
@@ -747,20 +748,22 @@ function ProductModal({
     setIsPickingCard(false);
   };
 
-  const pickSet = async (s: PokemonEditionSummary) => {
+  const pickSet = async (s: PokemonEditionSummary & { game?: string }) => {
     const defaultName = `Set Completo: ${s.name}${s.totalCards ? ` (${s.totalCards} Cartas)` : ''}`;
     const setImageUrl = s.logoUrl || s.symbolUrl || '';
+    const setGame = s.game || form.game || 'pokemon';
+    const setRef = s.setRef || s.id || `set:${s.editionId}`;
     setForm((f) => ({
       ...f,
       name: defaultName,
-      game: 'pokemon',
+      game: setGame,
       category: 'set',
       setName: s.name,
       imageUrl: setImageUrl,
       imageZoomUrl: setImageUrl,
       cardNumber: s.totalCards ? `${s.totalCards} cartas` : '',
-      catalogRef: `set:${s.editionId}`,
-      description: f.description || `Coleção completa oficial de ${s.name}${s.totalCards ? ` contendo todas as ${s.totalCards} cartas` : ''}.`,
+      catalogRef: setRef,
+      description: f.description || `Coleção oficial de ${s.name}${s.totalCards ? ` contendo as cartas do set` : ''}.`,
     }));
     setIsPickingCard(false);
 
@@ -931,7 +934,7 @@ function ProductModal({
           ) : (
             <div className="admin-field wide card-finder-box">
               <div className="card-finder-head-row">
-                <span>Buscar coleção oficial de Pokémon</span>
+                <span>Buscar coleção oficial para venda do Set</span>
                 {hasSelectedSet && (
                   <button
                     type="button"
@@ -944,6 +947,8 @@ function ProductModal({
               </div>
               <SetPicker
                 selectedId={form.catalogRef}
+                initialGame={form.game || 'pokemon'}
+                onGameChange={(g) => set('game', g)}
                 onPick={pickSet}
               />
             </div>
@@ -1055,6 +1060,31 @@ function ProductModal({
                 />
                 <p className="muted small">Preencha caso o set esteja incompleto para deixar claro para o comprador.</p>
               </label>
+
+              {hasSelectedSet && !isPickingCard && (
+                <div className="admin-field wide" style={{ marginTop: 8 }}>
+                  <SetItemsEditor
+                    setRef={form.catalogRef || ''}
+                    setName={form.setName || ''}
+                    totalCards={parseInt(form.cardNumber?.split(' ')[0] || '0', 10) || null}
+                    missingCards={form.missingCards || ''}
+                    onMissingCardsChange={(text) => set('missingCards', text)}
+                    onUpdateTitleAndCount={(incCount, totalCount, missingText) => {
+                      const isFull = incCount === totalCount;
+                      const newName = isFull
+                        ? `Set Completo: ${form.setName}${totalCount ? ` (${totalCount} Cartas)` : ''}`
+                        : `Set Incompleto: ${form.setName} (${incCount}/${totalCount} Cartas)`;
+                      setForm((f) => ({
+                        ...f,
+                        name: newName,
+                        cardNumber: `${incCount}/${totalCount} cartas`,
+                        missingCards: missingText,
+                      }));
+                    }}
+                    onApplySuggestedPrice={(price) => set('price', price)}
+                  />
+                </div>
+              )}
             </>
           )}
           {kind === 'single' && (
@@ -2904,8 +2934,13 @@ function AdminPanel() {
                   <h3>Produtos</h3>
                   <div className="panel-tools">
                     {search}
-                    <button type="button" className="btn btn-outline admin-add" onClick={() => setImportingSet(true)}>
-                      <PackagePlusIcon /> Importar set completo
+                    <button
+                      type="button"
+                      className="btn btn-gold admin-add"
+                      onClick={() => setEditing({ category: 'set', name: '', price: 0, stock: 1, condition: 'NM' } as any)}
+                      title="Cadastrar um set completo oficial como produto único para venda"
+                    >
+                      <TagIcon /> + Vender set completo
                     </button>
                     <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
                       <PlusIcon /> Novo produto
@@ -2931,6 +2966,17 @@ function AdminPanel() {
                   <div className="admin-bulk-floating-bar">
                     <div className="bulk-bar-info">
                       <strong>{selectedProductIds.size}</strong> produto(s) selecionado(s)
+                      {selectedProductIds.size < productRows.length && (
+                        <button
+                          type="button"
+                          className="table-btn"
+                          style={{ marginLeft: 8, fontSize: '0.78rem' }}
+                          onClick={() => setSelectedProductIds(new Set(productRows.map((p) => p.id)))}
+                          title="Selecionar todos os produtos que correspondem ao filtro atual"
+                        >
+                          Selecionar todos ({productRows.length})
+                        </button>
+                      )}
                     </div>
                     <div className="bulk-bar-actions">
                       <button

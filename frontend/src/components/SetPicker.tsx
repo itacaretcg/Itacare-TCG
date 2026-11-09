@@ -3,15 +3,31 @@ import { api, type PokemonEditionSummary } from '../lib/api';
 import { SearchIcon, TagIcon } from './Icons';
 
 interface SetPickerProps {
-  onPick: (set: PokemonEditionSummary) => void;
+  onPick: (set: PokemonEditionSummary & { game?: string }) => void;
   selectedId?: string;
+  initialGame?: string;
+  onGameChange?: (game: string) => void;
 }
 
-export default function SetPicker({ onPick, selectedId }: SetPickerProps) {
+const SET_GAMES = [
+  { id: 'pokemon', label: 'Pokémon TCG', icon: '⚡' },
+  { id: 'onepiece', label: 'One Piece', icon: '🏴‍☠️' },
+  { id: 'lorcana', label: 'Disney Lorcana', icon: '✨' },
+  { id: 'dbsfusion', label: 'DBS Fusion', icon: '🐉' },
+  { id: 'gundam', label: 'Gundam', icon: '🤖' },
+];
+
+export default function SetPicker({ onPick, selectedId, initialGame = 'pokemon', onGameChange }: SetPickerProps) {
+  const [game, setGame] = useState(initialGame);
   const [q, setQ] = useState('');
   const [sets, setSets] = useState<PokemonEditionSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const handleGameSelect = (g: string) => {
+    setGame(g);
+    if (onGameChange) onGameChange(g);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -20,7 +36,7 @@ export default function SetPicker({ onPick, selectedId }: SetPickerProps) {
 
     const timer = setTimeout(() => {
       api
-        .searchSets(q)
+        .searchSets(q, game)
         .then((res) => {
           if (!cancelled) {
             setSets(res.items);
@@ -38,14 +54,28 @@ export default function SetPicker({ onPick, selectedId }: SetPickerProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, game]);
 
   return (
     <div className="card-picker set-picker">
+      <div className="card-picker-game-tabs" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        {SET_GAMES.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={`chip ${game === g.id ? 'on' : ''}`}
+            onClick={() => handleGameSelect(g.id)}
+            style={{ fontSize: '0.8rem', padding: '4px 10px' }}
+          >
+            <span>{g.icon}</span> {g.label}
+          </button>
+        ))}
+      </div>
+
       <label className="card-picker-search">
         <SearchIcon />
         <input
-          placeholder="Buscar coleção oficial (ex: 30 Anos, 151, Zenite Régio, Escarlate e Violeta)..."
+          placeholder="Buscar coleção oficial (ex: 30 Anos, 151, OP-09, Zenite Régio)..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Buscar coleção"

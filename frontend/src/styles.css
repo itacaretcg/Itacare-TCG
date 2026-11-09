@@ -4265,3 +4265,142 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   font-size: 0.88rem;
   line-height: 1.4;
 }
+
+/* Editor Interativo de Cartas do Set */
+.set-items-editor {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 14px;
+  margin-top: 8px;
+}
+
+.set-items-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.set-items-stats h4 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  color: var(--blue-dark);
+}
+
+.set-items-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.set-items-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.set-items-filter-bar {
+  margin-bottom: 10px;
+}
+
+.set-items-scroll-box {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.set-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.set-items-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  z-index: 2;
+  font-size: 0.76rem;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.set-items-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.set-card-row {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.set-card-row:hover {
+  background: #f8fafc;
+}
+
+.set-card-row.is-missing {
+  background: #fff5f5;
+  opacity: 0.7;
+}
+
+.set-card-mini-thumb {
+  width: 28px;
+  height: 38px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.set-card-mini-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.set-card-name {
+  color: var(--blue-dark);
+  font-size: 0.85rem;
+}
+
+.set-card-num {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-family: monospace;
+}
+
+.set-card-rarity {
+  font-size: 0.76rem;
+  color: var(--ink);
+}
+
+.set-card-price {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--blue-dark);
+}
+
+.set-items-missing-preview {
+  margin-top: 10px;
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.set-items-missing-preview strong {
+  color: #b45309;
+  font-size: 0.82rem;
+  display: block;
+  margin-bottom: 4px;
+}

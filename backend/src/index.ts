@@ -846,7 +846,7 @@ app.get(
   wrap(async (req, res) => {
     const setRef = String(req.params.setRef);
     const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1);
-    const pageSize = Math.min(100, Math.max(1, Math.trunc(Number(req.query.pageSize)) || 60));
+    const pageSize = Math.min(500, Math.max(1, Math.trunc(Number(req.query.pageSize)) || 60));
     const result = await searchCardsBySet(setRef, page, pageSize);
     if (!result) return res.json({ setName: null, items: [], total: 0, hasMore: false });
     res.json({
