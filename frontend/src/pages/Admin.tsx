@@ -436,12 +436,12 @@ function ProductTable({
                 />
               </th>
             )}
-            <th>Produto</th>
-            <th>Vendedor</th>
-            <th>Preço</th>
-            <th>Estoque</th>
-            <th>Status</th>
-            <th>Ações</th>
+            <th className="col-product-name">Produto</th>
+            <th className="col-product-seller">Vendedor</th>
+            <th className="col-product-price">Preço</th>
+            <th className="col-product-stock">Estoque</th>
+            <th className="col-product-status">Status</th>
+            <th className="col-product-actions">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -458,11 +458,15 @@ function ProductTable({
                 </td>
               )}
               <td data-label="Produto" className="col-product-name">
-                <span className="mini-thumb">{p.imageUrl ? <img src={p.imageUrl} alt="" /> : <ProductArt category={p.category} type={p.type} />}</span>
-                <div>
-                  <strong>{p.name}</strong>
-                  {p.setName && <span className="admin-prod-sub">{p.setName}{p.cardNumber ? ` · ${p.cardNumber}` : ''}</span>}
-                  {p.missingCards && <span className="admin-prod-missing" title={p.missingCards}>⚠️ {p.missingCards}</span>}
+                <div className="admin-product-cell">
+                  <span className="mini-thumb">
+                    {p.imageUrl ? <img src={p.imageUrl} alt="" /> : <ProductArt category={p.category} type={p.type} />}
+                  </span>
+                  <div className="admin-product-info">
+                    <strong>{p.name}</strong>
+                    {p.setName && <span className="admin-prod-sub">{p.setName}{p.cardNumber ? ` · ${p.cardNumber}` : ''}</span>}
+                    {p.missingCards && <span className="admin-prod-missing" title={p.missingCards}>⚠️ {p.missingCards}</span>}
+                  </div>
                 </div>
               </td>
               <td data-label="Vendedor" className="col-product-seller">{p.seller}</td>
@@ -482,16 +486,18 @@ function ProductTable({
               </td>
               <td data-label="Status" className="col-product-status"><span className={`pill ${p.status}`}>{p.status}</span></td>
               <td data-label="Ações" className="table-actions col-product-actions">
-                {p.status === 'pendente' && (
-                  <>
-                    <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Aprovar</button>
-                    <button type="button" className="table-btn danger" onClick={() => onStatus(p.id, 'inativo')}>Recusar</button>
-                  </>
-                )}
-                {p.status === 'ativo' && <button type="button" className="table-btn" onClick={() => onStatus(p.id, 'inativo')}>Pausar</button>}
-                {p.status === 'inativo' && <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Reativar</button>}
-                {onEdit && <button type="button" className="table-btn" onClick={() => onEdit(p)}>Editar</button>}
-                {onDelete && <button type="button" className="table-btn danger" onClick={() => onDelete(p)}>Excluir</button>}
+                <div className="admin-product-actions-wrap">
+                  {p.status === 'pendente' && (
+                    <>
+                      <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Aprovar</button>
+                      <button type="button" className="table-btn danger" onClick={() => onStatus(p.id, 'inativo')}>Recusar</button>
+                    </>
+                  )}
+                  {p.status === 'ativo' && <button type="button" className="table-btn" onClick={() => onStatus(p.id, 'inativo')}>Pausar</button>}
+                  {p.status === 'inativo' && <button type="button" className="table-btn ok" onClick={() => onStatus(p.id, 'ativo')}>Reativar</button>}
+                  {onEdit && <button type="button" className="table-btn" onClick={() => onEdit(p)}>Editar</button>}
+                  {onDelete && <button type="button" className="table-btn danger" onClick={() => onDelete(p)}>Excluir</button>}
+                </div>
               </td>
             </tr>
           ))}
