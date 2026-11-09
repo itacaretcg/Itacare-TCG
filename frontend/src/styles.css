@@ -5265,8 +5265,11 @@ tr.empty-row td,
   overflow: hidden;
   background: #0f172a;
   margin-bottom: 1.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.35);
+  min-height: 220px;
+  display: flex;
+  align-items: flex-end;
 }
 
 .game-sets-hero-bg {
@@ -5279,34 +5282,87 @@ tr.empty-row td,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(0.65) saturate(1.2);
+  object-position: center 25%;
+  filter: brightness(0.92) contrast(1.05);
 }
 
 .game-sets-hero-overlay {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    135deg,
-    rgba(10, 16, 28, 0.92) 0%,
-    rgba(10, 16, 28, 0.7) 60%,
-    rgba(10, 16, 28, 0.4) 100%
+    to top,
+    rgba(10, 16, 28, 0.88) 0%,
+    rgba(10, 16, 28, 0.45) 45%,
+    rgba(10, 16, 28, 0.08) 100%
   );
+  pointer-events: none;
 }
 
 .game-sets-hero-content {
   position: relative;
   z-index: 2;
-  padding: 1.75rem 1.5rem;
+  padding: 2.25rem 1.75rem 1.75rem;
   color: #ffffff;
+  width: 100%;
 }
 
-.game-sets-hero-content .page-title h1 {
+.game-sets-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: #ffffff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  width: fit-content;
+  margin-bottom: 0.65rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
-.game-sets-hero-content .page-title p {
-  color: rgba(255, 255, 255, 0.85);
+.game-sets-hero-icon {
+  font-size: 1.1rem;
+}
+
+.game-sets-hero-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  /* Contorno preto marcante e sombra para máxima visibilidade diretamente sobre a imagem */
+  text-shadow:
+    -2px -2px 0 #000,
+     2px -2px 0 #000,
+    -2px  2px 0 #000,
+     2px  2px 0 #000,
+     0 3px 8px rgba(0, 0, 0, 0.95),
+     0 0 16px rgba(0, 0, 0, 0.85);
+}
+
+.game-sets-hero-subtitle {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  font-weight: 600;
+  color: #f8fafc;
+  max-width: 720px;
+  line-height: 1.45;
+  /* Contorno preto no subtítulo */
+  text-shadow:
+    -1.5px -1.5px 0 #000,
+     1.5px -1.5px 0 #000,
+    -1.5px  1.5px 0 #000,
+     1.5px  1.5px 0 #000,
+     0 2px 6px rgba(0, 0, 0, 0.95),
+     0 0 12px rgba(0, 0, 0, 0.8);
 }
 
 /* Barra de Filtro / Busca de Sets */

@@ -312,7 +312,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     name: 'Gundam Card Game',
     badge: 'Mobile Suit',
     icon: '🤖',
-    bannerUrl: 'https://www.gundam.info/common/images/ogp.png',
+    bannerUrl: 'https://www.gundam-gcg.com/ogp.jpg',
     description: 'Pilote os mobile suits mais poderosos na mais nova arena estratégica.',
     accentColor: '#10B981',
   },

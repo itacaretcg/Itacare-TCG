@@ -7,7 +7,6 @@ import {
   type PokemonEditionSummary,
   type TcgShowcaseItem,
 } from '../lib/api';
-import PageTitle from '../components/PageTitle';
 
 export default function GameSets() {
   const { game: urlGame } = useParams<{ game?: string }>();
@@ -118,15 +117,18 @@ export default function GameSets() {
         )}
 
         <div className="game-sets-hero-content">
-          <PageTitle
-            icon={<span className="text-3xl">{activeGameMeta.icon}</span>}
-            title={`Sets e Coleções de ${activeGameMeta.name}`}
-            subtitle={
-              loading
-                ? 'Carregando coleções oficiais...'
-                : `${sets.length} coleç${sets.length === 1 ? 'ão' : 'ões'} encontrada${sets.length === 1 ? '' : 's'}. Selecione um set para ver todas as cartas.`
-            }
-          />
+          <div className="game-sets-hero-badge">
+            <span className="game-sets-hero-icon" aria-hidden>{activeGameMeta.icon}</span>
+            <span>{activeGameMeta.badge || 'TCG'}</span>
+          </div>
+          <h1 className="game-sets-hero-title">
+            Sets e Coleções de {activeGameMeta.name}
+          </h1>
+          <p className="game-sets-hero-subtitle">
+            {loading
+              ? 'Carregando coleções oficiais...'
+              : `${sets.length} coleç${sets.length === 1 ? 'ão' : 'ões'} encontrada${sets.length === 1 ? '' : 's'}. Selecione um set para ver todas as cartas.`}
+          </p>
         </div>
       </div>
 
@@ -313,3 +315,4 @@ export default function GameSets() {
     </div>
   );
 }
+
