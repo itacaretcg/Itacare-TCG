@@ -825,6 +825,21 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
   if (id.startsWith('myp:')) return resolveMypById(id);
 
   if (id.startsWith('tcg:')) {
+    const hitLocal = localJpCards.find((c) => c.id === id);
+    if (hitLocal) {
+      return {
+        id: hitLocal.id,
+        name: hitLocal.name,
+        set: hitLocal.set,
+        number: localCardDisplayNumber(hitLocal),
+        rarity: mapRarity(hitLocal.rarity),
+        artist: hitLocal.artist,
+        setRef: `local:${hitLocal.set}`,
+        imageUrl: hitLocal.imageUrl,
+        imageLarge: hitLocal.imageLarge,
+        game: 'pokemon',
+      };
+    }
     const { resolveLocalCatalogCardById } = await import('./tcg/localCatalog.js');
     return resolveLocalCatalogCardById(id);
   }

@@ -267,6 +267,13 @@ app.get(
     if (q.type) andClauses.push({ type: String(q.type) });
     if (q.condition) andClauses.push({ condition: String(q.condition) });
     if (q.rarity) andClauses.push({ rarity: String(q.rarity) });
+    if (q.setName) {
+      const sn = String(q.setName).trim();
+      const stripped = sn.replace(/^ME:\s*/i, '');
+      andClauses.push({
+        $or: [{ setName: sn }, { setName: stripped }, { setName: `ME: ${stripped}` }],
+      });
+    }
     if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) andClauses.push({ seller: q.sellerId });
 
     if (q.game) {
@@ -382,7 +389,15 @@ app.get(
     const ref = String(req.params.catalogRef);
     if (!ref) return res.json({ reference: null, offers: [] });
 
-    const docs = await Product.find({ status: 'ativo', catalogRef: ref }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+    let docs = await Product.find({ status: 'ativo', catalogRef: ref }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+    if (docs.length === 0 && ref.startsWith('card:ptcg:me55-')) {
+      const numPart = ref.replace('card:ptcg:me55-', '').padStart(3, '0');
+      docs = await Product.find({
+        status: 'ativo',
+        setName: { $in: ['ME: 30th Celebration', '30th Celebration'] },
+        $or: [{ cardNumber: numPart }, { cardNumber: `${numPart}/128` }],
+      }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+    }
     const offers = await attachOffers(docs.map(presentProduct));
 
     let reference: OfferReference | null = null;

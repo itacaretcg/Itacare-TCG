@@ -75,7 +75,11 @@ export async function resolveTcgCardById(id: string, gameHint?: string): Promise
     }
   }
 
-  if (id.startsWith('tcg:')) return resolveLocalCatalogCardById(id, gameHint);
+  if (id.startsWith('tcg:')) {
+    const local = resolveLocalCatalogCardById(id, gameHint);
+    if (local) return local;
+    return pokemonProvider.resolveCardById ? pokemonProvider.resolveCardById(id) : null;
+  }
   if (id.startsWith('myp:')) {
     const parts = id.slice('myp:'.length).split('__');
     if (parts.length >= 3) {
