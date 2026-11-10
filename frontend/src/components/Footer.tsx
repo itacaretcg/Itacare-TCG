@@ -52,6 +52,7 @@ export default function Footer() {
           <nav aria-label="Explorar">
             <h4>Explorar</h4>
             <Link to="/produtos">Todos os produtos</Link>
+            <Link to="/colecoes">Coleções &amp; Sets</Link>
             <Link to="/produtos?category=single">Single Cards</Link>
             <Link to="/produtos?category=booster">Boosters</Link>
             <Link to="/produtos?category=box">TCG Boxes</Link>

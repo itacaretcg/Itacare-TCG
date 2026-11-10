@@ -130,6 +130,7 @@ export const CardPayIcon = () =>
   line(<><rect x="2.500" y="5.500" width="19" height="13" rx="2" /><path d="M2.500 10h19M6 15h4" /><circle cx="17.500" cy="15.500" r="2.200" /></>);
 export const BellIcon = () => line(<><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15z" /><path d="M10 21h4" /></>);
 export const GridIcon = () => line(<><rect x="3.500" y="3.500" width="7" height="7" rx="1.500" /><rect x="13.500" y="3.500" width="7" height="7" rx="1.500" /><rect x="3.500" y="13.500" width="7" height="7" rx="1.500" /><rect x="13.500" y="13.500" width="7" height="7" rx="1.500" /></>);
+export const CardsIcon = () => line(<><rect x="3" y="6" width="11" height="15" rx="2" /><path d="M7 6V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-2" /></>);
 export const UsersIcon = () => line(<><circle cx="9" cy="8" r="3.500" /><path d="M2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500" /><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18.500 14.800c2 .7 3 2.500 3 5.200" /></>);
 export const WhatsAppIcon = () =>
   line(
