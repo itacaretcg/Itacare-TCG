@@ -3295,11 +3295,15 @@ function AdminPanel() {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
           }}
-          onSaved={async (saved) => {
+          onSaved={async (saved, extraCount) => {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
             await reloadAll();
-            setNotice(`"${saved.name}" salvo com sucesso!`);
+            setNotice(
+              extraCount && extraCount > 0
+                ? `"${saved.name}" salvo com sucesso! E ${extraCount} carta(s) repetida(s) foram anunciadas como avulsa(s).`
+                : `"${saved.name}" salvo com sucesso!`
+            );
           }}
         />
       )}

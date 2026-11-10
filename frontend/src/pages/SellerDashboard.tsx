@@ -1268,13 +1268,15 @@ export default function SellerDashboard() {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
           }}
-          onSaved={(saved) => {
+          onSaved={(saved, extraCount) => {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
             load();
             setActiveTab('anuncios');
             setNotice(
-              saved.status === 'pendente'
+              extraCount && extraCount > 0
+                ? `"${saved.name}" publicado com sucesso! E ${extraCount} carta(s) repetida(s) foram anunciadas como avulsa(s) na sua loja.`
+                : saved.status === 'pendente'
                 ? `"${saved.name}" enviado para aprovação.`
                 : `"${saved.name}" publicado com sucesso.`
             );

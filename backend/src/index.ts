@@ -965,7 +965,7 @@ app.post(
   '/api/products/bulk',
   requireAuth,
   wrap(async (req, res) => {
-    const seller = await ownSeller(req);
+    const seller = (await ownSeller(req)) ?? (req.currentUser?.role === 'admin' ? await Seller.findOne({ isOfficial: true }) : null);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
     const items = Array.isArray(req.body?.items) ? req.body.items : null;
     if (!items || items.length === 0) return res.status(400).json({ message: 'Envie ao menos uma carta' });

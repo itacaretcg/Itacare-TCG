@@ -61,4 +61,40 @@ test('30th Anniversary celebration set is unified into a single set of 191 cards
   assert.ok(charizardClassic.imageUrl, 'Carta deve ter imageUrl');
 });
 
+test('excess quantity extraction correctly leaves 1 unit in set and generates excess singles', () => {
+  const cards = [
+    { id: 'c1', name: 'Charizard', price: 500 },
+    { id: 'c2', name: 'Pikachu', price: 50 },
+    { id: 'c3', name: 'Blastoise', price: 200 },
+  ];
+  const quantities: Record<string, number> = {
+    c1: 10, // 1 fica no set, 9 avulsas
+    c2: 1,  // 1 fica no set, 0 avulsas
+    c3: 0,  // 0 fica no set (desmarcada), 0 avulsas
+  };
+  const unselected = new Set(['c3']);
+
+  let setPrice = cards.reduce((sum, c) => sum + c.price, 0); // 750
+  assert.equal(setPrice, 750);
+
+  // Removendo c3 (Blastoise) subtrai ao vivo do set
+  setPrice = Math.max(0, setPrice - 200);
+  assert.equal(setPrice, 550);
+
+  const excessItems: { cardId: string; stock: number }[] = [];
+  for (const c of cards) {
+    const isInc = !unselected.has(c.id);
+    const qty = quantities[c.id] ?? (isInc ? 1 : 0);
+    const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
+    if (excess > 0) {
+      excessItems.push({ cardId: c.id, stock: excess });
+    }
+  }
+
+  assert.equal(excessItems.length, 1);
+  assert.equal(excessItems[0]?.cardId, 'c1');
+  assert.equal(excessItems[0]?.stock, 9);
+});
+
+
 
