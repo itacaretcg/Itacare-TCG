@@ -328,6 +328,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/riftbound.jpg',
     description: 'Desbrave fendas dimensionais com arte vibrante e mecânicas modernas.',
     accentColor: '#14B8A6',
+    bannerPosition: 'center 15%',
   },
   {
     id: 'dbsmasters',
