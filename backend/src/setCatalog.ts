@@ -128,21 +128,127 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
   loa: { logo: 'https://images.pokemontcg.io/swsh11/logo.png', symbol: 'https://images.pokemontcg.io/swsh11/symbol.png' },
 };
 
-// Fallback de sets populares caso a API externa esteja indisponível
+/** Mapeamento direto e canônico de códigos MYP para set IDs com cartas confirmadas */
+export const POKEMON_CODE_TO_SET_ID: Record<string, string> = {
+  '30c': 'local:ME: 30th Celebration',
+  pbl: 'me5',
+  cri: 'me4',
+  por: 'me3',
+  asc: 'me2pt5',
+  pfl: 'me2',
+  meg: 'me1',
+  blk: 'zsv10pt5',
+  wht: 'rsv10pt5',
+  dri: 'sv10',
+  jtg: 'sv9',
+  pre: 'sv8pt5',
+  mc24: 'mcd24',
+  ssp: 'sv8',
+  mep: 'mep',
+  scr: 'sv7',
+  sfa: 'sv6pt5',
+  twm: 'sv6',
+  tef: 'sv5',
+  paf: 'sv4pt5',
+  par: 'sv4',
+  mew: 'sv3pt5',
+  mc23: 'mcd23',
+  obf: 'sv3',
+  pal: 'sv2',
+  sv2: 'sv2',
+  sv1: 'sv1',
+  crz: 'swsh12pt5',
+  sit: 'swsh12',
+  lor: 'swsh11',
+  loa: 'swsh11',
+  pgo: 'pgo',
+  asr: 'swsh10',
+  brs: 'swsh9',
+  fst: 'swsh8',
+  ccc: 'cel25c',
+  clb: 'cel25',
+  evs: 'swsh7',
+  cre: 'swsh6',
+  bst: 'swsh5',
+  shf: 'swsh45',
+  viv: 'swsh4',
+  cpa: 'swsh35',
+  daa: 'swsh3',
+  rcl: 'swsh2',
+  ssh: 'swsh1',
+  cec: 'sm12',
+  hif: 'sm115',
+  unm: 'sm11',
+  unb: 'sm10',
+  det: 'det1',
+  teu: 'sm9',
+  lot: 'sm8',
+  drm: 'sm75',
+  ces: 'sm7',
+  fli: 'sm6',
+  upr: 'sm5',
+  cin: 'sm4',
+  slg: 'sm35',
+  bus: 'sm3',
+  gri: 'sm2',
+  sum: 'sm1',
+  evo: 'xy12',
+  sts: 'xy11',
+  fco: 'xy10',
+  gen: 'g1',
+  bpt: 'xy9',
+  bkt: 'xy8',
+  aor: 'xy7',
+  ros: 'xy6',
+  dcr: 'dc1',
+  prc: 'xy5',
+  phf: 'xy4',
+  ffi: 'xy3',
+  flf: 'xy2',
+  xy: 'xy1',
+  ltr: 'bw11',
+  plb: 'bw10',
+  plf: 'bw9',
+  pls: 'bw8',
+  bcr: 'bw7',
+  drx: 'bw6',
+  dex: 'bw5',
+  nxd: 'bw4',
+  nvi: 'bw3',
+  epo: 'bw2',
+  bwp: 'bwp',
+  bw: 'bw1',
+  cl: 'col1',
+  tm: 'hgss4',
+  ud: 'hgss3',
+  ul: 'hgss2',
+  hs: 'hgss1',
+  ar: 'pl4',
+  sv: 'pl3',
+  rr: 'pl2',
+  pl: 'pl1',
+  sf: 'dp7',
+  la: 'dp6',
+  md: 'dp5',
+  ge: 'dp4',
+  sw: 'dp3',
+  mt: 'dp2',
+  dp: 'dp1',
+  base: 'base1',
+  jungle: 'base2',
+  fossil: 'base3',
+  base2: 'base4',
+  tr: 'base5',
+  gym1: 'gym1',
+  gym2: 'gym2',
+  neo1: 'neo1',
+  neo2: 'neo2',
+  neo3: 'neo3',
+  neo4: 'neo4',
+};
+
+// Fallback de sets populares caso a API externa esteja indisponível (apenas sets com cartas confirmadas)
 const FALLBACK_SETS: PokemonEditionSummary[] = [
-  {
-    id: 'myp:3087',
-    name: 'Reinado Delta',
-    namePt: 'Reinado Delta',
-    nameEn: 'Delta Reign',
-    code: 'DLR',
-    totalCards: 141,
-    releaseDate: '2026-11-06',
-    editionId: 3087,
-    setRef: 'myp:3087',
-    logoUrl: 'https://images.scrydex.com/pokemon/me6-logo/logo',
-    symbolUrl: 'https://images.scrydex.com/pokemon/me6-symbol/symbol',
-  },
   {
     id: 'local:ME: 30th Celebration',
     name: 'ME: 30th Celebration',
@@ -157,33 +263,20 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
   },
   {
-    id: 'myp:2559',
-    name: 'Megaevolução: Escuridão Absoluta',
-    namePt: 'Megaevolução: Escuridão Absoluta',
-    nameEn: 'Pitch Black',
-    code: 'PBL',
-    totalCards: 120,
-    releaseDate: '2026-07-17',
-    editionId: 2559,
-    setRef: 'myp:2559',
-    logoUrl: 'https://images.scrydex.com/pokemon/me5-logo/logo',
-    symbolUrl: 'https://images.scrydex.com/pokemon/me5-symbol/symbol',
-  },
-  {
-    id: 'myp:1447',
+    id: 'ptcg:sv3pt5',
     name: 'Escarlate e Violeta: 151',
     namePt: 'Escarlate e Violeta: 151',
     nameEn: 'Scarlet & Violet: 151',
     code: 'MEW',
-    totalCards: 207,
+    totalCards: 208,
     releaseDate: '2023-09-22',
     editionId: 1447,
-    setRef: 'myp:1447',
+    setRef: 'ptcg:sv3pt5',
     logoUrl: 'https://images.pokemontcg.io/sv3pt5/logo.png',
     symbolUrl: 'https://images.pokemontcg.io/sv3pt5/symbol.png',
   },
   {
-    id: 'myp:1238',
+    id: 'ptcg:swsh12pt5',
     name: 'Zenite Régio',
     namePt: 'Zenite Régio',
     nameEn: 'Crown Zenith',
@@ -191,9 +284,35 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     totalCards: 230,
     releaseDate: '2023-01-20',
     editionId: 1238,
-    setRef: 'myp:1238',
+    setRef: 'ptcg:swsh12pt5',
     logoUrl: 'https://images.pokemontcg.io/swsh12pt5/logo.png',
     symbolUrl: 'https://images.pokemontcg.io/swsh12pt5/symbol.png',
+  },
+  {
+    id: 'ptcg:sv8',
+    name: 'Fagulhas Impetuosas',
+    namePt: 'Fagulhas Impetuosas',
+    nameEn: 'Surging Sparks',
+    code: 'SSP',
+    totalCards: 252,
+    releaseDate: '2024-11-08',
+    editionId: 2181,
+    setRef: 'ptcg:sv8',
+    logoUrl: 'https://images.pokemontcg.io/sv8/logo.png',
+    symbolUrl: 'https://images.pokemontcg.io/sv8/symbol.png',
+  },
+  {
+    id: 'ptcg:me5',
+    name: 'Megaevolução: Escuridão Absoluta',
+    namePt: 'Megaevolução: Escuridão Absoluta',
+    nameEn: 'Pitch Black',
+    code: 'PBL',
+    totalCards: 120,
+    releaseDate: '2026-07-17',
+    editionId: 2559,
+    setRef: 'ptcg:me5',
+    logoUrl: 'https://images.scrydex.com/pokemon/me5-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me5-symbol/symbol',
   },
 ];
 
@@ -212,62 +331,106 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
     if (res?.editions && Array.isArray(res.editions)) {
       const clean = (s?: string | null) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-      cachedEditions = res.editions
-        .filter((ed) => ed.edition_id !== 2980 && clean(ed.edition_code) !== '30cc')
-        .map((ed) => {
-          const is30th = ed.edition_id === 2560 || clean(ed.edition_code) === '30c' || (ed.edition_en || '').toLowerCase().includes('30th celebration');
-          const displayName = is30th ? 'ME: 30th Celebration' : (ed.edition_pt || ed.edition_en || ed.edition_code);
-          const code = clean(ed.edition_code);
-          const pt = clean(ed.edition_pt);
-          const en = clean(ed.edition_en);
+      const validEditions: PokemonEditionSummary[] = [];
 
-          let logoUrl: string | null = null;
-          let symbolUrl: string | null = null;
+      for (const ed of res.editions) {
+        if (ed.edition_id === 2980 || clean(ed.edition_code) === '30cc') continue;
 
-          // 1. Tabela de códigos conhecidos prioritários
-          if (code && KNOWN_CODE_LOGOS[code]) {
-            logoUrl = KNOWN_CODE_LOGOS[code].logo;
-            symbolUrl = KNOWN_CODE_LOGOS[code].symbol ?? null;
-          }
+        const code = clean(ed.edition_code);
+        const pt = clean(ed.edition_pt);
+        const en = clean(ed.edition_en);
 
-          // 2. Lookup no catálogo de sets do Poké-folio (pokemontcg.io / serebii / scrydex)
-          if (!logoUrl && pokeFolioSets.length > 0) {
-            const hit = pokeFolioSets.find((s) => {
-              const sName = clean(s.name);
-              const sId = clean(s.id);
-              return (
-                (code && (sId === code || sName === code)) ||
-                (en && (sName === en || sName.includes(en) || en.includes(sName))) ||
-                (pt && (sName === pt || sName.includes(pt) || pt.includes(sName)))
-              );
-            });
-            if (hit) {
-              logoUrl = hit.logo;
-              symbolUrl = hit.symbol;
-            }
-          }
+        // Sets conhecidos vazios, não lançados ou de torneio/brinquedo sem cartas catalogadas
+        if (['dlr', 'cbb3c', 'pps9', 'mee', 'ba24', 'sea', 'ttbb', 'ba22', 'bta', 'm18'].includes(code)) {
+          continue;
+        }
 
-          return {
-            id: is30th ? 'local:ME: 30th Celebration' : `myp:${ed.edition_id}`,
-            name: displayName,
-            namePt: is30th ? 'ME: 30th Celebration' : ed.edition_pt,
-            nameEn: is30th ? 'ME: 30th Celebration' : ed.edition_en,
-            code: ed.edition_code,
-            totalCards: is30th ? 191 : ed.total_cards,
-            releaseDate: ed.release_date,
-            editionId: ed.edition_id,
-            setRef: is30th ? 'local:ME: 30th Celebration' : `myp:${ed.edition_id}`,
-            logoUrl,
-            symbolUrl,
-          };
+        const is30th =
+          ed.edition_id === 2560 ||
+          code === '30c' ||
+          (ed.edition_en || '').toLowerCase().includes('30th celebration');
+
+        const mappedTarget = POKEMON_CODE_TO_SET_ID[code];
+
+        // Busca hit no PokeFolio para logos, symbols e contagem de cartas
+        let hit =
+          mappedTarget && !mappedTarget.startsWith('local:')
+            ? pokeFolioSets.find((s) => clean(s.id) === clean(mappedTarget))
+            : null;
+
+        if (!hit && pokeFolioSets.length > 0) {
+          hit = pokeFolioSets.find((s) => {
+            const sName = clean(s.name);
+            const sId = clean(s.id);
+            return (
+              (code && (sId === code || sName === code)) ||
+              (en && (sName === en || sName.includes(en) || en.includes(sName))) ||
+              (pt && (sName === pt || sName.includes(pt) || pt.includes(sName)))
+            );
+          });
+        }
+
+        // Se não for 30th celebration, nem tiver mapeamento canônico, nem tiver hit no Poké-folio com cartas > 0, ignora (elimina sets com 0 cartas)
+        if (!is30th && !mappedTarget && (!hit || !hit.total || hit.total <= 0)) {
+          continue;
+        }
+
+        const displayName = is30th
+          ? 'ME: 30th Celebration'
+          : ed.edition_pt || ed.edition_en || (hit ? hit.name : ed.edition_code);
+
+        let logoUrl: string | null = null;
+        let symbolUrl: string | null = null;
+
+        if (code && KNOWN_CODE_LOGOS[code]) {
+          logoUrl = KNOWN_CODE_LOGOS[code].logo;
+          symbolUrl = KNOWN_CODE_LOGOS[code].symbol ?? null;
+        } else if (hit) {
+          logoUrl = hit.logo;
+          symbolUrl = hit.symbol;
+        }
+
+        const targetRef = is30th
+          ? 'local:ME: 30th Celebration'
+          : mappedTarget
+            ? mappedTarget.startsWith('local:')
+              ? mappedTarget
+              : `ptcg:${mappedTarget}`
+            : hit
+              ? `ptcg:${hit.id}`
+              : `myp:${ed.edition_id}`;
+
+        const totalCards = is30th
+          ? 191
+          : hit?.total && hit.total > 0
+            ? hit.total
+            : ed.total_cards && ed.total_cards > 0
+              ? ed.total_cards
+              : null;
+
+        validEditions.push({
+          id: targetRef,
+          name: displayName,
+          namePt: is30th ? 'ME: 30th Celebration' : ed.edition_pt,
+          nameEn: is30th ? 'ME: 30th Celebration' : ed.edition_en || hit?.name || null,
+          code: ed.edition_code,
+          totalCards,
+          releaseDate: ed.release_date || hit?.releaseDate || null,
+          editionId: ed.edition_id,
+          setRef: targetRef,
+          logoUrl,
+          symbolUrl,
         });
+      }
 
       // Ordena por data de lançamento decrescente
-      cachedEditions.sort((a, b) => {
+      validEditions.sort((a, b) => {
         if (!a.releaseDate) return 1;
         if (!b.releaseDate) return -1;
         return b.releaseDate.localeCompare(a.releaseDate);
       });
+
+      cachedEditions = validEditions;
       editionsCacheExpiresAt = now + 60 * 60 * 1000; // 1 hora
       return cachedEditions;
     }

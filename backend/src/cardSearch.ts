@@ -719,7 +719,50 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
   if (id.startsWith('ptcg:')) {
     const raw = id.slice('ptcg:'.length);
     if (!raw) return null;
-    const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
+
+    // 1. Tenta buscar no cache / API do poke-folio se tiver formato setId-number (ex: sv3pt5-1)
+    const dash = raw.lastIndexOf('-');
+    if (dash !== -1) {
+      const setId = raw.slice(0, dash);
+      const cardNum = raw.slice(dash + 1);
+      const pf = await fetchPokeFolioSetCards(setId);
+      if (pf && pf.cards) {
+        const numClean = cardNum.replace(/^0+/, '');
+        const hit = pf.cards.find((c) => {
+          if (c.tcgId === raw || c.tcgId === id || c.id === raw) return true;
+          const cNumClean = (c.number || '').split('/')[0].replace(/^0+/, '');
+          return cNumClean === numClean;
+        });
+        if (hit) {
+          return {
+            id,
+            name: hit.name,
+            set: hit.setName || setId.toUpperCase(),
+            number: hit.number,
+            rarity: mapRarity(hit.rarity || ''),
+            artist: hit.artist || '',
+            imageUrl: hit.imageUrl,
+            imageLarge: hit.imageUrlHiRes || hit.imageUrl,
+            setRef: `ptcg:${setId}`,
+            marketPrice:
+              typeof hit.marketPriceBrl === 'number' && hit.marketPriceBrl > 0
+                ? {
+                    avg: hit.marketPriceBrl,
+                    min: hit.marketPriceBrlMin ?? hit.marketPriceBrl,
+                    currency: 'BRL',
+                  }
+                : undefined,
+            sourceUrl: hit.mypLink || undefined,
+            game: 'pokemon',
+          };
+        }
+      }
+    }
+
+    const headers: Record<string, string> = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    };
+    if (process.env.POKEMONTCG_API_KEY) headers['X-Api-Key'] = process.env.POKEMONTCG_API_KEY;
     try {
       const res = await getJson<{ data: PokemonTcgCard }>(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(raw)}`, headers);
       const c = res?.data;
@@ -741,7 +784,6 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
     }
 
     // Fallback: se raw for no formato setId-number (ex: sv3pt5-1), resolve via tcgdex ou cria representação oficial
-    const dash = raw.lastIndexOf('-');
     if (dash !== -1) {
       const setId = raw.slice(0, dash);
       const cardNum = raw.slice(dash + 1);
@@ -802,6 +844,55 @@ export async function resolveCardById(id: string): Promise<CardSearchResult | nu
   };
 }
 
+export type PokeFolioSetCardsResponse = {
+  setId: string;
+  total: number;
+  cards: Array<{
+    tcgId?: string;
+    id?: string;
+    name: string;
+    number: string;
+    rarity?: string;
+    artist?: string;
+    imageUrl: string;
+    imageUrlHiRes?: string;
+    setName?: string;
+    marketPriceBrl?: number;
+    marketPriceBrlMin?: number;
+    marketPriceBrlMax?: number;
+    priceUpdatedAt?: string;
+    mypLink?: string;
+  }>;
+};
+
+const pokeFolioCardsCache = new Map<string, { data: PokeFolioSetCardsResponse; at: number }>();
+
+export async function fetchPokeFolioSetCards(setId: string): Promise<PokeFolioSetCardsResponse | null> {
+  const cleanId = setId.trim().toLowerCase();
+  const cached = pokeFolioCardsCache.get(cleanId);
+  if (cached && Date.now() - cached.at < 60 * 60 * 1000) {
+    return cached.data;
+  }
+  try {
+    const res = await fetch(`https://api.poke-folio.xyz/api/public/sets/${encodeURIComponent(cleanId)}/cards`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as PokeFolioSetCardsResponse;
+      if (data && Array.isArray(data.cards) && data.cards.length > 0) {
+        pokeFolioCardsCache.set(cleanId, { data, at: Date.now() });
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn(`[cardSearch] Falha ao carregar cartas do set ${cleanId} via Poke-folio:`, (err as Error).message);
+  }
+  return null;
+}
+
 /**
  * Todas as cartas de UMA coleção, paginado — pra "clicar na coleção e ver tudo dela", igual o
  * poke-folio tem. `setRef` decide a fonte pelo mesmo prefixo usado em `id`/`setRef` das cartas
@@ -820,7 +911,69 @@ export async function searchCardsBySet(
   if (!rawId) return null;
 
   if (prefix === 'ptcg') {
-    const headers: Record<string, string> = process.env.POKEMONTCG_API_KEY ? { 'X-Api-Key': process.env.POKEMONTCG_API_KEY } : {};
+    // 1. Tenta carregar do catálogo completo do Poké-folio (cartas completas com imagens HD e preços de mercado em BRL da MYP)
+    const pf = await fetchPokeFolioSetCards(rawId);
+    if (pf && pf.cards && pf.cards.length > 0) {
+      const start = (page - 1) * pageSize;
+      const items: CardSearchResult[] = pf.cards.slice(start, start + pageSize).map((c) => ({
+        id: `ptcg:${c.tcgId || c.id || `${rawId}-${c.number}`}`,
+        name: c.name,
+        set: c.setName || pf.cards[0]?.setName || rawId,
+        number: c.number,
+        rarity: mapRarity(c.rarity || ''),
+        artist: c.artist || '',
+        imageUrl: c.imageUrl,
+        imageLarge: c.imageUrlHiRes || c.imageUrl,
+        marketPrice:
+          typeof c.marketPriceBrl === 'number' && c.marketPriceBrl > 0
+            ? {
+                avg: c.marketPriceBrl,
+                min: c.marketPriceBrlMin ?? c.marketPriceBrl,
+                currency: 'BRL',
+              }
+            : undefined,
+        sourceUrl: c.mypLink || undefined,
+        game: 'pokemon',
+        setRef: `ptcg:${rawId}`,
+      }));
+      return {
+        setName: pf.cards[0]?.setName || rawId,
+        items,
+        total: pf.total || pf.cards.length,
+      };
+    }
+
+    // 2. Fallback: tcgdex
+    try {
+      const tcgdexId = rawId.replace(/^sv(\d+)pt(\d+)$/, 'sv0$1.$2').replace(/^swsh(\d+)pt(\d+)$/, 'swsh$1.$2');
+      const d = await getJson<TcgdexSetFull>(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(tcgdexId)}`);
+      if (d && Array.isArray(d.cards) && d.cards.length > 0) {
+        const total = d.cardCount?.official ?? d.cardCount?.total;
+        const sorted = [...d.cards].sort((a, b) => a.localId.localeCompare(b.localId, undefined, { numeric: true }));
+        const start = (page - 1) * pageSize;
+        const items: CardSearchResult[] = sorted.slice(start, start + pageSize).map((c) => ({
+          id: `tcgdex:${c.id}`,
+          name: c.name,
+          set: d.name,
+          number: total ? `${c.localId}/${total}` : c.localId,
+          rarity: mapRarity(c.rarity ?? ''),
+          artist: '',
+          setRef: `ptcg:${rawId}`,
+          imageUrl: c.image ? `${c.image}/low.webp` : '',
+          imageLarge: c.image ? `${c.image}/high.webp` : '',
+          game: 'pokemon',
+        }));
+        return { setName: d.name, items, total: sorted.length };
+      }
+    } catch {
+      // Ignora erro
+    }
+
+    // 3. Fallback: pokemontcg.io
+    const headers: Record<string, string> = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    };
+    if (process.env.POKEMONTCG_API_KEY) headers['X-Api-Key'] = process.env.POKEMONTCG_API_KEY;
     const fields = 'id,name,set,number,rarity,images,artist';
     const [setRes, cardsRes] = await Promise.all([
       getJson<{ data: { name: string } }>(`https://api.pokemontcg.io/v2/sets/${encodeURIComponent(rawId)}`, headers),
@@ -832,15 +985,18 @@ export async function searchCardsBySet(
     const items: CardSearchResult[] = (cardsRes?.data ?? []).map((c) => {
       const total = c.set.printedTotal ?? c.set.total;
       return {
-        id: `ptcg:${c.id}`, name: c.name, set: c.set.name,
+        id: `ptcg:${c.id}`,
+        name: c.name,
+        set: c.set.name,
         number: total ? `${c.number}/${total}` : c.number,
-        rarity: mapRarity(c.rarity ?? ''), artist: c.artist ?? '',
-        setRef: `ptcg:${c.set.id}`, imageUrl: c.images.small, imageLarge: c.images.large,
+        rarity: mapRarity(c.rarity ?? ''),
+        artist: c.artist ?? '',
+        setRef: `ptcg:${c.set.id}`,
+        imageUrl: c.images.small,
+        imageLarge: c.images.large,
+        game: 'pokemon',
       };
     });
-    // /v2/sets/:id e /v2/cards são duas chamadas separadas — se a 1ª falhar mesmo depois das
-    // tentativas (API instável sem chave) mas a 2ª vier com cartas, o nome do set já está em
-    // cada carta (c.set.name): não precisa jogar fora a página inteira por causa da outra.
     const setName = setRes?.data?.name ?? items[0]?.set ?? null;
     if (!setName) return null;
     return { setName, items, total: cardsRes?.totalCount ?? items.length };
@@ -909,16 +1065,23 @@ export async function searchCardsBySet(
         total: cards.length,
       };
     }
-    const sets = await searchSets();
-    const ed = sets.find((s) => String(s.editionId) === rawId || s.code === rawId || s.id === `myp:${rawId}`);
-    if (!ed) return null;
-    if (ed.setRef && ed.setRef !== setRef && !ed.setRef.startsWith('myp:')) {
-      return searchCardsBySet(ed.setRef, page, pageSize);
+    const lowerRaw = rawId.toLowerCase();
+    const { POKEMON_CODE_TO_SET_ID, getSetsForGame } = await import('./setCatalog.js');
+    if (POKEMON_CODE_TO_SET_ID[lowerRaw]) {
+      const target = POKEMON_CODE_TO_SET_ID[lowerRaw];
+      return searchCardsBySet(target.startsWith('local:') ? target : `ptcg:${target}`, page, pageSize);
     }
-    const term = ed.namePt || ed.nameEn || ed.name;
+    const allSets = await getSetsForGame('pokemon');
+    const ed = allSets.find((s) => String((s as any).editionId) === rawId || (s.code && s.code.toLowerCase() === lowerRaw) || s.id === `myp:${rawId}` || s.id === setRef);
+    if (ed) {
+      if (ed.setRef && ed.setRef !== setRef && !ed.setRef.startsWith('myp:')) {
+        return searchCardsBySet(ed.setRef, page, pageSize);
+      }
+    }
+    const term = ed ? (ed.namePt || ed.nameEn || ed.name) : rawId;
     const cards = await searchCards(term);
     const start = (page - 1) * pageSize;
-    return { setName: ed.name, items: cards.slice(start, start + pageSize), total: cards.length };
+    return { setName: ed?.name || rawId, items: cards.slice(start, start + pageSize), total: cards.length };
   }
 
   if (['onepiece', 'dbsfusion', 'dbsmasters', 'gundam'].includes(prefix)) {
