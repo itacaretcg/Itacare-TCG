@@ -233,6 +233,14 @@ export type PokemonEditionSummary = {
   game?: string;
 };
 
+export type SubGameOption = {
+  id: string;
+  name: string;
+  badge?: string;
+  bannerUrl?: string;
+  bannerPosition?: string;
+};
+
 export type TcgShowcaseItem = {
   id: string;
   name: string;
@@ -242,6 +250,7 @@ export type TcgShowcaseItem = {
   description: string;
   accentColor: string;
   bannerPosition?: string;
+  subGames?: SubGameOption[];
 };
 
 export const TCG_SHOWCASE: TcgShowcaseItem[] = [
@@ -304,12 +313,17 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
   },
   {
     id: 'dbsfusion',
-    name: 'Dragon Ball Super: Fusion World',
-    badge: 'Fusion World',
+    name: 'Dragon Ball Super',
+    badge: 'Anime TCG',
     icon: '🐉',
     bannerUrl: '/games/dbsfusion.jpg',
     description: 'Batalhas épicas e despertamentos com Goku, Vegeta e os guerreiros Z.',
     accentColor: '#F97316',
+    bannerPosition: 'center 30%',
+    subGames: [
+      { id: 'dbsfusion', name: 'Fusion World', badge: 'Fusion World', bannerUrl: '/games/dbsfusion.jpg', bannerPosition: 'center 30%' },
+      { id: 'dbsmasters', name: 'Masters', badge: 'Masters', bannerUrl: '/games/dbsmasters.jpg', bannerPosition: 'center 35%' },
+    ],
   },
   {
     id: 'gundam',
@@ -331,31 +345,18 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerPosition: 'center 15%',
   },
   {
-    id: 'dbsmasters',
-    name: 'Dragon Ball Super: Masters',
-    badge: 'Masters',
-    icon: '💥',
-    bannerUrl: '/games/dbsmasters.jpg',
-    description: 'Coleções e cartas clássicas dos guerreiros mais poderosos do multiverso Dragon Ball.',
-    accentColor: '#EA580C',
-  },
-  {
     id: 'swunlimited',
-    name: 'Star Wars: Unlimited',
+    name: 'Star Wars',
     badge: 'Galáxia',
     icon: '🌌',
     bannerUrl: '/games/swunlimited.png',
     description: 'Comande frotas e líderes icônicos em arenas espaciais e terrestres.',
     accentColor: '#6366F1',
-  },
-  {
-    id: 'swdestiny',
-    name: 'Star Wars: Destiny',
-    badge: 'Dados & Cartas',
-    icon: '🎲',
-    bannerUrl: '/games/swdestiny.png',
-    description: 'Duelos dinâmicos combinando dados customizados e cartas colecionáveis.',
-    accentColor: '#4F46E5',
+    bannerPosition: 'center 20%',
+    subGames: [
+      { id: 'swunlimited', name: 'Unlimited', badge: 'Unlimited', bannerUrl: '/games/swunlimited.png', bannerPosition: 'center 20%' },
+      { id: 'swdestiny', name: 'Destiny', badge: 'Destiny', bannerUrl: '/games/swdestiny.png', bannerPosition: 'center 20%' },
+    ],
   },
   {
     id: 'fab',
@@ -365,6 +366,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/fab.png',
     description: 'Combates 1v1 intensos empunhando heróis, armas e equipamentos refinados.',
     accentColor: '#EC4899',
+    bannerPosition: 'center 10%',
   },
   {
     id: 'vanguard',
@@ -455,15 +457,6 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/cyberpunk.jpg',
     description: 'Corporações contra hackers nas sombras de metrópoles futuristas.',
     accentColor: '#06B6D4',
-  },
-  {
-    id: 'universal',
-    name: 'Universal / Acessórios',
-    badge: 'Multijogos',
-    icon: '🌐',
-    bannerUrl: '/games/universal.jpg',
-    description: 'Shields, toploaders, pastas, playmats e acessórios para todos os card games.',
-    accentColor: '#64748B',
   },
 ];
 

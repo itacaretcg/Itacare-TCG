@@ -42,39 +42,72 @@ export default function GameSets() {
   }, []);
 
   // Garante que o jogo selecionado seja válido; padrão 'pokemon'
-  const activeGameId = useMemo(() => {
-    if (!urlGame) return 'pokemon';
-    const match = TCG_SHOWCASE.find((g) => g.id.toLowerCase() === urlGame.toLowerCase());
-    return match ? match.id : urlGame.toLowerCase();
+  // Suporta também URLs com sub-jogos (ex: dbsmasters -> Dragon Ball Super com Masters selecionado)
+  const activeGameMeta = useMemo(() => {
+    if (!urlGame) return TCG_SHOWCASE[0];
+    const lower = urlGame.toLowerCase();
+    const direct = TCG_SHOWCASE.find((g) => g.id.toLowerCase() === lower);
+    if (direct) return direct;
+    const parent = TCG_SHOWCASE.find((g) =>
+      g.subGames?.some((sg) => sg.id.toLowerCase() === lower)
+    );
+    if (parent) return parent;
+
+    return {
+      id: lower,
+      name: lower.toUpperCase(),
+      icon: '🃏',
+      badge: 'TCG',
+      bannerUrl: '',
+      description: 'Coleções e expansões oficiais.',
+      accentColor: '#3B82F6',
+    };
   }, [urlGame]);
 
-  const activeGameMeta = useMemo(() => {
-    return (
-      TCG_SHOWCASE.find((g) => g.id === activeGameId) || {
-        id: activeGameId,
-        name: activeGameId.toUpperCase(),
-        icon: '🃏',
-        badge: 'TCG',
-        bannerUrl: '',
-        description: 'Coleções e expansões oficiais.',
-        accentColor: '#3B82F6',
-      }
-    );
-  }, [activeGameId]);
+  const activeGameId = activeGameMeta.id;
+
+  const [selectedSubGame, setSelectedSubGame] = useState<string | null>(() => {
+    if (!urlGame) return null;
+    const lower = urlGame.toLowerCase();
+    const isSub = activeGameMeta.subGames?.find((sg) => sg.id.toLowerCase() === lower);
+    if (isSub) return isSub.id;
+    return activeGameMeta.subGames && activeGameMeta.subGames.length > 0
+      ? activeGameMeta.subGames[0].id
+      : null;
+  });
+
+  // Atualiza sub-jogo ao navegar entre jogos diferentes
+  useEffect(() => {
+    if (activeGameMeta.subGames && activeGameMeta.subGames.length > 0) {
+      const lower = urlGame?.toLowerCase();
+      const match = activeGameMeta.subGames.find((sg) => sg.id.toLowerCase() === lower);
+      setSelectedSubGame(match ? match.id : activeGameMeta.subGames[0].id);
+    } else {
+      setSelectedSubGame(null);
+    }
+  }, [activeGameMeta, urlGame]);
+
+  const effectiveGameId = selectedSubGame || activeGameId;
+  const currentSubGame = useMemo(() => {
+    return activeGameMeta.subGames?.find((sg) => sg.id === effectiveGameId);
+  }, [activeGameMeta, effectiveGameId]);
+
+  const heroBannerUrl = currentSubGame?.bannerUrl || activeGameMeta.bannerUrl;
+  const heroBannerPosition = currentSubGame?.bannerPosition || activeGameMeta.bannerPosition;
 
   const [sets, setSets] = useState<PokemonEditionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Busca as coleções do jogo ativo
+  // Busca as coleções do jogo ativo ou do sub-jogo selecionado
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
 
     api
-      .searchSets('', activeGameId)
+      .searchSets('', effectiveGameId)
       .then((res) => {
         if (!cancelled) {
           setSets(res.items || []);
@@ -95,7 +128,7 @@ export default function GameSets() {
     return () => {
       cancelled = true;
     };
-  }, [activeGameId]);
+  }, [effectiveGameId]);
 
   // Filtra por termo de busca localmente com resposta instantânea
   const filteredSets = useMemo(() => {
@@ -164,13 +197,13 @@ export default function GameSets() {
 
       {/* Header do Jogo Ativo */}
       <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
-        {activeGameMeta.bannerUrl && (
+        {heroBannerUrl && (
           <div className="game-sets-hero-bg">
             <img
-              src={activeGameMeta.bannerUrl}
+              src={heroBannerUrl}
               alt={activeGameMeta.name}
               className="game-sets-hero-img"
-              style={activeGameMeta.bannerPosition ? { objectPosition: activeGameMeta.bannerPosition } : undefined}
+              style={heroBannerPosition ? { objectPosition: heroBannerPosition } : undefined}
               onError={(e) => {
                 // Se a imagem falhar por qualquer motivo, oculta suavemente
                 e.currentTarget.style.display = 'none';
@@ -183,10 +216,11 @@ export default function GameSets() {
         <div className="game-sets-hero-content">
           <div className="game-sets-hero-badge">
             <span className="game-sets-hero-icon" aria-hidden>{activeGameMeta.icon}</span>
-            <span>{activeGameMeta.badge || 'TCG'}</span>
+            <span>{currentSubGame?.badge || activeGameMeta.badge || 'TCG'}</span>
           </div>
           <h1 className="game-sets-hero-title">
             Sets e Coleções de {activeGameMeta.name}
+            {currentSubGame ? ` · ${currentSubGame.name}` : ''}
           </h1>
           <p className="game-sets-hero-subtitle">
             {loading
@@ -195,6 +229,35 @@ export default function GameSets() {
           </p>
         </div>
       </div>
+
+      {/* Sub-abas de modalidade / versão para jogos unificados (Dragon Ball Super, Star Wars) */}
+      {activeGameMeta.subGames && activeGameMeta.subGames.length > 0 && (
+        <div className="game-sub-tabs-wrapper">
+          <span className="game-sub-tabs-label">Formato / Versão:</span>
+          <div className="game-sub-tabs" role="tablist" aria-label={`Formatos de ${activeGameMeta.name}`}>
+            {activeGameMeta.subGames.map((sg) => {
+              const isSelected = effectiveGameId === sg.id;
+              return (
+                <button
+                  key={sg.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`game-sub-tab-pill ${isSelected ? 'active' : ''}`}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedSubGame(sg.id);
+                  }}
+                  style={isSelected ? ({ ['--sub-accent' as string]: activeGameMeta.accentColor } as React.CSSProperties) : undefined}
+                >
+                  <span className="game-sub-tab-dot" aria-hidden>●</span>
+                  <span className="game-sub-tab-name">{sg.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Barra de Filtro de Busca */}
       <div className="game-sets-toolbar">
@@ -363,7 +426,7 @@ export default function GameSets() {
                     </Link>
 
                     <Link
-                      to={`/produtos?game=${activeGameId}&q=${encodeURIComponent(displayName)}`}
+                      to={`/produtos?game=${effectiveGameId}&q=${encodeURIComponent(displayName)}`}
                       className="game-set-btn-secondary"
                       title="Ver anúncios à venda desta coleção"
                     >
