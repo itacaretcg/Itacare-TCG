@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { searchTcgCards, resolveTcgCardById } from '../src/tcg/registry.js';
+import { getSetsForGame } from '../src/setCatalog.js';
 import { TOP_GAMES, EXTENDED_GAMES, GAME_IDS } from '../src/data.js';
 
 test('searchTcgCards accepts game parameter and returns array', async () => {
@@ -67,4 +68,11 @@ test('Games catalog exports consistent list of games', () => {
   assert.ok(EXTENDED_GAMES.length >= 10);
   assert.ok(GAME_IDS.length >= TOP_GAMES.length + EXTENDED_GAMES.length);
   assert.ok(GAME_IDS.includes('universal'));
+});
+
+test('getSetsForGame returns empty array for invalid/unknown game', async () => {
+  const invalidSets = await getSetsForGame('udsdgfgb');
+  assert.equal(invalidSets.length, 0);
+  const anotherInvalid = await getSetsForGame('nonexistent_game_xyz');
+  assert.equal(anotherInvalid.length, 0);
 });

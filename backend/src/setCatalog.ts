@@ -1,4 +1,5 @@
 import { mypApiGet } from './mypCards.js';
+import { GAME_IDS } from './data.js';
 
 export type PokemonEditionSummary = {
   id: string;
@@ -427,6 +428,11 @@ export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEdit
   const normGame = (game || 'pokemon').toLowerCase().trim();
   const term = q.trim().toLowerCase();
 
+  // Se o jogo for desconhecido/inválido, não tenta buscar nem retorna nada
+  if (normGame !== 'pokemon' && !(GAME_IDS as readonly string[]).includes(normGame)) {
+    return [];
+  }
+
   if (['onepiece', 'dbsfusion', 'dbsmasters', 'gundam'].includes(normGame)) {
     const { getLocalCatalogSets } = await import('./tcg/localCatalog.js');
     const sets = getLocalCatalogSets(normGame);
@@ -520,9 +526,11 @@ export async function getSetsForGame(game = 'pokemon', q = ''): Promise<GameEdit
       if (!term) return sets.slice(0, 50);
       return sets.filter((s) => s.name.toLowerCase().includes(term) || (s.code && s.code.toLowerCase().includes(term))).slice(0, 50);
     }
+
+    return [];
   }
 
-  // Pokémon (default)
+  // Pokémon (apenas quando normGame === 'pokemon')
   const pkmnSets = await searchSets(term);
   return pkmnSets.map((s) => ({
     ...s,

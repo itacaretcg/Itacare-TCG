@@ -53,20 +53,14 @@ export default function GameSets() {
     );
     if (parent) return parent;
 
-    return {
-      id: lower,
-      name: lower.toUpperCase(),
-      icon: '🃏',
-      badge: 'TCG',
-      bannerUrl: '',
-      description: 'Coleções e expansões oficiais.',
-      accentColor: '#3B82F6',
-    };
+    // Se o jogo não existe na lista oficial de TCGs, retorna null (não inventa jogo fantasma)
+    return null;
   }, [urlGame]);
 
-  const activeGameId = activeGameMeta.id;
+  const activeGameId = activeGameMeta?.id || '';
 
   const [selectedSubGame, setSelectedSubGame] = useState<string | null>(() => {
+    if (!activeGameMeta) return null;
     if (!urlGame) return null;
     const lower = urlGame.toLowerCase();
     const isSub = activeGameMeta.subGames?.find((sg) => sg.id.toLowerCase() === lower);
@@ -78,6 +72,10 @@ export default function GameSets() {
 
   // Atualiza sub-jogo ao navegar entre jogos diferentes
   useEffect(() => {
+    if (!activeGameMeta) {
+      setSelectedSubGame(null);
+      return;
+    }
     if (activeGameMeta.subGames && activeGameMeta.subGames.length > 0) {
       const lower = urlGame?.toLowerCase();
       const match = activeGameMeta.subGames.find((sg) => sg.id.toLowerCase() === lower);
@@ -89,11 +87,11 @@ export default function GameSets() {
 
   const effectiveGameId = selectedSubGame || activeGameId;
   const currentSubGame = useMemo(() => {
-    return activeGameMeta.subGames?.find((sg) => sg.id === effectiveGameId);
+    return activeGameMeta?.subGames?.find((sg) => sg.id === effectiveGameId);
   }, [activeGameMeta, effectiveGameId]);
 
-  const heroBannerUrl = currentSubGame?.bannerUrl || activeGameMeta.bannerUrl;
-  const heroBannerPosition = currentSubGame?.bannerPosition || activeGameMeta.bannerPosition;
+  const heroBannerUrl = currentSubGame?.bannerUrl || activeGameMeta?.bannerUrl;
+  const heroBannerPosition = currentSubGame?.bannerPosition || activeGameMeta?.bannerPosition;
 
   const [sets, setSets] = useState<PokemonEditionSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +100,13 @@ export default function GameSets() {
 
   // Busca as coleções do jogo ativo ou do sub-jogo selecionado
   useEffect(() => {
+    if (!activeGameMeta) {
+      setSets([]);
+      setLoading(false);
+      setError('');
+      return;
+    }
+
     let cancelled = false;
     setLoading(true);
     setError('');
@@ -128,7 +133,7 @@ export default function GameSets() {
     return () => {
       cancelled = true;
     };
-  }, [effectiveGameId]);
+  }, [activeGameMeta, effectiveGameId]);
 
   // Filtra por termo de busca localmente com resposta instantânea
   const filteredSets = useMemo(() => {
@@ -195,8 +200,33 @@ export default function GameSets() {
         </div>
       </nav>
 
-      {/* Header do Jogo Ativo */}
-      <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
+      {/* Se o jogo for inválido / inexistente na URL */}
+      {!activeGameMeta ? (
+        <div className="no-offers-banner card" style={{ marginTop: '1.5rem' }}>
+          <div className="no-offers-art">
+            <img src="/logo.png" alt="Lugia Itacaré TCG" className="no-offers-mascot" />
+          </div>
+          <div className="no-offers-body">
+            <span className="no-offers-badge">Jogo não encontrado</span>
+            <h2>Card Game não encontrado</h2>
+            <p>
+              Não encontramos nenhum TCG oficial cadastrado com o endereço <strong>"{urlGame}"</strong>.
+              Navegue pelos 21 card games oficiais na barra acima ou explore as coleções de Pokémon TCG.
+            </p>
+            <div className="no-offers-btns" style={{ marginTop: '1.25rem' }}>
+              <Link to="/colecoes/pokemon" className="btn btn-gold btn-lg">
+                ⚡ Ver coleções de Pokémon TCG
+              </Link>
+              <Link to="/" className="btn btn-outline">
+                Voltar ao Início
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Header do Jogo Ativo */}
+          <div className="game-sets-hero" style={{ ['--accent' as string]: activeGameMeta.accentColor }}>
         {heroBannerUrl && (
           <div className="game-sets-hero-bg">
             <img
@@ -438,6 +468,8 @@ export default function GameSets() {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );
