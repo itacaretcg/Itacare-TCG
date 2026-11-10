@@ -272,6 +272,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/yugioh.jpg',
     description: 'Invoque monstros, ative mágicas e armadilhas no auge da emoção dos duelos.',
     accentColor: '#A855F7',
+    bannerPosition: 'center 12%',
   },
   {
     id: 'magic',

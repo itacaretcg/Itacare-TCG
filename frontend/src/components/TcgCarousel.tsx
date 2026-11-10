@@ -122,6 +122,7 @@ export default function TcgCarousel() {
                   alt={item.name}
                   loading="lazy"
                   className="tcg-card-img"
+                  style={item.bannerPosition ? { objectPosition: item.bannerPosition } : undefined}
                   onError={(e) => {
                     // Fallback visual caso a imagem não carregue
                     e.currentTarget.style.display = 'none';
