@@ -5290,7 +5290,7 @@ tr.empty-row td,
   font-size: 1.05rem;
 }
 
-/* Hero / Header do Jogo - A imagem cobre todo o header com iluminação nítida */
+/* Hero / Header do Jogo - A imagem cobre todo o header com proporção e enquadramento ideal */
 .game-sets-hero {
   position: relative;
   border-radius: 1.15rem;
@@ -5299,9 +5299,9 @@ tr.empty-row td,
   margin-bottom: 1.75rem;
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.4);
-  height: 220px;
-  min-height: 200px;
-  max-height: 250px;
+  height: clamp(240px, 25vw, 280px);
+  min-height: 230px;
+  max-height: 290px;
   display: flex;
   align-items: center;
 }
@@ -5317,7 +5317,7 @@ tr.empty-row td,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 30%;
+  object-position: center 50%;
   filter: brightness(1) contrast(1.05);
   display: block;
 }

@@ -241,6 +241,7 @@ export type TcgShowcaseItem = {
   bannerUrl: string;
   description: string;
   accentColor: string;
+  bannerPosition?: string;
 };
 
 export const TCG_SHOWCASE: TcgShowcaseItem[] = [
@@ -252,6 +253,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/pokemon.webp',
     description: 'Cartas avulsas, boosters e coleções completas da franquia mais amada.',
     accentColor: '#F59E0B',
+    bannerPosition: 'center 60%',
   },
   {
     id: 'onepiece',

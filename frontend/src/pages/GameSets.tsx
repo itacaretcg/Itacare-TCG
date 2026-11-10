@@ -170,6 +170,7 @@ export default function GameSets() {
               src={activeGameMeta.bannerUrl}
               alt={activeGameMeta.name}
               className="game-sets-hero-img"
+              style={activeGameMeta.bannerPosition ? { objectPosition: activeGameMeta.bannerPosition } : undefined}
               onError={(e) => {
                 // Se a imagem falhar por qualquer motivo, oculta suavemente
                 e.currentTarget.style.display = 'none';
