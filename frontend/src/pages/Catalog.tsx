@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, type CardType, type Condition, type Product, type ProductPage } from '../lib/api';
 import ProductCard, { ProductRow } from '../components/ProductCard';
@@ -39,6 +39,24 @@ export default function Catalog() {
   const [facets, setFacets] = useState(EMPTY_FACETS);
   const [view, setView] = useState<View>('grid');
 
+  const tcgScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollTcgLeft, setCanScrollTcgLeft] = useState(false);
+  const [canScrollTcgRight, setCanScrollTcgRight] = useState(true);
+
+  const checkTcgScroll = () => {
+    const el = tcgScrollRef.current;
+    if (!el) return;
+    setCanScrollTcgLeft(el.scrollLeft > 6);
+    setCanScrollTcgRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 6);
+  };
+
+  const scrollTcgTabs = (direction: 'left' | 'right') => {
+    const el = tcgScrollRef.current;
+    if (!el) return;
+    const amount = Math.max(220, Math.floor(el.clientWidth * 0.6));
+    el.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'smooth' });
+  };
+
   const q = params.get('q') ?? '';
   const game = params.get('game') ?? '';
   const category = params.get('category') ?? '';
@@ -76,6 +94,30 @@ export default function Catalog() {
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
   }, [q, game, category, type, condition, sort, minPrice, maxPrice, page]);
+
+  useEffect(() => {
+    const el = tcgScrollRef.current;
+    if (!el) return;
+    checkTcgScroll();
+    const frame = requestAnimationFrame(checkTcgScroll);
+    el.addEventListener('scroll', checkTcgScroll, { passive: true });
+    window.addEventListener('resize', checkTcgScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', checkTcgScroll);
+      window.removeEventListener('resize', checkTcgScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!game) return;
+    const el = tcgScrollRef.current;
+    if (!el) return;
+    const activePill = el.querySelector<HTMLElement>('.catalog-tcg-pill.is-active, .catalog-tcg-more-select.is-active');
+    if (activePill) {
+      activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [game]);
 
   const setFilter = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -117,40 +159,72 @@ export default function Catalog() {
         subtitle="Cartas, boosters, boxes e acessórios de vendedores de Itacaré e região."
       />
 
-      {/* Barra de Filtro de Card Games (Multi-TCG) */}
+      {/* Barra de Filtro de Card Games (Multi-TCG) com rolagem e setas */}
       <div className="catalog-tcg-filter-bar">
-        <div className="catalog-tcg-pills" role="tablist" aria-label="Filtrar por jogo">
+        <div className="catalog-tcg-wrapper">
           <button
             type="button"
-            className={`catalog-tcg-pill ${!game ? 'is-active' : ''}`}
-            onClick={() => setFilter({ game: '' })}
+            className="catalog-tcg-nav-btn prev"
+            onClick={() => scrollTcgTabs('left')}
+            disabled={!canScrollTcgLeft}
+            aria-label="Rolar card games para a esquerda"
           >
-            ⚡ Todos os TCGs
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
           </button>
-          {TOP_GAMES.map((g) => (
+
+          <div
+            ref={tcgScrollRef}
+            className="catalog-tcg-pills"
+            role="tablist"
+            aria-label="Filtrar por jogo"
+            onScroll={checkTcgScroll}
+          >
             <button
-              key={g.id}
               type="button"
-              className={`catalog-tcg-pill ${game === g.id ? 'is-active' : ''}`}
-              onClick={() => setFilter({ game: game === g.id ? '' : g.id })}
+              className={`catalog-tcg-pill ${!game ? 'is-active' : ''}`}
+              onClick={() => setFilter({ game: '' })}
             >
-              <span className="tcg-pill-icon">{g.icon}</span>
-              <span>{g.label}</span>
+              ⚡ Todos os TCGs
             </button>
-          ))}
-          <div className="catalog-tcg-more-wrap">
-            <select
-              aria-label="Mais jogos"
-              className={`catalog-tcg-more-select ${EXTENDED_GAMES.some((eg) => eg.id === game) ? 'is-active' : ''}`}
-              value={EXTENDED_GAMES.some((eg) => eg.id === game) ? game : ''}
-              onChange={(e) => setFilter({ game: e.target.value })}
-            >
-              <option value="">Mais TCGs…</option>
-              {EXTENDED_GAMES.map((eg) => (
-                <option key={eg.id} value={eg.id}>{eg.label}</option>
-              ))}
-            </select>
+            {TOP_GAMES.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={`catalog-tcg-pill ${game === g.id ? 'is-active' : ''}`}
+                onClick={() => setFilter({ game: game === g.id ? '' : g.id })}
+              >
+                <span className="tcg-pill-icon">{g.icon}</span>
+                <span>{g.label}</span>
+              </button>
+            ))}
+            <div className="catalog-tcg-more-wrap">
+              <select
+                aria-label="Mais jogos"
+                className={`catalog-tcg-more-select ${EXTENDED_GAMES.some((eg) => eg.id === game) ? 'is-active' : ''}`}
+                value={EXTENDED_GAMES.some((eg) => eg.id === game) ? game : ''}
+                onChange={(e) => setFilter({ game: e.target.value })}
+              >
+                <option value="">Mais TCGs…</option>
+                {EXTENDED_GAMES.map((eg) => (
+                  <option key={eg.id} value={eg.id}>{eg.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="catalog-tcg-nav-btn next"
+            onClick={() => scrollTcgTabs('right')}
+            disabled={!canScrollTcgRight}
+            aria-label="Rolar card games para a direita"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
         </div>
       </div>
 
