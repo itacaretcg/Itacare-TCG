@@ -263,6 +263,7 @@ export const TCG_SHOWCASE: TcgShowcaseItem[] = [
     bannerUrl: '/games/onepiece.jpeg',
     description: 'Embarque na Grand Line com os líderes e piratas do universo de Eiichiro Oda.',
     accentColor: '#EF4444',
+    bannerPosition: 'center 18%',
   },
   {
     id: 'yugioh',
