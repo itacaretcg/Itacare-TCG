@@ -69,6 +69,20 @@ export function loadCatalog(game: string): LocalCatalogCard[] {
   }
 }
 
+// Sets não lançados ou com 100% das imagens indisponíveis/bloqueadas no CDN externo
+const EXCLUDED_SETS = new Set([
+  'The Dominance of God',
+  'The Time of Battle Release Event Cards',
+  'Impact Beyond Dimensions Release Event',
+  'Three Glorious Fighters Release Event',
+  'Fearsome Rivals Release Event',
+  'Prismatic Clash Release Event',
+  'Rise of the Unison Warrior (2nd Edition)',
+  'Vermilion Bloodline (2nd Edition)',
+  'Vermilion Bloodline Pre-Release Cards',
+  'Vicious Rejuvenation Pre-Release Cards',
+]);
+
 export function getLocalCatalogSets(game: string): Array<{
   id: string;
   name: string;
@@ -89,7 +103,7 @@ export function getLocalCatalogSets(game: string): Array<{
   }>();
 
   for (const c of cards) {
-    if (!c.set) continue;
+    if (!c.set || EXCLUDED_SETS.has(c.set)) continue;
     const existing = map.get(c.set);
     if (existing) {
       existing.totalCards++;
@@ -105,17 +119,19 @@ export function getLocalCatalogSets(game: string): Array<{
     }
   }
 
-  return Array.from(map.values()).map((s) => ({
-    id: `${game}:${s.name}`,
-    name: s.name,
-    namePt: s.name,
-    nameEn: s.name,
-    code: s.code,
-    totalCards: s.totalCards,
-    setRef: `${game}:${s.name}`,
-    logoUrl: s.logoUrl,
-    game,
-  }));
+  return Array.from(map.values())
+    .filter((s) => !EXCLUDED_SETS.has(s.name) && s.totalCards > 0)
+    .map((s) => ({
+      id: `${game}:${s.name}`,
+      name: s.name,
+      namePt: s.name,
+      nameEn: s.name,
+      code: s.code,
+      totalCards: s.totalCards,
+      setRef: `${game}:${s.name}`,
+      logoUrl: s.logoUrl,
+      game,
+    }));
 }
 
 export function getCardsBySetFromCatalog(game: string, setName: string): CardSearchResult[] {

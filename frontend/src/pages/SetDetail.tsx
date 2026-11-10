@@ -110,7 +110,15 @@ export default function SetDetail() {
                             return;
                           }
                         }
-                        img.style.opacity = '0.35';
+                        if (!img.dataset.triedBandai && (c.game === 'onepiece' || (c.id && c.id.startsWith('onepiece:')) || (c.number && /^[A-Z0-9]+-[0-9]+/i.test(c.number.trim())))) {
+                          img.dataset.triedBandai = 'true';
+                          const cleanNum = (c.number || '').trim().split(' ')[0].split('(')[0].trim().toUpperCase();
+                          if (cleanNum) {
+                            img.src = `https://en.onepiece-cardgame.com/images/cardlist/card/${cleanNum}.png`;
+                            return;
+                          }
+                        }
+                        img.style.display = 'none';
                       }}
                     />
                     {c.rarity !== 'common' && <span className={`rarity-tag ${RARITY_CLASS[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>}

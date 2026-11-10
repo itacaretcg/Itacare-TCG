@@ -8,6 +8,41 @@ import {
   type TcgShowcaseItem,
 } from '../lib/api';
 
+function GameSetMedia({
+  logo,
+  displayName,
+  gameIcon,
+  gameCode,
+}: {
+  logo?: string | null;
+  displayName: string;
+  gameIcon: string;
+  gameCode: string;
+}) {
+  const [hasError, setHasError] = useState(false);
+
+  if (logo && !hasError) {
+    return (
+      <div className="game-set-logo-wrap">
+        <img
+          src={logo}
+          alt={displayName}
+          loading="lazy"
+          className="game-set-logo-img"
+          onError={() => setHasError(true)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="game-set-fallback-art">
+      <span className="game-set-fallback-icon">{gameIcon}</span>
+      <span className="game-set-fallback-code">{gameCode}</span>
+    </div>
+  );
+}
+
 export default function GameSets() {
   const { game: urlGame } = useParams<{ game?: string }>();
   const navigate = useNavigate();
@@ -394,24 +429,12 @@ export default function GameSets() {
                   className="game-set-card-media"
                   aria-label={`Ver cartas de ${displayName}`}
                 >
-                  {logo ? (
-                    <div className="game-set-logo-wrap">
-                      <img
-                        src={logo}
-                        alt={displayName}
-                        loading="lazy"
-                        className="game-set-logo-img"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div className="game-set-fallback-art">
-                      <span className="game-set-fallback-icon">{activeGameMeta.icon}</span>
-                      <span className="game-set-fallback-code">{s.code || activeGameMeta.id.toUpperCase()}</span>
-                    </div>
-                  )}
+                  <GameSetMedia
+                    logo={logo}
+                    displayName={displayName}
+                    gameIcon={activeGameMeta.icon}
+                    gameCode={s.code || activeGameMeta.id.toUpperCase()}
+                  />
 
                   {s.code && (
                     <span className="game-set-code-badge">

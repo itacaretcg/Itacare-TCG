@@ -13,13 +13,13 @@ test('getSetsForGame returns sets for different TCGs', async () => {
   assert.ok(Array.isArray(opSets));
   assert.ok(opSets.length > 0);
   assert.equal(opSets[0]?.game, 'onepiece');
-  assert.ok(opSets.some((s) => s.name.includes('The Dominance of God') || s.name.includes('Warriors')));
+  assert.ok(opSets.some((s) => s.name.includes('Romance Dawn') || s.name.includes('Warriors')));
 });
 
 test('searchCardsBySet handles onepiece sets from local catalog', async () => {
-  const res = await searchCardsBySet('onepiece:The Dominance of God', 1, 10);
+  const res = await searchCardsBySet('onepiece:Romance Dawn', 1, 10);
   assert.ok(res);
-  assert.equal(res.setName, 'The Dominance of God');
+  assert.equal(res.setName, 'Romance Dawn');
   assert.ok(res.total > 0);
   assert.ok(res.items.length > 0);
   assert.equal(res.items[0]?.game, 'onepiece');
