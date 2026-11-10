@@ -41,7 +41,7 @@ import SetFullPageEditor from '../components/SetFullPageEditor';
 import ImageZoom from '../components/ImageZoom';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
-import { CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -1002,6 +1002,7 @@ export default function SellerDashboard() {
   const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
   const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'anuncios' | null>('anuncios');
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
@@ -1068,8 +1069,64 @@ export default function SellerDashboard() {
         right={<SellerLogo seller={seller} onSaved={setSeller} />}
       />
 
+      {/* Abas centralizadas de ações e gestão de anúncios */}
+      <nav className="seller-dash-tabs" aria-label="Ações do vendedor">
+        <button
+          type="button"
+          className="seller-dash-tab"
+          onClick={() => setEditing('new')}
+        >
+          <PlusIcon /> Novo anúncio
+        </button>
+
+        <button
+          type="button"
+          className="seller-dash-tab"
+          onClick={() => {
+            setEditingSetProduct(null);
+            setSetFullPageEditorOpen(true);
+          }}
+          title="Cadastrar um set completo oficial como produto único para venda"
+        >
+          <TagIcon /> Vender set completo
+        </button>
+
+        <button
+          type="button"
+          className="seller-dash-tab"
+          onClick={() => setBulkOpen(true)}
+          title="Cadastrar cartas avulsas em lote"
+        >
+          <GridIcon /> Cadastrar em lote
+        </button>
+
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'anuncios' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((prev) => (prev === 'anuncios' ? null : 'anuncios'))}
+          aria-expanded={activeTab === 'anuncios'}
+        >
+          <CardsIcon /> Meus anúncios <span className="seller-tab-count">({products.length})</span>
+        </button>
+      </nav>
+
       <div className="stats seller-stats">
-        <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{active}</strong></div>
+        <div
+          className={`stat ${activeTab === 'anuncios' ? 'is-clickable is-active' : 'is-clickable'}`}
+          onClick={() => setActiveTab('anuncios')}
+          title="Clique para ver seus produtos"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setActiveTab('anuncios');
+            }
+          }}
+        >
+          <span className="stat-head">Produtos ativos</span>
+          <strong>{active}</strong>
+        </div>
         <div className="stat"><span className="stat-head">Aguardando aprovação</span><strong>{pending}</strong></div>
         <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
         <div className="stat">
@@ -1080,6 +1137,57 @@ export default function SellerDashboard() {
       </div>
 
       <div className="seller-dash">
+        {/* Painel Meus Anúncios posicionado logo abaixo dos 4 cards quando a aba estiver ativa */}
+        {activeTab === 'anuncios' && (
+          <div className="panel seller-my-products-panel">
+            <div className="panel-head">
+              <div className="seller-products-head-title">
+                <CardsIcon />
+                <h3>Meus anúncios</h3>
+                <span className="seller-tab-count">{products.length} {products.length === 1 ? 'item' : 'itens'}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setActiveTab(null)}
+                title="Recolher lista de anúncios"
+                aria-label="Recolher anúncios"
+              >
+                ✕ Fechar
+              </button>
+            </div>
+            {notice && <p className="success">{notice}</p>}
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Produto</th><th>Preço</th><th>Estoque</th><th>Vendidos</th><th>Status</th><th>Ação</th></tr>
+                </thead>
+                <tbody>
+                  {products.map((p) => (
+                    <ProductRow
+                      key={p.id}
+                      product={p}
+                      onEdit={() => {
+                        if (p.category === 'set') {
+                          setEditingSetProduct(p);
+                          setSetFullPageEditorOpen(true);
+                        } else {
+                          setEditing(p);
+                        }
+                      }}
+                      onDelete={() => {
+                        setDeleteError('');
+                        setDeleteTarget(p);
+                      }}
+                    />
+                  ))}
+                  {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         <SalesPanel />
 
         <div className="seller-dash-row">
@@ -1087,60 +1195,6 @@ export default function SellerDashboard() {
           <div className="seller-dash-col">
             <StoreNamePanel seller={seller} onSaved={setSeller} />
             <PixSettingsPanel seller={seller} onSaved={setSeller} />
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-head">
-            <h3>Meus anúncios</h3>
-            <div className="panel-head-actions">
-              <button
-                type="button"
-                className="btn btn-gold admin-add"
-                onClick={() => {
-                  setEditingSetProduct(null);
-                  setSetFullPageEditorOpen(true);
-                }}
-                title="Cadastrar um set completo oficial como produto único para venda"
-              >
-                <TagIcon /> + Vender set completo
-              </button>
-              <button type="button" className="btn btn-outline admin-add" onClick={() => setBulkOpen(true)}>
-                <GridIcon /> Cadastrar em lote
-              </button>
-              <button type="button" className="btn btn-blue admin-add" onClick={() => setEditing('new')}>
-                <PlusIcon /> Novo anúncio
-              </button>
-            </div>
-          </div>
-          {notice && <p className="success">{notice}</p>}
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Produto</th><th>Preço</th><th>Estoque</th><th>Vendidos</th><th>Status</th><th>Ação</th></tr>
-              </thead>
-              <tbody>
-                {products.map((p) => (
-                  <ProductRow
-                    key={p.id}
-                    product={p}
-                    onEdit={() => {
-                      if (p.category === 'set') {
-                        setEditingSetProduct(p);
-                        setSetFullPageEditorOpen(true);
-                      } else {
-                        setEditing(p);
-                      }
-                    }}
-                    onDelete={() => {
-                      setDeleteError('');
-                      setDeleteTarget(p);
-                    }}
-                  />
-                ))}
-                {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
-              </tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -1199,6 +1253,7 @@ export default function SellerDashboard() {
             const isNew = editing === 'new';
             setEditing(null);
             load();
+            setActiveTab('anuncios');
             if (!isNew) setNotice(`"${saved.name}" atualizado.`);
             else setNotice(saved.status === 'pendente' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" publicado.`);
           }}
@@ -1217,6 +1272,7 @@ export default function SellerDashboard() {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
             load();
+            setActiveTab('anuncios');
             setNotice(
               saved.status === 'pendente'
                 ? `"${saved.name}" enviado para aprovação.`
@@ -1231,6 +1287,7 @@ export default function SellerDashboard() {
           onClose={() => setBulkOpen(false)}
           onDone={(result) => {
             load();
+            setActiveTab('anuncios');
             if (result.errors.length === 0) setBulkOpen(false);
             setNotice(
               result.created.length === 0
