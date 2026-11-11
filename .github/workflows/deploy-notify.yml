@@ -65,7 +65,7 @@ jobs:
         env:
           ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
           ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
-          ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
+          INFRA_GROUP_JID: ${{ secrets.INFRA_GROUP_JID || '120363431405993015@g.us' }}
         run: |
           node backend/scripts/notify-deploy.js --success
 
@@ -74,7 +74,7 @@ jobs:
         env:
           ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
           ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
-          ADMIN_WHATSAPP: ${{ secrets.ADMIN_WHATSAPP || '5573988101043,5573991723033' }}
+          INFRA_GROUP_JID: ${{ secrets.INFRA_GROUP_JID || '120363431405993015@g.us' }}
         run: |
           node backend/scripts/notify-deploy.js --failure
 
