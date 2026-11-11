@@ -23,7 +23,8 @@ export interface SecurityAnomalyEvent {
 const APP_NAME = 'Itacaré TCG';
 const OPEN_SQUAD_URL = () => process.env.OPEN_SQUAD_URL || 'https://office.alphalabs.fyi';
 const API_BASE_URL = () => process.env.API_BASE_URL || 'https://itacaretcg.com.br';
-const DEV_PHONE = () => process.env.DEV_WHATSAPP || process.env.ADMIN_WHATSAPP || '';
+const DEFAULT_SECURITY_GROUP_JID = '120363431929124750@g.us';
+const DEV_PHONE = () => process.env.SECURITY_GROUP_JID || DEFAULT_SECURITY_GROUP_JID;
 
 const alertCooldowns = new Map<string, number>();
 const COOLDOWN_MS = 2 * 60 * 1000;
@@ -92,13 +93,14 @@ export async function reportSecurityAnomaly(event: SecurityAnomalyEvent): Promis
         `_Fallback local Sentinel_`,
       ].join('\n');
 
+      const target = DEV_PHONE();
       await fetch(`${zapUrl}/chat/send/text`, {
         method: 'POST',
         headers: {
-          token: process.env.ZAP_TOKEN,
+          token: process.env.ZAP_TOKEN || 'himura',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ Phone: DEV_PHONE().replace(/\D/g, ''), Body: msg }),
+        body: JSON.stringify({ Phone: target, Body: msg }),
         signal: AbortSignal.timeout(5000),
       });
     } catch (_) {}
