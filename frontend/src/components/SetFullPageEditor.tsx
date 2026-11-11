@@ -47,7 +47,12 @@ function sanitizeRarity(r?: string): Rarity {
   return 'common';
 }
 
-function getCardReferencePrice(c: CardHit, setEstValue?: number, totalCards?: number): number {
+/**
+ * Retorna o preço de referência real do card.
+ * Prioriza a média de mercado do card (marketPrice.avg) ou mínimo (marketPrice.min).
+ * Caso não haja cotação registrada no catálogo, aplica piso inteligente baseado na raridade.
+ */
+function getCardReferencePrice(c: CardHit): number {
   if (c.marketPrice?.avg && c.marketPrice.avg > 0) return c.marketPrice.avg;
   if (c.marketPrice?.min && c.marketPrice.min > 0) return c.marketPrice.min;
   const r = (c.rarity || '').toLowerCase();
@@ -55,9 +60,6 @@ function getCardReferencePrice(c: CardHit, setEstValue?: number, totalCards?: nu
   if (r.includes('ultra') || r.includes('super') || r.includes('sr') || r.includes('ex')) return 35.0;
   if (r.includes('holo') || r.includes('rare') || r.includes('r')) return 8.5;
   if (r.includes('uncommon') || r.includes('uc')) return 2.0;
-  if (setEstValue && totalCards && totalCards > 0) {
-    return Math.max(0.5, Math.round((setEstValue / totalCards) * 100) / 100);
-  }
   return 1.0;
 }
 
@@ -81,12 +83,12 @@ export default function SetFullPageEditor({
   const [loadingCards, setLoadingCards] = useState(false);
   const [unselectedCardIds, setUnselectedCardIds] = useState<Set<string>>(new Set());
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
-  const [estimatedSetValue, setEstimatedSetValue] = useState<number | undefined>(undefined);
   const [cardFilter, setCardFilter] = useState('');
 
   // Form values
   const [name, setName] = useState(initialProduct?.name || '');
   const [price, setPrice] = useState(initialProduct?.price || 0);
+  const [isPriceCustomized, setIsPriceCustomized] = useState(Boolean(initialProduct?.price));
   const [stock, setStock] = useState(initialProduct?.stock ?? 1);
   const [condition, setCondition] = useState<Condition>(initialProduct?.condition || 'NM');
   const [language, setLanguage] = useState<Language>((initialProduct?.cardLanguage as Language) || 'pt');
@@ -100,9 +102,21 @@ export default function SetFullPageEditor({
   const includedCardsCount = Math.max(0, (cards.length || totalCardsCount) - unselectedCardIds.size);
   const isComplete = totalCardsCount > 0 && unselectedCardIds.size === 0 && includedCardsCount === totalCardsCount;
 
-  const getCardPrice = (c: CardHit) => {
-    return getCardReferencePrice(c, estimatedSetValue, totalCardsCount);
+  // Calcula a soma real e impecável dos preços de referência das cartas inclusas
+  const calculateMarketPrice = (unselectedSet: Set<string>, cardList = cards) => {
+    let sum = 0;
+    for (const c of cardList) {
+      if (!unselectedSet.has(c.id)) {
+        sum += getCardReferencePrice(c);
+      }
+    }
+    return Math.round(sum * 100) / 100;
   };
+
+  // Cotação somada total das cartas inclusas
+  const totalMarketPrice = useMemo(() => {
+    return calculateMarketPrice(unselectedCardIds, cards);
+  }, [cards, unselectedCardIds]);
 
   // Helper para atualizar títulos e missingCards de forma consistente
   const updateTitlesAndMissing = (unselectedSet: Set<string>, cardList = cards) => {
@@ -169,10 +183,10 @@ export default function SetFullPageEditor({
           initialQtyMap[c.id] = 1;
         }
 
+        const missingSet = new Set<string>();
         // Se estiver editando e já tiver missingCards, identifica as faltantes
         if (initialProduct?.missingCards && fetched.length > 0) {
           const lower = initialProduct.missingCards.toLowerCase();
-          const missingSet = new Set<string>();
           for (const c of fetched) {
             const num = c.number.split('/')[0]?.replace(/^0+/, '') || '';
             if (num && lower.includes(num)) {
@@ -190,15 +204,10 @@ export default function SetFullPageEditor({
 
         setCardQuantities(initialQtyMap);
 
-        // Se o preço estiver 0 e não for edição de produto com preço prévio
-        if (!initialProduct?.price) {
-          let sum = 0;
-          for (const c of fetched) {
-            if (!initialProduct?.missingCards || initialQtyMap[c.id] > 0) {
-              sum += getCardReferencePrice(c, estimatedSetValue, fetched.length);
-            }
-          }
-          setPrice((prev) => (prev > 0 ? prev : Math.round(sum * 100) / 100));
+        // Se estiver criando um novo anúncio ou o usuário não tiver customizado o preço
+        if (!initialProduct?.price && !isPriceCustomized) {
+          const sum = calculateMarketPrice(missingSet, fetched);
+          setPrice(sum);
         }
       })
       .catch((err: Error) => {
@@ -213,8 +222,8 @@ export default function SetFullPageEditor({
     };
   }, [selectedSet, initialProduct]);
 
-  // Pick set handler
-  const handlePickSet = async (s: PokemonEditionSummary) => {
+  // Pick set handler: define a coleção e aguarda o carregamento das cartas reais
+  const handlePickSet = (s: PokemonEditionSummary) => {
     setSelectedSet(s);
     setIsChangingSet(false);
     const defaultName = `Set Completo: ${s.name}${s.totalCards ? ` (${s.totalCards} Cartas)` : ''}`;
@@ -223,31 +232,8 @@ export default function SetFullPageEditor({
     setUnselectedCardIds(new Set());
     setCardQuantities({});
     setMissingCards('');
-    setEstimatedSetValue(undefined);
-
-    if (typeof s.editionId === 'number' && s.editionId > 0) {
-      try {
-        const est = await api.getSetEstimate(s.editionId);
-        if (est?.setValue && est.setValue > 0) {
-          setEstimatedSetValue(est.setValue);
-          setPrice(est.setValue);
-        }
-      } catch {
-        // Opcional
-      }
-    }
+    setIsPriceCustomized(false);
   };
-
-  // Preço total dinâmico calculado com base nas cartas atualmente inclusas
-  const totalMarketPrice = useMemo(() => {
-    let sum = 0;
-    for (const c of cards) {
-      if (!unselectedCardIds.has(c.id)) {
-        sum += getCardPrice(c);
-      }
-    }
-    return Math.round(sum * 100) / 100;
-  }, [cards, unselectedCardIds, estimatedSetValue, totalCardsCount]);
 
   // Informações de cartas repetidas para cadastro automático avulso
   const excessCardsInfo = useMemo(() => {
@@ -265,31 +251,38 @@ export default function SetFullPageEditor({
     return { totalExcessUnits, cardsWithExcess };
   }, [cards, unselectedCardIds, cardQuantities]);
 
-  // Alterna inclusão da carta e recalcula preço ao vivo
+  // Alterna inclusão da carta e recalcula preço ao vivo de forma inteligente
   const toggleCard = (cardId: string) => {
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardPrice(card) : 0;
+    const cardPrice = card ? getCardReferencePrice(card) : 0;
     const isCurrentlyInc = !unselectedCardIds.has(cardId);
 
-    setUnselectedCardIds((prev) => {
-      const next = new Set(prev);
-      if (isCurrentlyInc) {
-        next.add(cardId);
-      } else {
-        next.delete(cardId);
-      }
-      updateTitlesAndMissing(next);
-      return next;
-    });
+    const next = new Set(unselectedCardIds);
+    if (isCurrentlyInc) {
+      next.add(cardId);
+    } else {
+      next.delete(cardId);
+    }
+
+    setUnselectedCardIds(next);
+    updateTitlesAndMissing(next);
 
     if (isCurrentlyInc) {
-      // Removida do set: zera a quantidade e subtrai do preço de referência ao vivo
       setCardQuantities((prev) => ({ ...prev, [cardId]: 0 }));
-      setPrice((prev) => Math.max(0, Math.round((prev - cardPrice) * 100) / 100));
     } else {
-      // Re-adicionada ao set: restaura quantidade para ao menos 1 e soma o preço de referência
       setCardQuantities((prev) => ({ ...prev, [cardId]: Math.max(1, prev[cardId] || 1) }));
-      setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
+    }
+
+    if (!isPriceCustomized) {
+      // Recálculo exato e limpo: soma direta de todas as cartas restantes
+      setPrice(calculateMarketPrice(next));
+    } else {
+      // Ajuste proporcional quando o usuário alterou o preço manualmente
+      if (isCurrentlyInc) {
+        setPrice((prev) => Math.max(0, Math.round((prev - cardPrice) * 100) / 100));
+      } else {
+        setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
+      }
     }
   };
 
@@ -297,29 +290,35 @@ export default function SetFullPageEditor({
   const handleQuantityChange = (cardId: string, rawQty: number) => {
     const qty = Math.max(0, Math.min(99, Math.trunc(rawQty) || 0));
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardPrice(card) : 0;
+    const cardPrice = card ? getCardReferencePrice(card) : 0;
     const wasIncluded = !unselectedCardIds.has(cardId);
 
     setCardQuantities((prev) => ({ ...prev, [cardId]: qty }));
 
+    const next = new Set(unselectedCardIds);
+    let changedInclusion = false;
+
     if (qty === 0 && wasIncluded) {
-      // Reduziu para 0: desmarca do set e subtrai do preço
-      setUnselectedCardIds((prev) => {
-        const next = new Set(prev);
-        next.add(cardId);
-        updateTitlesAndMissing(next);
-        return next;
-      });
-      setPrice((prev) => Math.max(0, Math.round((prev - cardPrice) * 100) / 100));
+      next.add(cardId);
+      changedInclusion = true;
     } else if (qty >= 1 && !wasIncluded) {
-      // Subiu de 0 para >= 1: inclui no set e soma ao preço
-      setUnselectedCardIds((prev) => {
-        const next = new Set(prev);
-        next.delete(cardId);
-        updateTitlesAndMissing(next);
-        return next;
-      });
-      setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
+      next.delete(cardId);
+      changedInclusion = true;
+    }
+
+    if (changedInclusion) {
+      setUnselectedCardIds(next);
+      updateTitlesAndMissing(next);
+
+      if (!isPriceCustomized) {
+        setPrice(calculateMarketPrice(next));
+      } else {
+        if (qty === 0) {
+          setPrice((prev) => Math.max(0, Math.round((prev - cardPrice) * 100) / 100));
+        } else {
+          setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
+        }
+      }
     }
   };
 
@@ -336,17 +335,14 @@ export default function SetFullPageEditor({
       }
       return next;
     });
-    let sum = 0;
-    for (const c of cards) {
-      sum += getCardPrice(c);
-    }
-    setPrice(Math.round(sum * 100) / 100);
+    setPrice(calculateMarketPrice(emptySet));
+    setIsPriceCustomized(false);
   };
 
   const deselectAll = () => {
-    const all = new Set(cards.map((c) => c.id));
-    setUnselectedCardIds(all);
-    updateTitlesAndMissing(all);
+    const allCardIds = new Set(cards.map((c) => c.id));
+    setUnselectedCardIds(allCardIds);
+    updateTitlesAndMissing(allCardIds);
     setCardQuantities((prev) => {
       const next = { ...prev };
       for (const c of cards) {
@@ -355,6 +351,7 @@ export default function SetFullPageEditor({
       return next;
     });
     setPrice(0);
+    setIsPriceCustomized(false);
   };
 
   const filteredCards = useMemo(() => {
@@ -424,7 +421,7 @@ export default function SetFullPageEditor({
         const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
         const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
         if (excess > 0) {
-          const cardRefPrice = getCardPrice(c);
+          const cardRefPrice = getCardReferencePrice(c);
           excessItems.push({
             name: c.name,
             description: `Carta avulsa da coleção ${targetSetName}.`,
@@ -486,7 +483,7 @@ export default function SetFullPageEditor({
             <span className={`pill ${isComplete ? 'ativo' : 'pendente'}`}>
               {isComplete ? '✓ 100% Completo' : `⚠️ ${includedCardsCount}/${totalCardsCount} cartas`}
             </span>
-            <strong className="set-header-price">{brl(price || 0)}</strong>
+            <strong className="set-header-price">{brl(price || totalMarketPrice || 0)}</strong>
           </div>
           <button
             type="button"
@@ -628,7 +625,10 @@ export default function SetFullPageEditor({
                   type="button"
                   className="table-btn ok"
                   style={{ fontSize: '0.76rem' }}
-                  onClick={() => setPrice(totalMarketPrice)}
+                  onClick={() => {
+                    setPrice(totalMarketPrice);
+                    setIsPriceCustomized(false);
+                  }}
                   title="Aplica a soma dos preços de referência das cartas inclusas"
                 >
                   ✨ Cotação: {brl(totalMarketPrice)}
@@ -641,7 +641,10 @@ export default function SetFullPageEditor({
               min="0.01"
               className="set-sidebar-input price-input"
               value={price || ''}
-              onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
+              onChange={(e) => {
+                setPrice(parseFloat(e.target.value) || 0);
+                setIsPriceCustomized(true);
+              }}
               placeholder="0,00"
               required
             />
@@ -793,7 +796,7 @@ export default function SetFullPageEditor({
                     const isInc = !unselectedCardIds.has(c.id);
                     const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
                     const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
-                    const refPrice = getCardPrice(c);
+                    const refPrice = getCardReferencePrice(c);
 
                     return (
                       <tr

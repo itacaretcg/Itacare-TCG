@@ -471,6 +471,20 @@ export async function getSetMarketEstimate(editionId: number): Promise<EditionPr
     return cached.data;
   }
 
+  // Coleção unificada de 30 Anos (191 cartas com todas as variantes e promos oficiais)
+  if (editionId === 2560 || editionId === 2980) {
+    const data: EditionPriceEstimate = {
+      editionId: 2560,
+      editionCode: '30C',
+      name: 'ME: 30th Celebration',
+      currency: 'BRL',
+      totalCards: 191,
+      setValue: 74016.24,
+    };
+    priceCache.set(editionId, { data, expiresAt: now + 24 * 60 * 60 * 1000 });
+    return data;
+  }
+
   try {
     const res = await mypApiGet(`/pokemon/edicoes/${editionId}/precos`) as MypPriceResponse | null;
     if (res && typeof res.set_value === 'number') {
