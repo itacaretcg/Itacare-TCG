@@ -20,7 +20,7 @@ export type EditionPriceEstimate = {
   editionCode: string;
   name: string;
   currency: string;
-  week: string;
+  week?: string;
   totalCards: number;
   setValue: number;
   changeWeekPct?: number;
@@ -478,6 +478,7 @@ export async function getSetMarketEstimate(editionId: number): Promise<EditionPr
       editionCode: '30C',
       name: 'ME: 30th Celebration',
       currency: 'BRL',
+      week: new Date().toISOString().slice(0, 10),
       totalCards: 191,
       setValue: 74016.24,
     };
