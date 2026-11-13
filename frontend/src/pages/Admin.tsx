@@ -3372,16 +3372,11 @@ function AdminPanel() {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
           }}
-          onSaved={async (saved, extraCount, skippedNoPhotoCount) => {
+          onSaved={async (saved) => {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
             await reloadAll();
-            const extraMsg = extraCount && extraCount > 0 ? ` E ${extraCount} carta(s) repetida(s) foram anunciadas como avulsa(s).` : '';
-            const skippedMsg =
-              skippedNoPhotoCount && skippedNoPhotoCount > 0
-                ? ` ${skippedNoPhotoCount} carta(s) excedente(s) não foram anunciadas automaticamente por falta de foto confirmada no catálogo oficial.`
-                : '';
-            setNotice(`"${saved.name}" salvo com sucesso!${extraMsg}${skippedMsg}`);
+            setNotice(`"${saved.name}" salvo com sucesso!`);
           }}
         />
       )}

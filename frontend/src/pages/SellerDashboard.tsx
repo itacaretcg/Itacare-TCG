@@ -1268,23 +1268,12 @@ export default function SellerDashboard() {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
           }}
-          onSaved={(saved, extraCount, skippedNoPhotoCount) => {
+          onSaved={(saved) => {
             setSetFullPageEditorOpen(false);
             setEditingSetProduct(null);
             load();
             setActiveTab('anuncios');
-            const extraMsg = extraCount && extraCount > 0 ? ` E ${extraCount} carta(s) repetida(s) foram anunciadas como avulsa(s) na sua loja.` : '';
-            const skippedMsg =
-              skippedNoPhotoCount && skippedNoPhotoCount > 0
-                ? ` ${skippedNoPhotoCount} carta(s) excedente(s) não foram anunciadas automaticamente por falta de foto confirmada no catálogo oficial — cadastre-as à mão (busca de carta) se quiser vendê-las avulsas.`
-                : '';
-            setNotice(
-              extraMsg || skippedMsg
-                ? `"${saved.name}" publicado com sucesso!${extraMsg}${skippedMsg}`
-                : saved.status === 'pendente'
-                ? `"${saved.name}" enviado para aprovação.`
-                : `"${saved.name}" publicado com sucesso.`
-            );
+            setNotice(saved.status === 'pendente' ? `"${saved.name}" enviado para aprovação.` : `"${saved.name}" publicado com sucesso.`);
           }}
         />
       )}

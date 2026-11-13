@@ -7,7 +7,6 @@ import {
   type Condition,
   type Language,
   type Rarity,
-  type SellerProductInput,
   CONDITION_LABEL,
   LANGUAGE_LABEL,
 } from '../lib/api';
@@ -18,7 +17,7 @@ interface SetFullPageEditorProps {
   initialProduct?: Product | null;
   isAdmin?: boolean;
   onClose: () => void;
-  onSaved: (p: Product, extraSinglesCount?: number, skippedNoPhotoCount?: number) => void;
+  onSaved: (p: Product) => void;
 }
 
 const SET_GAMES = [
@@ -82,7 +81,6 @@ export default function SetFullPageEditor({
   const [cards, setCards] = useState<CardHit[]>([]);
   const [loadingCards, setLoadingCards] = useState(false);
   const [unselectedCardIds, setUnselectedCardIds] = useState<Set<string>>(new Set());
-  const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
   const [cardFilter, setCardFilter] = useState('');
 
   // Form values
@@ -178,11 +176,6 @@ export default function SetFullPageEditor({
         const fetched = res.items || [];
         setCards(fetched);
 
-        const initialQtyMap: Record<string, number> = {};
-        for (const c of fetched) {
-          initialQtyMap[c.id] = 1;
-        }
-
         const missingSet = new Set<string>();
         // Se estiver editando e já tiver missingCards, identifica as faltantes
         if (initialProduct?.missingCards && fetched.length > 0) {
@@ -191,18 +184,14 @@ export default function SetFullPageEditor({
             const num = c.number.split('/')[0]?.replace(/^0+/, '') || '';
             if (num && lower.includes(num)) {
               missingSet.add(c.id);
-              initialQtyMap[c.id] = 0;
             } else if (lower.includes(c.name.toLowerCase())) {
               missingSet.add(c.id);
-              initialQtyMap[c.id] = 0;
             }
           }
           if (missingSet.size > 0) {
             setUnselectedCardIds(missingSet);
           }
         }
-
-        setCardQuantities(initialQtyMap);
 
         // Se estiver criando um novo anúncio ou o usuário não tiver customizado o preço
         if (!initialProduct?.price && !isPriceCustomized) {
@@ -230,26 +219,9 @@ export default function SetFullPageEditor({
     setName(defaultName);
     setDescription(`Coleção oficial de ${s.name}${s.totalCards ? ` contendo as cartas da edição` : ''}.`);
     setUnselectedCardIds(new Set());
-    setCardQuantities({});
     setMissingCards('');
     setIsPriceCustomized(false);
   };
-
-  // Informações de cartas repetidas para cadastro automático avulso
-  const excessCardsInfo = useMemo(() => {
-    let totalExcessUnits = 0;
-    let cardsWithExcess = 0;
-    for (const c of cards) {
-      const isInc = !unselectedCardIds.has(c.id);
-      const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
-      const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
-      if (excess > 0) {
-        totalExcessUnits += excess;
-        cardsWithExcess += 1;
-      }
-    }
-    return { totalExcessUnits, cardsWithExcess };
-  }, [cards, unselectedCardIds, cardQuantities]);
 
   // Alterna inclusão da carta e recalcula preço ao vivo de forma inteligente
   const toggleCard = (cardId: string) => {
@@ -267,12 +239,6 @@ export default function SetFullPageEditor({
     setUnselectedCardIds(next);
     updateTitlesAndMissing(next);
 
-    if (isCurrentlyInc) {
-      setCardQuantities((prev) => ({ ...prev, [cardId]: 0 }));
-    } else {
-      setCardQuantities((prev) => ({ ...prev, [cardId]: Math.max(1, prev[cardId] || 1) }));
-    }
-
     if (!isPriceCustomized) {
       // Recálculo exato e limpo: soma direta de todas as cartas restantes
       setPrice(calculateMarketPrice(next));
@@ -286,55 +252,10 @@ export default function SetFullPageEditor({
     }
   };
 
-  // Ajuste de quantidade: sincroniza inclusão no set e recalcula preço ao vivo
-  const handleQuantityChange = (cardId: string, rawQty: number) => {
-    const qty = Math.max(0, Math.min(99, Math.trunc(rawQty) || 0));
-    const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardReferencePrice(card) : 0;
-    const wasIncluded = !unselectedCardIds.has(cardId);
-
-    setCardQuantities((prev) => ({ ...prev, [cardId]: qty }));
-
-    const next = new Set(unselectedCardIds);
-    let changedInclusion = false;
-
-    if (qty === 0 && wasIncluded) {
-      next.add(cardId);
-      changedInclusion = true;
-    } else if (qty >= 1 && !wasIncluded) {
-      next.delete(cardId);
-      changedInclusion = true;
-    }
-
-    if (changedInclusion) {
-      setUnselectedCardIds(next);
-      updateTitlesAndMissing(next);
-
-      if (!isPriceCustomized) {
-        setPrice(calculateMarketPrice(next));
-      } else {
-        if (qty === 0) {
-          setPrice((prev) => Math.max(0, Math.round((prev - cardPrice) * 100) / 100));
-        } else {
-          setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
-        }
-      }
-    }
-  };
-
   const selectAll = () => {
     const emptySet = new Set<string>();
     setUnselectedCardIds(emptySet);
     updateTitlesAndMissing(emptySet);
-    setCardQuantities((prev) => {
-      const next = { ...prev };
-      for (const c of cards) {
-        if (!next[c.id] || next[c.id] < 1) {
-          next[c.id] = 1;
-        }
-      }
-      return next;
-    });
     setPrice(calculateMarketPrice(emptySet));
     setIsPriceCustomized(false);
   };
@@ -343,13 +264,6 @@ export default function SetFullPageEditor({
     const allCardIds = new Set(cards.map((c) => c.id));
     setUnselectedCardIds(allCardIds);
     updateTitlesAndMissing(allCardIds);
-    setCardQuantities((prev) => {
-      const next = { ...prev };
-      for (const c of cards) {
-        next[c.id] = 0;
-      }
-      return next;
-    });
     setPrice(0);
     setIsPriceCustomized(false);
   };
@@ -414,55 +328,7 @@ export default function SetFullPageEditor({
           : await api.createProduct(payload);
       }
 
-      // Identifica cartas excedentes para cadastro automático como avulsas. Carta sem foto
-      // confirmada no catálogo oficial NUNCA vira anúncio sozinha: o catálogo tem numerações
-      // conflitantes entre fontes pra sets especiais (ex.: "30th Celebration"), então arriscar
-      // um "melhor achado" por nome/número pode colocar a foto de uma carta ERRADA no anúncio —
-      // pior pro comprador do que simplesmente não publicar essa carta ainda.
-      const excessItems: Omit<SellerProductInput, 'category'>[] = [];
-      let totalExcessUnits = 0;
-      let skippedNoPhotoCount = 0;
-
-      for (const c of cards) {
-        const isInc = !unselectedCardIds.has(c.id);
-        const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
-        const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
-        if (excess > 0) {
-          if (!c.imageUrl) {
-            skippedNoPhotoCount += excess;
-            continue;
-          }
-          const cardRefPrice = getCardReferencePrice(c);
-          excessItems.push({
-            name: c.name,
-            description: `Carta avulsa da coleção ${targetSetName}.`,
-            price: cardRefPrice,
-            type: 'colorless',
-            condition,
-            rarity: sanitizeRarity(c.rarity),
-            setName: targetSetName,
-            cardNumber: c.number,
-            stock: excess,
-            imageUrl: c.imageUrl,
-            imageZoomUrl: c.imageLarge || c.imageUrl,
-            catalogRef: `card:${c.id}`,
-            game,
-            cardLanguage: language,
-            variant: 'normal',
-          });
-          totalExcessUnits += excess;
-        }
-      }
-
-      if (excessItems.length > 0) {
-        try {
-          await api.bulkCreateProducts(excessItems);
-        } catch (bulkErr) {
-          console.error('Falha ao cadastrar cartas avulsas extras:', bulkErr);
-        }
-      }
-
-      onSaved(saved, totalExcessUnits, skippedNoPhotoCount);
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError((err as Error).message || 'Falha ao salvar anúncio do set');
@@ -661,18 +527,6 @@ export default function SetFullPageEditor({
             />
           </div>
 
-          {excessCardsInfo.totalExcessUnits > 0 && (
-            <div className="set-excess-notice-box">
-              <span className="set-excess-notice-icon">📦</span>
-              <div className="set-excess-notice-content">
-                <strong>{excessCardsInfo.totalExcessUnits} cartas avulsas extras</strong>
-                <p>
-                  {excessCardsInfo.cardsWithExcess} carta(s) com quantidade superior a 1 unidade. 1 unidade fica no anúncio do set e as outras {excessCardsInfo.totalExcessUnits} unidades serão cadastradas automaticamente na sua loja como avulsas.
-                </p>
-              </div>
-            </div>
-          )}
-
           <div className="set-sidebar-row-2">
             <div className="set-sidebar-block">
               <label className="set-sidebar-label">Estoque (Sets)</label>
@@ -797,7 +651,6 @@ export default function SetFullPageEditor({
                 <thead>
                   <tr>
                     <th style={{ width: 44, textAlign: 'center' }}>Inclusa</th>
-                    <th style={{ width: 88, textAlign: 'center' }}>Qtd</th>
                     <th style={{ width: 56 }}>Card</th>
                     <th style={{ width: 100 }}>Nº</th>
                     <th>Nome da Carta</th>
@@ -809,8 +662,6 @@ export default function SetFullPageEditor({
                 <tbody>
                   {filteredCards.map((c) => {
                     const isInc = !unselectedCardIds.has(c.id);
-                    const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
-                    const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
                     const refPrice = getCardReferencePrice(c);
 
                     return (
@@ -826,27 +677,6 @@ export default function SetFullPageEditor({
                             onChange={() => toggleCard(c.id)}
                             aria-label={`Incluir ${c.name} no set`}
                           />
-                        </td>
-                        <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                          <div className="set-table-qty-container">
-                            <input
-                              type="number"
-                              min={0}
-                              max={99}
-                              className={`set-table-qty-input ${excess > 0 ? 'has-excess' : ''}`}
-                              value={qty}
-                              onChange={(e) => handleQuantityChange(c.id, parseInt(e.target.value, 10) || 0)}
-                              aria-label={`Quantidade de ${c.name}`}
-                            />
-                            {excess > 0 && (
-                              <span
-                                className="set-table-excess-tag"
-                                title={`${excess} unidade(s) extra(s) serão cadastradas como carta avulsa`}
-                              >
-                                +{excess} avulsa{excess > 1 ? 's' : ''}
-                              </span>
-                            )}
-                          </div>
                         </td>
                         <td onClick={(e) => e.stopPropagation()} title="Clique para ampliar a carta">
                           {c.imageUrl ? (
@@ -882,7 +712,7 @@ export default function SetFullPageEditor({
                   })}
                   {filteredCards.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="empty" style={{ padding: 32, textAlign: 'center' }}>
+                      <td colSpan={7} className="empty" style={{ padding: 32, textAlign: 'center' }}>
                         Nenhuma carta encontrada para "{cardFilter}".
                       </td>
                     </tr>
