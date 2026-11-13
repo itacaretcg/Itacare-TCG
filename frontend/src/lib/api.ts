@@ -594,8 +594,16 @@ export interface DeliveryQuote {
   estimated: boolean;
 }
 
+export interface Partner {
+  id: string;
+  name: string;
+  imageUrl: string;
+  url: string;
+}
+
 export interface AdminSettings {
   deliveryOptions: DeliveryOption[];
+  partners: Partner[];
   contactEmail: string;
   contactWhatsapp: string;
   city: string;
@@ -620,6 +628,7 @@ export interface AdminSettings {
 
 export interface AdminSettingsInput {
   deliveryOptions: (Omit<DeliveryOption, 'freeAbove'> & { freeAbove?: number | null })[];
+  partners: Partner[];
   contactEmail: string;
   contactWhatsapp: string;
   city: string;
@@ -1075,6 +1084,7 @@ export const api = {
   productOffers: (catalogRef: string) =>
     request<{ reference: ReferenceData | null; offers: Product[] }>(`/products/offers/${encodeURIComponent(catalogRef)}`),
   site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string; pickupAddress?: string; pickupInstructions?: string }>('/site'),
+  partners: () => request<Partner[]>('/partners'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
   deliveryQuote: (deliveryId: string, zip: string, items: { category: string; qty: number }[]) =>
     request<DeliveryQuote>('/delivery/quote', { method: 'POST', body: JSON.stringify({ deliveryId, zip, items }) }),

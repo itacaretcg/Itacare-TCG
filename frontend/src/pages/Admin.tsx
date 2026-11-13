@@ -1293,8 +1293,10 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
 }
 
 type DeliveryDraft = { id: string; region: string; time: string; fee: string; freeAbove: string; description: string; quotedByCep: boolean };
+type PartnerDraft = { id: string; name: string; imageUrl: string; url: string };
 type SettingsDraft = {
   deliveryOptions: DeliveryDraft[];
+  partners: PartnerDraft[];
   contactEmail: string;
   contactWhatsapp: string;
   city: string;
@@ -1322,6 +1324,7 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [cepLookup, setCepLookup] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [uploadingPartner, setUploadingPartner] = useState<number | null>(null);
 
   useEffect(() => {
     api
@@ -1337,6 +1340,7 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             description: d.description ?? '',
             quotedByCep: d.quotedByCep,
           })),
+          partners: (s.partners ?? []).map((p) => ({ id: p.id, name: p.name, imageUrl: p.imageUrl, url: p.url ?? '' })),
           contactEmail: s.contactEmail,
           contactWhatsapp: s.contactWhatsapp,
           city: s.city,
@@ -1373,6 +1377,33 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
       d && { ...d, deliveryOptions: [...d.deliveryOptions, { id: `regiao-${Date.now().toString(36)}`, region: '', time: '', fee: '0', freeAbove: '', description: '', quotedByCep: false }] },
     );
   const removeRow = (i: number) => setDraft((d) => d && { ...d, deliveryOptions: d.deliveryOptions.filter((_, idx) => idx !== i) });
+
+  const setPartnerRow = (i: number, patch: Partial<PartnerDraft>) =>
+    setDraft((d) => d && { ...d, partners: d.partners.map((r, idx) => (idx === i ? { ...r, ...patch } : r)) });
+  const addPartnerRow = () =>
+    setDraft((d) => d && { ...d, partners: [...d.partners, { id: `parceiro-${Date.now().toString(36)}`, name: '', imageUrl: '', url: '' }] });
+  const removePartnerRow = (i: number) => setDraft((d) => d && { ...d, partners: d.partners.filter((_, idx) => idx !== i) });
+  const movePartnerRow = (i: number, dir: -1 | 1) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const j = i + dir;
+      if (j < 0 || j >= d.partners.length) return d;
+      const partners = [...d.partners];
+      [partners[i], partners[j]] = [partners[j], partners[i]];
+      return { ...d, partners };
+    });
+  const uploadPartnerLogo = async (i: number, file: File) => {
+    setUploadingPartner(i);
+    try {
+      const { url } = await api.uploadImage(file);
+      setPartnerRow(i, { imageUrl: url });
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setUploadingPartner(null);
+    }
+  };
+
   const setField = <
     K extends
       | 'contactEmail'
@@ -1440,6 +1471,9 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
           description: d.description.trim(),
           quotedByCep: d.quotedByCep,
         })),
+        partners: draft.partners
+          .filter((p) => p.name.trim() && p.imageUrl.trim())
+          .map((p) => ({ id: p.id, name: p.name.trim(), imageUrl: p.imageUrl.trim(), url: p.url.trim() })),
         contactEmail: draft.contactEmail.trim(),
         contactWhatsapp: draft.contactWhatsapp.trim(),
         city: draft.city.trim(),
@@ -1539,6 +1573,49 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             <input value={draft.city} onChange={(e) => setField('city', e.target.value)} />
           </label>
         </div>
+      </section>
+
+      <section className="panel config-section">
+        <div className="panel-head">
+          <div>
+            <h3>Parceiros</h3>
+            <p className="muted config-lead">Logos exibidas na seção "Parceiros" da home, na ordem abaixo. O link é opcional — se preenchido, a logo abre o site/Instagram/WhatsApp do parceiro em uma nova aba.</p>
+          </div>
+          <button type="button" className="table-btn" onClick={addPartnerRow}>+ Adicionar parceiro</button>
+        </div>
+        {draft.partners.map((row, i) => (
+          <div className="config-row partner-config-row" key={row.id}>
+            <div className="product-image-row">
+              {row.imageUrl ? (
+                <img src={row.imageUrl} alt={row.name || 'Logo do parceiro'} className="partner-row-preview" />
+              ) : (
+                <div className="product-image-empty partner-row-preview">Sem logo</div>
+              )}
+              <label className="table-btn">
+                {uploadingPartner === i ? 'Enviando…' : 'Enviar logo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  disabled={uploadingPartner === i}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadPartnerLogo(i, file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <input aria-label="Nome do parceiro" placeholder="Nome do parceiro" value={row.name} onChange={(e) => setPartnerRow(i, { name: e.target.value })} />
+            <input type="url" aria-label="Link do parceiro" placeholder="https://instagram.com/parceiro (opcional)" value={row.url} onChange={(e) => setPartnerRow(i, { url: e.target.value })} />
+            <div className="partner-row-actions">
+              <button type="button" className="table-btn" disabled={i === 0} onClick={() => movePartnerRow(i, -1)} aria-label="Mover para cima">↑</button>
+              <button type="button" className="table-btn" disabled={i === draft.partners.length - 1} onClick={() => movePartnerRow(i, 1)} aria-label="Mover para baixo">↓</button>
+              <button type="button" className="table-btn danger" onClick={() => removePartnerRow(i)}>Remover</button>
+            </div>
+          </div>
+        ))}
+        {draft.partners.length === 0 && <p className="empty">Nenhum parceiro cadastrado ainda.</p>}
       </section>
 
       <section className="panel config-section">

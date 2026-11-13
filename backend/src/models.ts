@@ -372,11 +372,24 @@ const deliveryOptionSchema = new Schema(
   { _id: false },
 );
 
+// Logo de parceiro exibida na home (seção "Parceiros") — lista administrável, sem lógica de
+// negócio própria (diferente de deliveryOptionSchema, que o checkout consulta por id).
+const partnerSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+    imageUrl: { type: String, required: true, trim: true },
+    url: { type: String, default: '', trim: true },
+  },
+  { _id: false },
+);
+
 // Documento único (key = platform) com as configurações editáveis pelo admin.
 const settingsSchema = new Schema(
   {
     key: { type: String, required: true, unique: true, default: 'platform' },
     deliveryOptions: { type: [deliveryOptionSchema], default: [] },
+    partners: { type: [partnerSchema], default: [] },
     contactEmail: { type: String, default: '', trim: true },
     contactWhatsapp: { type: String, default: '', trim: true },
     city: { type: String, default: '', trim: true },

@@ -528,6 +528,14 @@ app.get(
 );
 
 app.get(
+  '/api/partners',
+  wrap(async (_req, res) => {
+    const settings = await getSettings();
+    res.json(settings.partners.map((p) => p.toJSON()));
+  }),
+);
+
+app.get(
   '/api/stats',
   wrap(async (_req, res) => {
     const [products, sellers] = await Promise.all([
@@ -2259,8 +2267,21 @@ const deliveryOptionInput = z.object({
   quotedByCep: z.boolean().default(false),
 });
 
+const partnerInput = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(80),
+  imageUrl: z.string().trim().min(1).max(500),
+  url: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://'), 'URL do parceiro deve começar com http:// ou https://')
+    .default(''),
+});
+
 const settingsInput = z.object({
   deliveryOptions: z.array(deliveryOptionInput).min(1).max(20),
+  partners: z.array(partnerInput).max(40).default([]),
   contactEmail: z.string().trim().email('E-mail inválido').or(z.literal('')),
   contactWhatsapp: z.string().trim().max(30),
   city: z.string().trim().max(80),
