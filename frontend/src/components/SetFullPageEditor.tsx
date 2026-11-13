@@ -18,7 +18,7 @@ interface SetFullPageEditorProps {
   initialProduct?: Product | null;
   isAdmin?: boolean;
   onClose: () => void;
-  onSaved: (p: Product, extraSinglesCount?: number) => void;
+  onSaved: (p: Product, extraSinglesCount?: number, skippedNoPhotoCount?: number) => void;
 }
 
 const SET_GAMES = [
@@ -414,15 +414,24 @@ export default function SetFullPageEditor({
           : await api.createProduct(payload);
       }
 
-      // Identifica cartas excedentes para cadastro automático como avulsas
+      // Identifica cartas excedentes para cadastro automático como avulsas. Carta sem foto
+      // confirmada no catálogo oficial NUNCA vira anúncio sozinha: o catálogo tem numerações
+      // conflitantes entre fontes pra sets especiais (ex.: "30th Celebration"), então arriscar
+      // um "melhor achado" por nome/número pode colocar a foto de uma carta ERRADA no anúncio —
+      // pior pro comprador do que simplesmente não publicar essa carta ainda.
       const excessItems: Omit<SellerProductInput, 'category'>[] = [];
       let totalExcessUnits = 0;
+      let skippedNoPhotoCount = 0;
 
       for (const c of cards) {
         const isInc = !unselectedCardIds.has(c.id);
         const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
         const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
         if (excess > 0) {
+          if (!c.imageUrl) {
+            skippedNoPhotoCount += excess;
+            continue;
+          }
           const cardRefPrice = getCardReferencePrice(c);
           excessItems.push({
             name: c.name,
@@ -453,7 +462,7 @@ export default function SetFullPageEditor({
         }
       }
 
-      onSaved(saved, totalExcessUnits);
+      onSaved(saved, totalExcessUnits, skippedNoPhotoCount);
       onClose();
     } catch (err) {
       setError((err as Error).message || 'Falha ao salvar anúncio do set');
