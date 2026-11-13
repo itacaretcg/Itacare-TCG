@@ -1194,11 +1194,11 @@ app.post(
       const updated = await Product.findOneAndUpdate(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         stockSalePipeline(qty),
-        { new: true },
+        { new: true, updatePipeline: true },
       ).populate('seller', 'name email userId city isOfficial pixKey');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
-        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty))));
+        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
         const failed = await Product.findById(productId);
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
@@ -1896,9 +1896,13 @@ app.post(
     // Mesma baixa atômica do checkout: se faltar estoque em alguma linha, desfaz as anteriores.
     const decremented: { id: unknown; qty: number }[] = [];
     const rollback = () =>
-      Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty))));
+      Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
     for (const line of lines) {
-      const r = await Product.updateOne({ _id: line.product, stock: { $gte: line.qty } }, stockSalePipeline(line.qty));
+      const r = await Product.updateOne(
+        { _id: line.product, stock: { $gte: line.qty } },
+        stockSalePipeline(line.qty),
+        { updatePipeline: true },
+      );
       if (r.modifiedCount === 0) {
         await rollback();
         return res.status(400).json({ message: `Estoque insuficiente para ${line.name}` });
@@ -2190,7 +2194,7 @@ async function reverseAndDeleteOrder(order: OrderDoc) {
     for (const sellerId of new Set(reviews.map((r) => String(r.seller)))) await recomputeSellerRating(sellerId);
   }
   await Promise.all(
-    order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty))),
+    order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })),
   );
   await order.deleteOne();
 }
