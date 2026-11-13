@@ -1021,7 +1021,9 @@ app.patch(
     }
     const previousStock = product.stock;
     Object.assign(product, parsed.data);
-    if (parsed.data.stock !== undefined) syncStatusWithStockEdit(product, previousStock);
+    // Sempre checa a invariante, mesmo quando só `status` veio no corpo (ex.: reativar um
+    // anúncio esgotado sem tocar no estoque não pode deixá-lo 'ativo' com stock 0).
+    syncStatusWithStockEdit(product, previousStock);
     await product.save();
     res.json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
@@ -2344,7 +2346,9 @@ app.patch(
     const previousStatus = doc.status;
     const previousStock = doc.stock;
     Object.assign(doc, fields);
-    if (fields.stock !== undefined) syncStatusWithStockEdit(doc, previousStock);
+    // Sempre checa a invariante, mesmo quando só `status` veio no corpo (ex.: aprovar/reativar
+    // um anúncio esgotado sem tocar no estoque não pode deixá-lo 'ativo' com stock 0).
+    syncStatusWithStockEdit(doc, previousStock);
     await doc.save();
     await doc.populate('seller', 'name email userId isOfficial');
     if (fields.status && previousStatus !== doc.status) {
@@ -2486,7 +2490,9 @@ app.post(
     const { action, ids, percent } = parsed.data;
 
     if (action === 'activate') {
-      const result = await Product.updateMany({ _id: { $in: ids } }, { $set: { status: 'ativo' } });
+      // Nunca reativa em massa um anúncio esgotado — stock 0 some da listagem de propósito,
+      // reposição tem que vir de um aumento de estoque explícito, não de um "ativar" cego.
+      const result = await Product.updateMany({ _id: { $in: ids }, stock: { $gt: 0 } }, { $set: { status: 'ativo' } });
       return res.json({ ok: true, modifiedCount: result.modifiedCount });
     }
 
