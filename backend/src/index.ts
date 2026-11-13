@@ -1019,7 +1019,9 @@ app.patch(
     if (!product || !seller || String(product.seller) !== String(seller._id)) {
       return res.status(404).json({ message: 'Produto não encontrado' });
     }
+    const previousStock = product.stock;
     Object.assign(product, parsed.data);
+    if (parsed.data.stock !== undefined) syncStatusWithStockEdit(product, previousStock);
     await product.save();
     res.json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
@@ -1083,6 +1085,40 @@ app.delete(
     res.json({ ok: true });
   }),
 );
+
+// Baixa `qty` do estoque e credita em soldCount; se o estoque zerar, desativa o anúncio
+// (GET /api/products só lista status 'ativo' — assim o produto some do catálogo sozinho
+// em vez de ficar "esgotado" esperando alguém notar e pausar manualmente).
+const stockSalePipeline = (qty: number) => [
+  {
+    $set: {
+      status: { $cond: [{ $and: [{ $eq: ['$stock', qty] }, { $eq: ['$status', 'ativo'] }] }, 'inativo', '$status'] },
+      stock: { $subtract: ['$stock', qty] },
+      soldCount: { $add: ['$soldCount', qty] },
+    },
+  },
+];
+
+// Devolve `qty` ao estoque (pedido cancelado/estornado/revertido); só reativa automaticamente
+// quando o estoque tinha zerado por venda — nunca reativa um 'inativo' que já estava com
+// estoque positivo (pausado de propósito pelo vendedor/admin por outro motivo).
+const stockRestorePipeline = (qty: number) => [
+  {
+    $set: {
+      status: { $cond: [{ $and: [{ $eq: ['$stock', 0] }, { $eq: ['$status', 'inativo'] }] }, 'ativo', '$status'] },
+      stock: { $add: ['$stock', qty] },
+      soldCount: { $subtract: ['$soldCount', qty] },
+    },
+  },
+];
+
+// Mesma regra das pipelines acima, mas pra edição manual direta do campo estoque (painel do
+// vendedor/admin): zerar desativa, repor a partir de zero reativa — nunca derruba um
+// 'inativo' que o próprio vendedor/admin já tinha escolhido com estoque positivo.
+function syncStatusWithStockEdit(doc: { stock: number; status: string }, previousStock: number) {
+  if (doc.stock === 0 && doc.status === 'ativo') doc.status = 'inativo';
+  else if (doc.stock > 0 && previousStock === 0 && doc.status === 'inativo') doc.status = 'ativo';
+}
 
 // ---- Pedidos (checkout com pagamento combinado na entrega/Pix) ----
 const checkoutSchema = z.object({
@@ -1157,12 +1193,12 @@ app.post(
     for (const [productId, qty] of merged) {
       const updated = await Product.findOneAndUpdate(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
-        { $inc: { stock: -qty, soldCount: qty } },
+        stockSalePipeline(qty),
         { new: true },
       ).populate('seller', 'name email userId city isOfficial pixKey');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
-        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, { $inc: { stock: d.qty, soldCount: -d.qty } })));
+        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty))));
         const failed = await Product.findById(productId);
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
@@ -1860,9 +1896,9 @@ app.post(
     // Mesma baixa atômica do checkout: se faltar estoque em alguma linha, desfaz as anteriores.
     const decremented: { id: unknown; qty: number }[] = [];
     const rollback = () =>
-      Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, { $inc: { stock: d.qty, soldCount: -d.qty } })));
+      Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty))));
     for (const line of lines) {
-      const r = await Product.updateOne({ _id: line.product, stock: { $gte: line.qty } }, { $inc: { stock: -line.qty, soldCount: line.qty } });
+      const r = await Product.updateOne({ _id: line.product, stock: { $gte: line.qty } }, stockSalePipeline(line.qty));
       if (r.modifiedCount === 0) {
         await rollback();
         return res.status(400).json({ message: `Estoque insuficiente para ${line.name}` });
@@ -2154,7 +2190,7 @@ async function reverseAndDeleteOrder(order: OrderDoc) {
     for (const sellerId of new Set(reviews.map((r) => String(r.seller)))) await recomputeSellerRating(sellerId);
   }
   await Promise.all(
-    order.items.map((it) => Product.updateOne({ _id: it.product }, { $inc: { stock: it.qty, soldCount: -it.qty } })),
+    order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty))),
   );
   await order.deleteOne();
 }
@@ -2302,7 +2338,9 @@ app.patch(
       doc.seller = newSeller._id;
     }
     const previousStatus = doc.status;
+    const previousStock = doc.stock;
     Object.assign(doc, fields);
+    if (fields.stock !== undefined) syncStatusWithStockEdit(doc, previousStock);
     await doc.save();
     await doc.populate('seller', 'name email userId isOfficial');
     if (fields.status && previousStatus !== doc.status) {

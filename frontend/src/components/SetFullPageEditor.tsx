@@ -393,7 +393,9 @@ export default function SetFullPageEditor({
       imageUrl: targetImg,
       imageZoomUrl: targetImg,
       price,
-      stock: Math.max(1, stock),
+      // Editar um set já existente respeita o estoque digitado (0 inclusive — zera o anúncio
+      // de propósito); só um anúncio novo exige pelo menos 1 unidade pra não nascer morto.
+      stock: initialProduct ? Math.max(0, stock) : Math.max(1, stock),
       condition,
       cardLanguage: language,
       missingCards: missingCards.trim(),
@@ -668,10 +670,14 @@ export default function SetFullPageEditor({
               <input
                 type="number"
                 step="1"
-                min="1"
+                min="0"
                 className="set-sidebar-input"
                 value={stock}
-                onChange={(e) => setStock(parseInt(e.target.value, 10) || 1)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  const n = parseInt(v, 10);
+                  setStock(v === '' ? 0 : Number.isNaN(n) ? 0 : Math.max(0, n));
+                }}
               />
             </div>
             <div className="set-sidebar-block">
