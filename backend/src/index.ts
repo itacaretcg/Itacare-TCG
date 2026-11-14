@@ -835,6 +835,21 @@ const productSchema = z.object({
   missingCards: z.string().trim().max(500).default(''),
 });
 
+// Carta avulsa sem foto nenhuma cai no placeholder genérico da vitrine — isso já aconteceu
+// com anúncios criados fora da busca de carta oficial (direto na API, sem passar pelo
+// CardPicker). Essa checagem só vale pra CRIAÇÃO: edição (schema .partial()) não exige
+// reenviar a foto de um anúncio que já tinha uma.
+function requireSinglePhoto(data: { category: string; imageUrl: string }, ctx: z.RefinementCtx) {
+  if (data.category === 'single' && !data.imageUrl.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['imageUrl'],
+      message: 'Carta avulsa precisa de uma foto — busque a carta oficial ou envie uma foto própria.',
+    });
+  }
+}
+
+const productCreateSchema = productSchema.superRefine(requireSinglePhoto);
 
 app.get('/api/cards/games', (_req, res) => {
   res.json({
@@ -947,7 +962,7 @@ app.post(
   '/api/products',
   requireAuth,
   wrap(async (req, res) => {
-    const parsed = productSchema.safeParse(req.body);
+    const parsed = productCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
@@ -967,7 +982,10 @@ app.post(
 // o que vier no payload). Cada item é validado com o mesmo productSchema; um item invalido
 // não derruba o lote inteiro, só entra na lista de erros devolvida.
 const BULK_SINGLES_LIMIT = 300;
-const bulkSingleSchema = productSchema.omit({ category: true });
+const bulkSingleSchema = productSchema.omit({ category: true }).refine((data) => Boolean(data.imageUrl.trim()), {
+  message: 'Carta avulsa precisa de uma foto — busque a carta oficial ou envie uma foto própria.',
+  path: ['imageUrl'],
+});
 
 app.post(
   '/api/products/bulk',
@@ -1853,6 +1871,7 @@ const adminProductSchema = productSchema.extend({
   seller: z.string().refine((v) => mongoose.isValidObjectId(v), 'Vendedor inválido').optional(),
   status: z.enum(PRODUCT_STATUSES).default('ativo'),
 });
+const adminProductCreateSchema = adminProductSchema.superRefine(requireSinglePhoto);
 
 const adminUserUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -2339,7 +2358,7 @@ app.patch(
 app.post(
   '/api/admin/products',
   wrap(async (req, res) => {
-    const parsed = adminProductSchema.safeParse(req.body);
+    const parsed = adminProductCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const own = (await ownSeller(req)) ?? (await Seller.findOne({ isOfficial: true }));
     const seller = own ?? (parsed.data.seller ? await Seller.findById(parsed.data.seller) : null);
