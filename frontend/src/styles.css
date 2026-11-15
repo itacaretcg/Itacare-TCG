@@ -3030,7 +3030,7 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .product-image-row { display: flex; align-items: center; gap: 14px; }
 .product-image-preview { width: 96px; flex: none; }
 .product-image-preview img { aspect-ratio: 0.72; object-fit: contain; background: #f3f8fb; }
-.product-image-empty { width: 96px; aspect-ratio: 0.72; flex: none; display: grid; place-items: center; border: 1.5px dashed #cfdde8; border-radius: 10px; color: var(--muted); font-size: 0.8rem; }
+.product-image-empty { width: 96px; aspect-ratio: 0.72; flex: none; display: grid; place-items: center; border: 1.5px dashed #cfdde8; border-radius: 10px; color: var(--muted); font-size: 0.8rem; text-align: center; }
 .product-image-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .product-image-actions .table-btn { cursor: pointer; }
 .card-finder { margin-top: 10px; border: 1px solid #e3ebf1; border-radius: 12px; padding: 10px 12px; background: #fbfdff; }

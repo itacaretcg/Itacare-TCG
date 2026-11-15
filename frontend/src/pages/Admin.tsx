@@ -1702,7 +1702,9 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
       </section>
 
       <div className="modal-actions">
-        <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar configurações'}</button>
+        <button type="submit" className="btn btn-blue" disabled={busy || uploadingPartner !== null}>
+          {busy ? 'Salvando…' : uploadingPartner !== null ? 'Aguarde o envio da logo…' : 'Salvar configurações'}
+        </button>
       </div>
       {savedOpen && (
         <Modal labelledBy="config-saved-title" onClose={() => setSavedOpen(false)} panelClassName="modal-tone-blue">
