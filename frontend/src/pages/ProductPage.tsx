@@ -6,6 +6,7 @@ import ProductCard from '../components/ProductCard';
 import ImageZoom from '../components/ImageZoom';
 import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TagIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
+import { serializeJsonLd } from '../lib/seo';
 
 const CATEGORY_LABEL = { single: 'Single Card', booster: 'Booster', box: 'TCG Box', acessorio: 'Acessório', deck: 'Deck', set: 'Set Completo' };
 
@@ -147,7 +148,7 @@ export default function ProductPage() {
       script.setAttribute('data-schema', 'product');
       document.head.appendChild(script);
     }
-    script.textContent = JSON.stringify(schemaProduct);
+    script.textContent = serializeJsonLd(schemaProduct);
 
     return () => {
       script?.remove();
