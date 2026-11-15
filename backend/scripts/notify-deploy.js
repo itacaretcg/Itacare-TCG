@@ -36,6 +36,11 @@ async function sendDeployNotification() {
 
   const isFailure = process.argv.includes('--failure');
   const now = new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia' });
+  const repo = process.env.GITHUB_REPOSITORY || 'WallCod/itacare-tcg';
+  const runId = process.env.GITHUB_RUN_ID;
+  const runUrl = runId ? `https://github.com/${repo}/actions/runs/${runId}` : `https://github.com/${repo}/actions`;
+  const branch = process.env.GITHUB_REF_NAME || 'main';
+  const author = process.env.GITHUB_ACTOR || 'WallCod';
   let commitInfo = '';
   try {
     const { execSync } = await import('node:child_process');
@@ -51,12 +56,14 @@ async function sendDeployNotification() {
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
         '❌ *Status:* O deploy em produção FALHOU ou não foi concluído!',
         commitInfo ? `${commitInfo}` : '',
+        `• *Branch:* \`${branch}\``,
+        `• *Disparado por:* @${author}`,
         '⚠️ *Atenção:* O build quebrou (TypeScript/testes) ou o novo commit não subiu no Render dentro do tempo esperado.',
-        'O site segue com a versão anterior ativa. Nenhuma alteração nova entrou no ar.',
+        '🛡️ *Resiliência:* O site segue 100% ativo com a versão anterior. Zero downtime.',
         '',
         '🔍 *Ações Imediatas:*',
+        `• Logs da Falha: ${runUrl}`,
         '• Logs do Render: https://dashboard.render.com',
-        '• GitHub Actions: https://github.com/WallCod/itacare-tcg/actions',
         '',
         `🕐 ${now}`,
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
@@ -67,6 +74,8 @@ async function sendDeployNotification() {
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
         '✅ *Status:* Deploy em produção concluído e confirmado no Render',
         commitInfo ? `${commitInfo}` : '',
+        `• *Branch:* \`${branch}\``,
+        `• *Disparado por:* @${author}`,
         '📦 *Ambiente:* Operacional em https://itacaretcg.com.br',
         '',
         '🔗 *Links para Teste:*',

@@ -66,6 +66,10 @@ jobs:
           ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
           ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
           INFRA_GROUP_JID: ${{ secrets.INFRA_GROUP_JID || '120363431405993015@g.us' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
         run: |
           node backend/scripts/notify-deploy.js --success
 
@@ -75,6 +79,10 @@ jobs:
           ZAP_TOKEN: ${{ secrets.ZAP_TOKEN }}
           ZAP_API_URL: ${{ secrets.ZAP_API_URL || 'https://api.alphalabs.fyi' }}
           INFRA_GROUP_JID: ${{ secrets.INFRA_GROUP_JID || '120363431405993015@g.us' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
         run: |
           node backend/scripts/notify-deploy.js --failure
 
