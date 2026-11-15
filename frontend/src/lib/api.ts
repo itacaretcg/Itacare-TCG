@@ -975,6 +975,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 const API_BASE = ((import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '').replace(/\/+$/, '') || '/api';
 
+/**
+ * Logo de parceiro enviada pelo admin às vezes vem num canvas enorme com a marca
+ * de verdade só numa fatia pequena no meio (ex.: PNG 8334x8334 com a logo ocupando
+ * 20% da altura) — aparece minúscula dentro do card. Recorta a margem em branco/
+ * transparente on-the-fly via Cloudinary (c_limit evita estourar o teto de 25MP do
+ * transform em arquivos muito grandes antes do trim). Sem efeito em URLs que não
+ * são do Cloudinary.
+ */
+export function trimLogoUrl(url: string): string {
+  const marker = '/image/upload/';
+  if (!url.includes('res.cloudinary.com') || !url.includes(marker)) return url;
+  return url.replace(marker, `${marker}w_2000,c_limit/e_trim/`);
+}
+
 async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
   const isGet = !init?.method || init.method === 'GET';
   const retryOrFail = async (): Promise<T> => {

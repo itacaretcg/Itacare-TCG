@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Partner } from '../lib/api';
+import { api, trimLogoUrl, type Partner } from '../lib/api';
 
 export default function PartnersSection() {
   const [partners, setPartners] = useState<Partner[]>([]);
@@ -39,7 +39,7 @@ export default function PartnersSection() {
             const Card = (
               <div className="partners-card-media">
                 <img
-                  src={p.imageUrl}
+                  src={trimLogoUrl(p.imageUrl)}
                   alt={p.name}
                   loading="lazy"
                   className="partners-card-img"

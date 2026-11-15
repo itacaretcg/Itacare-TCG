@@ -34,6 +34,7 @@ import {
   GAME_CARD_ATTRIBUTES,
   type PokemonEditionSummary,
   type EditionPriceEstimate,
+  trimLogoUrl,
 } from '../lib/api';
 import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
@@ -1587,7 +1588,7 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
           <div className="config-row partner-config-row" key={row.id}>
             <div className="product-image-row">
               {row.imageUrl ? (
-                <img src={row.imageUrl} alt={row.name || 'Logo do parceiro'} className="partner-row-preview" />
+                <img src={trimLogoUrl(row.imageUrl)} alt={row.name || 'Logo do parceiro'} className="partner-row-preview" />
               ) : (
                 <div className="product-image-empty partner-row-preview">Sem logo</div>
               )}

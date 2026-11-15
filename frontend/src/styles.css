@@ -5463,8 +5463,11 @@ tr.empty-row td,
 }
 
 .partners-card-img {
-  width: 100%;
-  height: 100%;
+  /* menor que 100% de propósito: logo com proporção mais "quadrada" (ex.: Copag) preenche a
+     altura toda do card e fica sem respiro, enquanto uma mais larga sobra com folga — isso
+     garante a mesma margem visual pra qualquer proporção de logo. */
+  width: 86%;
+  height: 86%;
   object-fit: contain;
 }
 
