@@ -100,7 +100,7 @@ app.use(
       ) {
         return cb(null, true);
       }
-      return cb(null, true);
+      return cb(new Error('Origem não permitida'));
     },
     credentials: true,
   }),

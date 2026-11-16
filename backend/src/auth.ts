@@ -347,19 +347,10 @@ authRouter.post(
       user.set('resetTokenHash', sha256(token));
       user.set('resetTokenExpires', new Date(Date.now() + RESET_TOKEN_MS));
       await user.save();
-      const originHeader = req.get('origin');
-      const refererHeader = req.get('referer');
-      let baseUrl = config.siteUrl;
-      if (originHeader) {
-        baseUrl = originHeader;
-      } else if (refererHeader) {
-        try {
-          baseUrl = new URL(refererHeader).origin;
-        } catch {
-          // ignora e usa config.siteUrl
-        }
-      }
-      void mails.passwordReset(user.name, user.email, `${baseUrl}/redefinir-senha/${token}`);
+      // Nunca deriva a base do link de Origin/Referer (headers que o cliente controla livremente
+      // fora de contexto de navegador) — sempre o domínio fixo configurado no servidor, senão um
+      // e-mail legítimo pode apontar pra um link de phishing com o token real embutido.
+      void mails.passwordReset(user.name, user.email, `${config.siteUrl}/redefinir-senha/${token}`);
     }
     res.json({ ok: true });
   }),
