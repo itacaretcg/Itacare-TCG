@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { brl, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, hasCondition, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
+import { brl, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, hasCondition, LANGUAGE_LABEL, RARITY_CLASS, RARITY_LABEL, thumbUrl, VARIANT_LABEL, type CardVariant, type Language, type Product } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { useWishlist } from '../lib/wishlist';
@@ -11,11 +11,11 @@ import { HeartIcon, MinusIcon, PlusIcon, TYPE_META, UsersIcon } from './Icons';
 export function Thumb({ product, zoom = false }: { product: Product; zoom?: boolean }) {
   const art = product.imageUrl ? (
     zoom ? (
-      <ImageZoom src={product.imageUrl} zoomSrc={product.imageZoomUrl || undefined} alt={product.name} className="thumb-image" />
+      <ImageZoom src={thumbUrl(product.imageUrl)} zoomSrc={product.imageZoomUrl || undefined} alt={product.name} className="thumb-image" />
     ) : (
       <img
         className="thumb-image"
-        src={product.imageUrl}
+        src={thumbUrl(product.imageUrl)}
         alt={product.name}
         loading="lazy"
         onError={(e) => {

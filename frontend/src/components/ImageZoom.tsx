@@ -31,7 +31,30 @@ export default function ImageZoom({
         }}
         aria-label={`Ampliar ${alt}`}
       >
-        <img src={src} alt={alt} loading="lazy" />
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={(e) => {
+            // Mesmo fallback PT->EN que a miniatura sem zoom já tem (ProductCard.tsx) e que a
+            // imagem grande do modal abaixo também tem — faltava só aqui, na miniatura visível
+            // do card quando ele usa <ImageZoom> (ex.: "Você também pode gostar"), por isso
+            // ficava quebrada sem nenhuma tentativa de recuperação.
+            const img = e.currentTarget;
+            if (!img.dataset.triedEn) {
+              img.dataset.triedEn = 'true';
+              if (img.src.includes('_pt.')) {
+                img.src = img.src.replace('_pt.', '_en.');
+                return;
+              }
+              if (img.src.includes('/pt/')) {
+                img.src = img.src.replace('/pt/', '/en/');
+                return;
+              }
+            }
+            img.style.opacity = '0.35';
+          }}
+        />
         {children}
         <span className="image-zoom-hint" aria-hidden>⤢</span>
       </button>
