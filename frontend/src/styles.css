@@ -4750,6 +4750,12 @@ tr.empty-row td,
   gap: 12px;
 }
 
+.set-publish-mode-toggle {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .set-game-tabs-row {
   display: flex;
   gap: 6px;
@@ -5051,6 +5057,25 @@ tr.empty-row td,
 }
 
 .set-table-qty-input:focus {
+  outline: none;
+  border-color: var(--blue, #0b6fd6);
+  box-shadow: 0 0 0 3px rgba(11, 111, 214, 0.15);
+}
+
+.set-table-price-input {
+  width: 84px;
+  height: 28px;
+  padding: 2px 6px;
+  text-align: right;
+  border: 1px solid var(--border-soft, #cbd5e1);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.86rem;
+  background: #ffffff;
+  color: var(--blue-dark);
+}
+
+.set-table-price-input:focus {
   outline: none;
   border-color: var(--blue, #0b6fd6);
   box-shadow: 0 0 0 3px rgba(11, 111, 214, 0.15);

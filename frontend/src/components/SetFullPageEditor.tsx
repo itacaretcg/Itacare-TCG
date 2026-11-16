@@ -18,7 +18,7 @@ interface SetFullPageEditorProps {
   initialProduct?: Product | null;
   isAdmin?: boolean;
   onClose: () => void;
-  onSaved: (p: Product, extraSinglesCount?: number, skippedNoPhotoCount?: number) => void;
+  onSaved: (p: Product | null, extraSinglesCount?: number, skippedNoPhotoCount?: number) => void;
 }
 
 const SET_GAMES = [
@@ -72,6 +72,7 @@ export default function SetFullPageEditor({
   const [game, setGame] = useState(initialProduct?.game || 'pokemon');
   const [selectedSet, setSelectedSet] = useState<PokemonEditionSummary | null>(null);
   const [isChangingSet, setIsChangingSet] = useState(!initialProduct);
+  const [publishMode, setPublishMode] = useState<'set' | 'singles'>('set');
 
   // Sets list for search
   const [setSearchQuery, setSetSearchQuery] = useState('');
@@ -83,6 +84,9 @@ export default function SetFullPageEditor({
   const [loadingCards, setLoadingCards] = useState(false);
   const [unselectedCardIds, setUnselectedCardIds] = useState<Set<string>>(new Set());
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+  const [cardPrices, setCardPrices] = useState<Record<string, number>>({});
+  // Texto digitado nos inputs de preço ainda não confirmado (ex.: "1." ou "12,5")
+  const [cardPriceDrafts, setCardPriceDrafts] = useState<Record<string, string>>({});
   const [cardFilter, setCardFilter] = useState('');
 
   // Form values
@@ -101,13 +105,21 @@ export default function SetFullPageEditor({
   const totalCardsCount = cards.length || selectedSet?.totalCards || 0;
   const includedCardsCount = Math.max(0, (cards.length || totalCardsCount) - unselectedCardIds.size);
   const isComplete = totalCardsCount > 0 && unselectedCardIds.size === 0 && includedCardsCount === totalCardsCount;
+  const mode = initialProduct ? 'set' : publishMode;
 
-  // Calcula a soma real e impecável dos preços de referência das cartas inclusas
-  const calculateMarketPrice = (unselectedSet: Set<string>, cardList = cards) => {
+  // Preço efetivo de uma carta: valor editado pelo vendedor ou cotação de mercado
+  const priceOf = (c: CardHit): number => cardPrices[c.id] ?? getCardReferencePrice(c);
+
+  // Calcula a soma real e impecável dos preços das cartas inclusas
+  const calculateMarketPrice = (
+    unselectedSet: Set<string>,
+    cardList = cards,
+    priceMap: Record<string, number> = cardPrices,
+  ) => {
     let sum = 0;
     for (const c of cardList) {
       if (!unselectedSet.has(c.id)) {
-        sum += getCardReferencePrice(c);
+        sum += priceMap[c.id] ?? getCardReferencePrice(c);
       }
     }
     return Math.round(sum * 100) / 100;
@@ -116,7 +128,7 @@ export default function SetFullPageEditor({
   // Cotação somada total das cartas inclusas
   const totalMarketPrice = useMemo(() => {
     return calculateMarketPrice(unselectedCardIds, cards);
-  }, [cards, unselectedCardIds]);
+  }, [cards, unselectedCardIds, cardPrices]);
 
   // Helper para atualizar títulos e missingCards de forma consistente
   const updateTitlesAndMissing = (unselectedSet: Set<string>, cardList = cards) => {
@@ -182,6 +194,8 @@ export default function SetFullPageEditor({
         for (const c of fetched) {
           initialQtyMap[c.id] = 1;
         }
+        const initialPriceMap: Record<string, number> = {};
+        for (const c of fetched) initialPriceMap[c.id] = getCardReferencePrice(c);
 
         const missingSet = new Set<string>();
         // Se estiver editando e já tiver missingCards, identifica as faltantes
@@ -202,11 +216,12 @@ export default function SetFullPageEditor({
           }
         }
 
+        setCardPrices(initialPriceMap);
         setCardQuantities(initialQtyMap);
 
         // Se estiver criando um novo anúncio ou o usuário não tiver customizado o preço
         if (!initialProduct?.price && !isPriceCustomized) {
-          const sum = calculateMarketPrice(missingSet, fetched);
+          const sum = calculateMarketPrice(missingSet, fetched, initialPriceMap);
           setPrice(sum);
         }
       })
@@ -231,6 +246,8 @@ export default function SetFullPageEditor({
     setDescription(`Coleção oficial de ${s.name}${s.totalCards ? ` contendo as cartas da edição` : ''}.`);
     setUnselectedCardIds(new Set());
     setCardQuantities({});
+    setCardPrices({});
+    setCardPriceDrafts({});
     setMissingCards('');
     setIsPriceCustomized(false);
   };
@@ -251,10 +268,21 @@ export default function SetFullPageEditor({
     return { totalExcessUnits, cardsWithExcess };
   }, [cards, unselectedCardIds, cardQuantities]);
 
+  // Contagem de cartas avulsas selecionadas (modo "Apenas Avulsas")
+  const singlesSelectedCount = useMemo(() => {
+    let n = 0;
+    for (const c of cards) {
+      const isInc = !unselectedCardIds.has(c.id);
+      const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
+      if (isInc && qty > 0) n++;
+    }
+    return n;
+  }, [cards, unselectedCardIds, cardQuantities]);
+
   // Alterna inclusão da carta e recalcula preço ao vivo de forma inteligente
   const toggleCard = (cardId: string) => {
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardReferencePrice(card) : 0;
+    const cardPrice = card ? priceOf(card) : 0;
     const isCurrentlyInc = !unselectedCardIds.has(cardId);
 
     const next = new Set(unselectedCardIds);
@@ -290,7 +318,7 @@ export default function SetFullPageEditor({
   const handleQuantityChange = (cardId: string, rawQty: number) => {
     const qty = Math.max(0, Math.min(99, Math.trunc(rawQty) || 0));
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardReferencePrice(card) : 0;
+    const cardPrice = card ? priceOf(card) : 0;
     const wasIncluded = !unselectedCardIds.has(cardId);
 
     setCardQuantities((prev) => ({ ...prev, [cardId]: qty }));
@@ -319,6 +347,16 @@ export default function SetFullPageEditor({
           setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
         }
       }
+    }
+  };
+
+  // Edição do preço por carta: recalcula o preço do set se ele não foi customizado
+  const handleCardPriceChange = (cardId: string, rawPrice: number) => {
+    const sanitized = Math.max(0, Math.round((rawPrice || 0) * 100) / 100);
+    const nextPrices = { ...cardPrices, [cardId]: sanitized };
+    setCardPrices(nextPrices);
+    if (!isPriceCustomized) {
+      setPrice(calculateMarketPrice(unselectedCardIds, cards, nextPrices));
     }
   };
 
@@ -367,13 +405,49 @@ export default function SetFullPageEditor({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!name.trim()) {
-      setError('Informe o título do anúncio');
-      return;
+    if (mode === 'set') {
+      if (!name.trim()) {
+        setError('Informe o título do anúncio');
+        return;
+      }
+      if (price <= 0) {
+        setError('Informe um preço válido para o set');
+        return;
+      }
     }
-    if (price <= 0) {
-      setError('Informe um preço válido para o set');
-      return;
+
+    // Valida preço > 0 pras cartas que realmente vão virar anúncio antes de chamar a API —
+    // um preço zerado/inválido passa batido na tela mas é rejeitado em silêncio pelo backend.
+    if (mode === 'singles') {
+      const invalidCards = cards.filter((c) => {
+        const isInc = !unselectedCardIds.has(c.id);
+        const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
+        return isInc && qty >= 1 && priceOf(c) <= 0;
+      });
+      if (invalidCards.length > 0) {
+        const names = invalidCards.slice(0, 5).map((c) => `#${c.number} ${c.name}`).join(', ');
+        const extra = invalidCards.length > 5 ? ` e mais ${invalidCards.length - 5} carta(s)` : '';
+        setError(`Defina um preço maior que zero para: ${names}${extra}.`);
+        return;
+      }
+      // Safeguard: evita publicar a coleção inteira como avulsas por engano (todas as cartas
+      // vêm marcadas por padrão). Confirmação explícita antes de criar N anúncios reais.
+      if (singlesSelectedCount > 0 && !window.confirm(`Publicar ${singlesSelectedCount} anúncio(s) avulso(s)?`)) {
+        return;
+      }
+    } else {
+      const invalidExcessCards = cards.filter((c) => {
+        const isInc = !unselectedCardIds.has(c.id);
+        const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
+        const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
+        return excess > 0 && priceOf(c) <= 0;
+      });
+      if (invalidExcessCards.length > 0) {
+        const names = invalidExcessCards.slice(0, 5).map((c) => `#${c.number} ${c.name}`).join(', ');
+        const extra = invalidExcessCards.length > 5 ? ` e mais ${invalidExcessCards.length - 5} carta(s)` : '';
+        setError(`Defina um preço maior que zero para as cartas excedentes: ${names}${extra}.`);
+        return;
+      }
     }
 
     setSaving(true);
@@ -382,6 +456,58 @@ export default function SetFullPageEditor({
     const targetSetRef = selectedSet?.setRef || selectedSet?.id || initialProduct?.catalogRef || '';
     const targetSetName = selectedSet?.name || initialProduct?.setName || '';
     const targetImg = selectedSet?.logoUrl || selectedSet?.symbolUrl || initialProduct?.imageUrl || '';
+
+    if (mode === 'singles') {
+      const singleItems: Omit<SellerProductInput, 'category'>[] = [];
+      let skippedNoPhotoCount = 0;
+      for (const c of cards) {
+        const isInc = !unselectedCardIds.has(c.id);
+        if (!isInc) continue;
+        const qty = cardQuantities[c.id] ?? 1;
+        if (qty <= 0) continue;
+        if (!c.imageUrl) {
+          skippedNoPhotoCount += qty;
+          continue;
+        }
+        singleItems.push({
+          name: c.name,
+          description: `Carta avulsa da coleção ${targetSetName}.`,
+          price: priceOf(c),
+          type: 'colorless',
+          condition,
+          rarity: sanitizeRarity(c.rarity),
+          setName: targetSetName,
+          cardNumber: c.number,
+          stock: qty,
+          imageUrl: c.imageUrl,
+          imageZoomUrl: c.imageLarge || c.imageUrl,
+          catalogRef: `card:${c.id}`,
+          game,
+          cardLanguage: language,
+          variant: 'normal',
+        });
+      }
+      if (singleItems.length === 0) {
+        setError('Selecione ao menos uma carta avulsa (com quantidade maior que 0 e foto confirmada) para publicar.');
+        setSaving(false);
+        return;
+      }
+      try {
+        const result = await api.bulkCreateProducts(singleItems);
+        if (result.errors.length > 0) {
+          console.error('Falha ao publicar parte das cartas avulsas:', result.errors);
+        }
+        // Dobra os erros do backend no mesmo contador de "não publicadas" que a falta de foto
+        // já usa — pro vendedor, ambos são a mesma notícia: menos anúncios saíram do que ele pediu.
+        onSaved(null, result.created.length, skippedNoPhotoCount + result.errors.length);
+        onClose();
+      } catch (err) {
+        setError((err as Error).message || 'Falha ao publicar as cartas avulsas');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     const payload: any = {
       name: name.trim(),
@@ -432,7 +558,7 @@ export default function SetFullPageEditor({
             skippedNoPhotoCount += excess;
             continue;
           }
-          const cardRefPrice = getCardReferencePrice(c);
+          const cardRefPrice = priceOf(c);
           excessItems.push({
             name: c.name,
             description: `Carta avulsa da coleção ${targetSetName}.`,
@@ -491,10 +617,16 @@ export default function SetFullPageEditor({
 
         <div className="set-fullscreen-header-right">
           <div className="set-header-pill">
-            <span className={`pill ${isComplete ? 'ativo' : 'pendente'}`}>
-              {isComplete ? '✓ 100% Completo' : `⚠️ ${includedCardsCount}/${totalCardsCount} cartas`}
-            </span>
-            <strong className="set-header-price">{brl(price || totalMarketPrice || 0)}</strong>
+            {mode === 'singles' ? (
+              <span className="pill ativo">{singlesSelectedCount} carta(s) avulsa(s) selecionada(s)</span>
+            ) : (
+              <>
+                <span className={`pill ${isComplete ? 'ativo' : 'pendente'}`}>
+                  {isComplete ? '✓ 100% Completo' : `⚠️ ${includedCardsCount}/${totalCardsCount} cartas`}
+                </span>
+                <strong className="set-header-price">{brl(price || totalMarketPrice || 0)}</strong>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -502,7 +634,7 @@ export default function SetFullPageEditor({
             onClick={() => handleSubmit()}
             disabled={saving || (!selectedSet && !initialProduct)}
           >
-            {saving ? 'Publicando...' : '✓ Publicar Anúncio'}
+            {saving ? 'Publicando...' : mode === 'singles' ? '✓ Publicar Avulsas' : '✓ Publicar Anúncio'}
           </button>
         </div>
       </header>
@@ -616,52 +748,75 @@ export default function SetFullPageEditor({
             )}
           </div>
 
-          {/* Form fields */}
-          <div className="set-sidebar-block">
-            <label className="set-sidebar-label">Título do Anúncio</label>
-            <input
-              className="set-sidebar-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Set Completo: ..."
-              required
-            />
-          </div>
-
-          <div className="set-sidebar-block">
-            <div className="set-sidebar-header-row">
-              <label className="set-sidebar-label">Preço do Set (R$)</label>
-              {totalMarketPrice > 0 && (
-                <button
-                  type="button"
-                  className="table-btn ok"
-                  style={{ fontSize: '0.76rem' }}
-                  onClick={() => {
-                    setPrice(totalMarketPrice);
-                    setIsPriceCustomized(false);
-                  }}
-                  title="Aplica a soma dos preços de referência das cartas inclusas"
-                >
-                  ✨ Cotação: {brl(totalMarketPrice)}
+          {!initialProduct && (
+            <div className="set-sidebar-block">
+              <label className="set-sidebar-label">Modo de Publicação</label>
+              <div className="set-publish-mode-toggle">
+                <button type="button" className={`chip ${publishMode === 'set' ? 'on' : ''}`} onClick={() => setPublishMode('set')}>
+                  📦 Set
                 </button>
-              )}
+                <button type="button" className={`chip ${publishMode === 'singles' ? 'on' : ''}`} onClick={() => setPublishMode('singles')}>
+                  🃏 Apenas Avulsas
+                </button>
+              </div>
+              <small className="muted" style={{ display: 'block', marginTop: 4 }}>
+                {publishMode === 'set'
+                  ? 'Cria o anúncio do set. Cartas com quantidade maior que 1 viram avulsas automaticamente.'
+                  : 'Não cria anúncio de set — cada carta marcada vira um anúncio avulso, com a quantidade escolhida como estoque.'}
+              </small>
             </div>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              className="set-sidebar-input price-input"
-              value={price || ''}
-              onChange={(e) => {
-                setPrice(parseFloat(e.target.value) || 0);
-                setIsPriceCustomized(true);
-              }}
-              placeholder="0,00"
-              required
-            />
-          </div>
+          )}
 
-          {excessCardsInfo.totalExcessUnits > 0 && (
+          {/* Form fields */}
+          {mode === 'set' && (
+            <div className="set-sidebar-block">
+              <label className="set-sidebar-label">Título do Anúncio</label>
+              <input
+                className="set-sidebar-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Set Completo: ..."
+                required
+              />
+            </div>
+          )}
+
+          {mode === 'set' && (
+            <div className="set-sidebar-block">
+              <div className="set-sidebar-header-row">
+                <label className="set-sidebar-label">Preço do Set (R$)</label>
+                {totalMarketPrice > 0 && (
+                  <button
+                    type="button"
+                    className="table-btn ok"
+                    style={{ fontSize: '0.76rem' }}
+                    onClick={() => {
+                      setPrice(totalMarketPrice);
+                      setIsPriceCustomized(false);
+                    }}
+                    title="Aplica a soma dos preços de referência das cartas inclusas"
+                  >
+                    ✨ Cotação: {brl(totalMarketPrice)}
+                  </button>
+                )}
+              </div>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="set-sidebar-input price-input"
+                value={price || ''}
+                onChange={(e) => {
+                  setPrice(parseFloat(e.target.value) || 0);
+                  setIsPriceCustomized(true);
+                }}
+                placeholder="0,00"
+                required
+              />
+            </div>
+          )}
+
+          {mode === 'set' && excessCardsInfo.totalExcessUnits > 0 && (
             <div className="set-excess-notice-box">
               <span className="set-excess-notice-icon">📦</span>
               <div className="set-excess-notice-content">
@@ -674,22 +829,24 @@ export default function SetFullPageEditor({
           )}
 
           <div className="set-sidebar-row-2">
-            <div className="set-sidebar-block">
-              <label className="set-sidebar-label">Estoque (Sets)</label>
-              <input
-                type="number"
-                step="1"
-                min="0"
-                className="set-sidebar-input"
-                value={stock}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  const n = parseInt(v, 10);
-                  setStock(v === '' ? 0 : Number.isNaN(n) ? 0 : Math.max(0, n));
-                }}
-              />
-            </div>
-            <div className="set-sidebar-block">
+            {mode === 'set' && (
+              <div className="set-sidebar-block">
+                <label className="set-sidebar-label">Estoque (Sets)</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  className="set-sidebar-input"
+                  value={stock}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const n = parseInt(v, 10);
+                    setStock(v === '' ? 0 : Number.isNaN(n) ? 0 : Math.max(0, n));
+                  }}
+                />
+              </div>
+            )}
+            <div className="set-sidebar-block" style={{ gridColumn: mode === 'set' ? undefined : '1 / -1' }}>
               <label className="set-sidebar-label">Condição Geral</label>
               <select
                 className="set-sidebar-select"
@@ -720,24 +877,26 @@ export default function SetFullPageEditor({
             </select>
           </div>
 
-          <div className="set-sidebar-block">
-            <label className="set-sidebar-label">
-              Cartas Faltantes / Observações
-              {unselectedCardIds.size > 0 && (
-                <span className="badge-missing-count">{unselectedCardIds.size} faltando</span>
-              )}
-            </label>
-            <textarea
-              className="set-sidebar-textarea"
-              rows={3}
-              value={missingCards}
-              onChange={(e) => setMissingCards(e.target.value)}
-              placeholder="Lista gerada automaticamente ao desmarcar cartas ao lado..."
-            />
-            <small className="muted" style={{ display: 'block', marginTop: 4 }}>
-              Exibido com destaque para os compradores caso o set esteja incompleto.
-            </small>
-          </div>
+          {mode === 'set' && (
+            <div className="set-sidebar-block">
+              <label className="set-sidebar-label">
+                Cartas Faltantes / Observações
+                {unselectedCardIds.size > 0 && (
+                  <span className="badge-missing-count">{unselectedCardIds.size} faltando</span>
+                )}
+              </label>
+              <textarea
+                className="set-sidebar-textarea"
+                rows={3}
+                value={missingCards}
+                onChange={(e) => setMissingCards(e.target.value)}
+                placeholder="Lista gerada automaticamente ao desmarcar cartas ao lado..."
+              />
+              <small className="muted" style={{ display: 'block', marginTop: 4 }}>
+                Exibido com destaque para os compradores caso o set esteja incompleto.
+              </small>
+            </div>
+          )}
 
           <button
             type="button"
@@ -745,7 +904,7 @@ export default function SetFullPageEditor({
             onClick={() => handleSubmit()}
             disabled={saving || (!selectedSet && !initialProduct)}
           >
-            {saving ? 'Salvando...' : '✓ Salvar e Publicar Set'}
+            {saving ? 'Salvando...' : mode === 'singles' ? '✓ Publicar Avulsas' : '✓ Salvar e Publicar Set'}
           </button>
         </aside>
 
@@ -811,7 +970,6 @@ export default function SetFullPageEditor({
                     const isInc = !unselectedCardIds.has(c.id);
                     const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
                     const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
-                    const refPrice = getCardReferencePrice(c);
 
                     return (
                       <tr
@@ -838,7 +996,7 @@ export default function SetFullPageEditor({
                               onChange={(e) => handleQuantityChange(c.id, parseInt(e.target.value, 10) || 0)}
                               aria-label={`Quantidade de ${c.name}`}
                             />
-                            {excess > 0 && (
+                            {mode === 'set' && excess > 0 && (
                               <span
                                 className="set-table-excess-tag"
                                 title={`${excess} unidade(s) extra(s) serão cadastradas como carta avulsa`}
@@ -869,8 +1027,26 @@ export default function SetFullPageEditor({
                         <td>
                           <span className="set-table-rarity">{c.rarity || 'Normal'}</span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <strong className="set-table-price">{brl(refPrice)}</strong>
+                        <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className="set-table-price-input"
+                            value={cardPriceDrafts[c.id] ?? priceOf(c).toFixed(2)}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCardPriceDrafts((prev) => ({ ...prev, [c.id]: raw }));
+                              handleCardPriceChange(c.id, parseFloat(raw.replace(',', '.')) || 0);
+                            }}
+                            onBlur={() =>
+                              setCardPriceDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[c.id];
+                                return next;
+                              })
+                            }
+                            aria-label={`Preço de ${c.name}`}
+                          />
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <span className={`pill ${isInc ? 'ativo' : 'inativo'}`}>
