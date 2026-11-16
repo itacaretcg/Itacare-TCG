@@ -83,6 +83,7 @@ export default function SetFullPageEditor({
   const [loadingCards, setLoadingCards] = useState(false);
   const [unselectedCardIds, setUnselectedCardIds] = useState<Set<string>>(new Set());
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+  const [cardPrices, setCardPrices] = useState<Record<string, number>>({});
   const [cardFilter, setCardFilter] = useState('');
 
   // Form values
@@ -102,12 +103,19 @@ export default function SetFullPageEditor({
   const includedCardsCount = Math.max(0, (cards.length || totalCardsCount) - unselectedCardIds.size);
   const isComplete = totalCardsCount > 0 && unselectedCardIds.size === 0 && includedCardsCount === totalCardsCount;
 
-  // Calcula a soma real e impecável dos preços de referência das cartas inclusas
-  const calculateMarketPrice = (unselectedSet: Set<string>, cardList = cards) => {
+  // Preço efetivo de uma carta: valor editado pelo vendedor ou cotação de mercado
+  const priceOf = (c: CardHit): number => cardPrices[c.id] ?? getCardReferencePrice(c);
+
+  // Calcula a soma real e impecável dos preços das cartas inclusas
+  const calculateMarketPrice = (
+    unselectedSet: Set<string>,
+    cardList = cards,
+    priceMap: Record<string, number> = cardPrices,
+  ) => {
     let sum = 0;
     for (const c of cardList) {
       if (!unselectedSet.has(c.id)) {
-        sum += getCardReferencePrice(c);
+        sum += priceMap[c.id] ?? getCardReferencePrice(c);
       }
     }
     return Math.round(sum * 100) / 100;
@@ -116,7 +124,7 @@ export default function SetFullPageEditor({
   // Cotação somada total das cartas inclusas
   const totalMarketPrice = useMemo(() => {
     return calculateMarketPrice(unselectedCardIds, cards);
-  }, [cards, unselectedCardIds]);
+  }, [cards, unselectedCardIds, cardPrices]);
 
   // Helper para atualizar títulos e missingCards de forma consistente
   const updateTitlesAndMissing = (unselectedSet: Set<string>, cardList = cards) => {
@@ -182,6 +190,8 @@ export default function SetFullPageEditor({
         for (const c of fetched) {
           initialQtyMap[c.id] = 1;
         }
+        const initialPriceMap: Record<string, number> = {};
+        for (const c of fetched) initialPriceMap[c.id] = getCardReferencePrice(c);
 
         const missingSet = new Set<string>();
         // Se estiver editando e já tiver missingCards, identifica as faltantes
@@ -202,11 +212,12 @@ export default function SetFullPageEditor({
           }
         }
 
+        setCardPrices(initialPriceMap);
         setCardQuantities(initialQtyMap);
 
         // Se estiver criando um novo anúncio ou o usuário não tiver customizado o preço
         if (!initialProduct?.price && !isPriceCustomized) {
-          const sum = calculateMarketPrice(missingSet, fetched);
+          const sum = calculateMarketPrice(missingSet, fetched, initialPriceMap);
           setPrice(sum);
         }
       })
@@ -231,6 +242,7 @@ export default function SetFullPageEditor({
     setDescription(`Coleção oficial de ${s.name}${s.totalCards ? ` contendo as cartas da edição` : ''}.`);
     setUnselectedCardIds(new Set());
     setCardQuantities({});
+    setCardPrices({});
     setMissingCards('');
     setIsPriceCustomized(false);
   };
@@ -254,7 +266,7 @@ export default function SetFullPageEditor({
   // Alterna inclusão da carta e recalcula preço ao vivo de forma inteligente
   const toggleCard = (cardId: string) => {
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardReferencePrice(card) : 0;
+    const cardPrice = card ? priceOf(card) : 0;
     const isCurrentlyInc = !unselectedCardIds.has(cardId);
 
     const next = new Set(unselectedCardIds);
@@ -290,7 +302,7 @@ export default function SetFullPageEditor({
   const handleQuantityChange = (cardId: string, rawQty: number) => {
     const qty = Math.max(0, Math.min(99, Math.trunc(rawQty) || 0));
     const card = cards.find((c) => c.id === cardId);
-    const cardPrice = card ? getCardReferencePrice(card) : 0;
+    const cardPrice = card ? priceOf(card) : 0;
     const wasIncluded = !unselectedCardIds.has(cardId);
 
     setCardQuantities((prev) => ({ ...prev, [cardId]: qty }));
@@ -319,6 +331,16 @@ export default function SetFullPageEditor({
           setPrice((prev) => Math.round((prev + cardPrice) * 100) / 100);
         }
       }
+    }
+  };
+
+  // Edição do preço por carta: recalcula o preço do set se ele não foi customizado
+  const handleCardPriceChange = (cardId: string, rawPrice: number) => {
+    const sanitized = Math.max(0, Math.round((rawPrice || 0) * 100) / 100);
+    const nextPrices = { ...cardPrices, [cardId]: sanitized };
+    setCardPrices(nextPrices);
+    if (!isPriceCustomized) {
+      setPrice(calculateMarketPrice(unselectedCardIds, cards, nextPrices));
     }
   };
 
@@ -432,7 +454,7 @@ export default function SetFullPageEditor({
             skippedNoPhotoCount += excess;
             continue;
           }
-          const cardRefPrice = getCardReferencePrice(c);
+          const cardRefPrice = priceOf(c);
           excessItems.push({
             name: c.name,
             description: `Carta avulsa da coleção ${targetSetName}.`,
@@ -811,7 +833,6 @@ export default function SetFullPageEditor({
                     const isInc = !unselectedCardIds.has(c.id);
                     const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
                     const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
-                    const refPrice = getCardReferencePrice(c);
 
                     return (
                       <tr
@@ -869,8 +890,16 @@ export default function SetFullPageEditor({
                         <td>
                           <span className="set-table-rarity">{c.rarity || 'Normal'}</span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <strong className="set-table-price">{brl(refPrice)}</strong>
+                        <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="set-table-price-input"
+                            value={priceOf(c)}
+                            onChange={(e) => handleCardPriceChange(c.id, parseFloat(e.target.value) || 0)}
+                            aria-label={`Preço de ${c.name}`}
+                          />
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <span className={`pill ${isInc ? 'ativo' : 'inativo'}`}>
