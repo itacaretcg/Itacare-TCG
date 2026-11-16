@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
@@ -34,6 +35,27 @@ export default function CompactHeader({
   const { count } = useCart();
   const { openDrawer } = useCartDrawer();
 
+  // Em telas pequenas o menu (Início/Produtos/Coleções/Vender/Entrega) não cabe e não tinha
+  // como rolar pra ver os itens cortados — mesmas setas de rolagem já usadas na barra de TCGs
+  // do catálogo (Catalog.tsx).
+  const menuScrollRef = useRef<HTMLElement>(null);
+  const [canScrollMenuLeft, setCanScrollMenuLeft] = useState(false);
+  const [canScrollMenuRight, setCanScrollMenuRight] = useState(true);
+
+  const checkMenuScroll = () => {
+    const el = menuScrollRef.current;
+    if (!el) return;
+    setCanScrollMenuLeft(el.scrollLeft > 6);
+    setCanScrollMenuRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 6);
+  };
+
+  const scrollMenu = (direction: 'left' | 'right') => {
+    const el = menuScrollRef.current;
+    if (!el) return;
+    const amount = Math.max(160, Math.floor(el.clientWidth * 0.6));
+    el.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'smooth' });
+  };
+
   return (
     <header className="mini-scene">
       <div className="mini-scene-photo" aria-hidden />
@@ -59,11 +81,35 @@ export default function CompactHeader({
         {showSearch && (
           <div className="mini-search-wrap">
             <SearchBar />
-            <nav className="menu">
-              {MENU.map((m) => (
-                <NavLink key={m.to} to={m.to} end={m.end}>{m.icon}{m.label}</NavLink>
-              ))}
-            </nav>
+            <div className="mini-menu-wrapper">
+              <button
+                type="button"
+                className="catalog-tcg-nav-btn prev mini-menu-nav-btn"
+                onClick={() => scrollMenu('left')}
+                disabled={!canScrollMenuLeft}
+                aria-label="Rolar menu para a esquerda"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <nav className="menu" ref={menuScrollRef} onScroll={checkMenuScroll}>
+                {MENU.map((m) => (
+                  <NavLink key={m.to} to={m.to} end={m.end}>{m.icon}{m.label}</NavLink>
+                ))}
+              </nav>
+              <button
+                type="button"
+                className="catalog-tcg-nav-btn next mini-menu-nav-btn"
+                onClick={() => scrollMenu('right')}
+                disabled={!canScrollMenuRight}
+                aria-label="Rolar menu para a direita"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
           </div>
         )}
         <div className="actions">

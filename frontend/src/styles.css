@@ -207,6 +207,13 @@ button { font: inherit; }
 }
 .mini-search-wrap .topbar { max-width: 480px; margin: 0 auto; }
 .mini-search-wrap .menu { justify-content: center; }
+/* Wrapper com setas de rolagem pro menu do header compacto — mesmo padrão da barra de TCGs do
+   catálogo (.catalog-tcg-wrapper/.catalog-tcg-nav-btn). Em telas largas o menu cabe inteiro e as
+   setas ficam desabilitadas/apagadas sozinhas (mesma lógica de canScroll*); o overflow/scroll de
+   verdade só é ligado no breakpoint mobile (abaixo) pra não desalinhar o centro no desktop. */
+.mini-menu-wrapper { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 100%; min-width: 0; }
+.mini-menu-nav-btn { margin-bottom: 0; flex-shrink: 0; }
+.mini-search-wrap .menu { flex: 1; min-width: 0; }
 /* align-self:start (não center): a busca agora é 2 linhas (campo + seletor de fonte), mais alta
    que os botões — centralizar pelo bloco todo jogava os botões mais pra baixo que o campo de
    busca. Começando os dois no topo da linha, campo e botões ficam alinhados de verdade. */
@@ -1895,6 +1902,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     scrollbar-width: none;
   }
   .admin-side::-webkit-scrollbar { display: none; }
+  .mini-search-wrap .menu {
+    justify-content: flex-start; overflow-x: auto; scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mini-search-wrap .menu::-webkit-scrollbar { height: 4px; }
+  .mini-search-wrap .menu::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.5); border-radius: 999px; }
   .admin-side button { flex-shrink: 0; }
   .admin-content { padding: 14px 10px; }
   .admin-form-grid { grid-template-columns: 1fr; }
