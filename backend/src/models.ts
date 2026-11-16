@@ -92,6 +92,7 @@ const productSchema = new Schema(
   },
   { timestamps: true, toJSON },
 );
+productSchema.index({ seller: 1, status: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
 productSchema.index({ status: 1, category: 1 });
 productSchema.index({ status: 1, game: 1 });
@@ -259,6 +260,7 @@ const orderSchema = new Schema(
   { timestamps: true, toJSON },
 );
 orderSchema.index({ buyer: 1, createdAt: -1 });
+orderSchema.index({ 'paymentGroups.seller': 1, createdAt: -1 });
 
 const notificationSchema = new Schema(
   {
