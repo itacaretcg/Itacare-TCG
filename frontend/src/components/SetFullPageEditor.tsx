@@ -84,6 +84,8 @@ export default function SetFullPageEditor({
   const [unselectedCardIds, setUnselectedCardIds] = useState<Set<string>>(new Set());
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
   const [cardPrices, setCardPrices] = useState<Record<string, number>>({});
+  // Texto digitado nos inputs de preço ainda não confirmado (ex.: "1." ou "12,5")
+  const [cardPriceDrafts, setCardPriceDrafts] = useState<Record<string, string>>({});
   const [cardFilter, setCardFilter] = useState('');
 
   // Form values
@@ -243,6 +245,7 @@ export default function SetFullPageEditor({
     setUnselectedCardIds(new Set());
     setCardQuantities({});
     setCardPrices({});
+    setCardPriceDrafts({});
     setMissingCards('');
     setIsPriceCustomized(false);
   };
@@ -892,12 +895,22 @@ export default function SetFullPageEditor({
                         </td>
                         <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                           <input
-                            type="number"
-                            step="0.01"
-                            min="0"
+                            type="text"
+                            inputMode="decimal"
                             className="set-table-price-input"
-                            value={priceOf(c)}
-                            onChange={(e) => handleCardPriceChange(c.id, parseFloat(e.target.value) || 0)}
+                            value={cardPriceDrafts[c.id] ?? priceOf(c).toFixed(2)}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCardPriceDrafts((prev) => ({ ...prev, [c.id]: raw }));
+                              handleCardPriceChange(c.id, parseFloat(raw.replace(',', '.')) || 0);
+                            }}
+                            onBlur={() =>
+                              setCardPriceDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[c.id];
+                                return next;
+                              })
+                            }
                             aria-label={`Preço de ${c.name}`}
                           />
                         </td>
