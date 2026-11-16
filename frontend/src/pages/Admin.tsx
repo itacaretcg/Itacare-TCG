@@ -1533,48 +1533,50 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
         ))}
       </section>
 
-      <section className="panel config-section">
-        <div className="panel-head">
-          <div>
-            <h3>Retirada no Balcão (Loja Física)</h3>
-            <p className="muted config-lead">Endereço e orientações exibidos para o comprador que escolhe "Retirada na Loja" no carrinho e no pedido.</p>
+      <div className="config-row-pair">
+        <section className="panel config-section config-section-half">
+          <div className="panel-head">
+            <div>
+              <h3>Retirada no Balcão (Loja Física)</h3>
+              <p className="muted config-lead">Endereço e orientações exibidos para o comprador que escolhe "Retirada na Loja" no carrinho e no pedido.</p>
+            </div>
           </div>
-        </div>
-        <div className="admin-form-grid">
-          <label className="admin-field wide">Endereço completo de retirada
-            <input
-              placeholder="Ex.: Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000"
-              value={draft.pickupAddress}
-              onChange={(e) => setField('pickupAddress', e.target.value)}
-            />
-          </label>
-          <label className="admin-field wide">Instruções e horários de retirada
-            <textarea
-              rows={3}
-              placeholder="Ex.: Retirada no balcão da loja de seg a sex das 10h às 18h. Apresente o comprovante ou número do pedido ao chegar."
-              value={draft.pickupInstructions}
-              onChange={(e) => setField('pickupInstructions', e.target.value)}
-            />
-          </label>
-        </div>
-      </section>
+          <div className="admin-form-grid">
+            <label className="admin-field wide">Endereço completo de retirada
+              <input
+                placeholder="Ex.: Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000"
+                value={draft.pickupAddress}
+                onChange={(e) => setField('pickupAddress', e.target.value)}
+              />
+            </label>
+            <label className="admin-field wide">Instruções e horários de retirada
+              <textarea
+                rows={3}
+                placeholder="Ex.: Retirada no balcão da loja de seg a sex das 10h às 18h. Apresente o comprovante ou número do pedido ao chegar."
+                value={draft.pickupInstructions}
+                onChange={(e) => setField('pickupInstructions', e.target.value)}
+              />
+            </label>
+          </div>
+        </section>
 
-      <section className="panel config-section">
-        <div className="panel-head">
-          <div>
-            <h3>Contato e marca</h3>
-            <p className="muted config-lead">Aparecem na página Sobre e no rodapé.</p>
+        <section className="panel config-section config-section-half">
+          <div className="panel-head">
+            <div>
+              <h3>Contato e marca</h3>
+              <p className="muted config-lead">Aparecem na página Sobre e no rodapé.</p>
+            </div>
           </div>
-        </div>
-        <div className="admin-form-grid">
-          <label className="admin-field">E-mail de contato
-            <input type="email" required value={draft.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} />
-          </label>
-          <label className="admin-field wide">Cidade-sede
-            <input value={draft.city} onChange={(e) => setField('city', e.target.value)} />
-          </label>
-        </div>
-      </section>
+          <div className="admin-form-grid">
+            <label className="admin-field">E-mail de contato
+              <input type="email" required value={draft.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} />
+            </label>
+            <label className="admin-field wide">Cidade-sede
+              <input value={draft.city} onChange={(e) => setField('city', e.target.value)} />
+            </label>
+          </div>
+        </section>
+      </div>
 
       <section className="panel config-section">
         <div className="panel-head">

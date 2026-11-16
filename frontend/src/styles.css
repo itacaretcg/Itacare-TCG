@@ -3298,6 +3298,14 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .config-section { padding: 18px; }
 .config-section .panel-head { margin-bottom: 12px; }
 .config-section .panel-head h3 { font-size: 1.1rem; font-family: var(--font-display); }
+/* Retirada no balcão + Contato e marca lado a lado — cada card só tem 1-2 campos,
+   sobrava muito espaço vazio à direita em largura cheia. */
+.config-row-pair { display: flex; gap: 16px; align-items: flex-start; }
+.config-row-pair .config-section-half { flex: 1 1 0; min-width: 0; }
+.config-row-pair .config-section-half .admin-form-grid { grid-template-columns: 1fr; }
+@media (max-width: 720px) {
+  .config-row-pair { flex-direction: column; }
+}
 .config-lead { margin: 2px 0 0; font-size: 0.85rem; }
 .config-head, .config-row {
   display: grid; grid-template-columns: 1.3fr 1fr 0.7fr 1fr 1.6fr auto auto; gap: 8px; align-items: center;
@@ -5465,8 +5473,14 @@ tr.empty-row td,
   background: #ffffff;
   border: 1px solid rgba(18, 40, 59, 0.08);
   box-shadow: 0 10px 28px -6px rgba(18, 40, 59, 0.18), 0 2px 8px rgba(18, 40, 59, 0.08);
-  display: grid;
-  place-items: center;
+  /* flex, não grid: com place-items:center o row track de um grid vira auto-sized (não
+     herda a altura do container), então a img com height:86% não acha altura definida
+     pra resolver a % e cai no fallback width/ratio — logos quadradas ou altas (Leônidas,
+     Poké-Folio) estouravam pra baixo e ficavam cortadas pelo overflow:hidden. Com flex
+     a altura do item fica definida (igual ao container) e a % resolve certo. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 1rem 1.5rem;
   transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
