@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, type PaymentGroup, type Review } from '../lib/api';
+import { useSite } from '../lib/site';
 import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon } from '../components/Icons';
 import { StarDisplay, StarPicker } from '../components/StarRating';
 import Modal from '../components/Modal';
@@ -262,7 +263,7 @@ export default function OrderDetail() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [order, setOrder] = useState<Order | null>(null);
-  const [siteSettings, setSiteSettings] = useState<{ pickupAddress?: string; pickupInstructions?: string } | null>(null);
+  const siteSettings = useSite();
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState<Review[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -314,7 +315,6 @@ export default function OrderDetail() {
       }
     }).catch((e: Error) => setError(e.message));
     api.orderReviews(id).then(setReviews).catch(() => undefined);
-    api.site().then((s) => setSiteSettings(s)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 

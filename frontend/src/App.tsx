@@ -139,12 +139,15 @@ export default function App() {
       <SocialRail />
       <ScrollToTopButton />
 
-      {/* Segunda árvore de rotas, sempre na localização real: só ela decide se um modal aparece por cima. */}
+      {/* Segunda árvore de rotas, sempre na localização real: só ela decide se um modal aparece por cima.
+          O catch-all é só pra calar o aviso "No routes matched" do React Router em toda página que
+          não é uma dessas 4 — não renderiza nada de propósito. */}
       <Routes>
         <Route path="/entrar" element={<AuthModal mode="login" />} />
         <Route path="/cadastro" element={<AuthModal mode="register" />} />
         <Route path="/esqueci-senha" element={<AuthModal mode="forgot" />} />
         <Route path="/redefinir-senha/:token" element={<AuthModal mode="reset" />} />
+        <Route path="*" element={null} />
       </Routes>
     </>
   );

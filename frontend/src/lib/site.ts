@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, type DeliveryOption } from './api';
 
-export type SiteInfo = { contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string };
+export type SiteInfo = {
+  contactEmail: string;
+  contactWhatsapp: string;
+  city: string;
+  instagramUrl: string;
+  whatsappCommunityUrl: string;
+  pickupAddress?: string;
+  pickupInstructions?: string;
+};
 
 const FALLBACK: SiteInfo = { contactEmail: 'itacaretcg@gmail.com', contactWhatsapp: '', city: 'Itacaré, Bahia', instagramUrl: '', whatsappCommunityUrl: '' };
 let cached: Promise<SiteInfo> | null = null;
@@ -14,4 +22,17 @@ export function useSite(): SiteInfo {
     cached.then(setSite);
   }, []);
   return site;
+}
+
+let cachedDelivery: Promise<DeliveryOption[]> | null = null;
+
+/** Opções de entrega configuradas no admin. Cacheado em memória (mesmo padrão de useSite) pra
+ * não repetir a mesma chamada quando Footer e a página atual pedem os dois ao mesmo tempo. */
+export function useDelivery(): DeliveryOption[] {
+  const [delivery, setDelivery] = useState<DeliveryOption[]>([]);
+  useEffect(() => {
+    cachedDelivery ??= api.delivery().catch(() => []);
+    cachedDelivery.then(setDelivery);
+  }, []);
+  return delivery;
 }

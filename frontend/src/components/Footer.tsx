@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, brl, type DeliveryOption } from '../lib/api';
-import { useSite } from '../lib/site';
+import { brl } from '../lib/api';
+import { useDelivery, useSite } from '../lib/site';
 
 /** Uma linha de onda que se repete a cada 200 unidades (o SVG tem 800 = 4 períodos). */
 const waveLine = (y: number, amp: number) => `M0 ${y}` + ` q50 ${-amp} 100 0 t100 0`.repeat(4);
@@ -16,11 +15,7 @@ function WaveLayer({ y, amp, className }: { y: number; amp: number; className: s
 
 export default function Footer() {
   const site = useSite();
-  const [delivery, setDelivery] = useState<DeliveryOption[]>([]);
-
-  useEffect(() => {
-    api.delivery().then(setDelivery).catch(() => undefined);
-  }, []);
+  const delivery = useDelivery();
 
   return (
     <footer className="footer">

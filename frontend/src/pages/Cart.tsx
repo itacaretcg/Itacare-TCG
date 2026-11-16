@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { api, ApiError, brl, type DeliveryOption, type DeliveryQuote } from '../lib/api';
+import { api, ApiError, brl, type DeliveryQuote } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
+import { useDelivery, useSite } from '../lib/site';
 import CartRow from '../components/CartRow';
 import { CartIcon, MapIcon, ShopIcon, TrashIcon, TruckIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
@@ -12,8 +13,8 @@ export default function Cart() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [options, setOptions] = useState<DeliveryOption[]>([]);
-  const [siteSettings, setSiteSettings] = useState<{ pickupAddress?: string; pickupInstructions?: string } | null>(null);
+  const options = useDelivery();
+  const siteSettings = useSite();
   const [deliveryId, setDeliveryId] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -24,15 +25,8 @@ export default function Cart() {
   const [quoteError, setQuoteError] = useState('');
 
   useEffect(() => {
-    api
-      .delivery()
-      .then((list) => {
-        setOptions(list);
-        setDeliveryId((cur) => cur || list[0]?.id || '');
-      })
-      .catch(() => undefined);
-    api.site().then((s) => setSiteSettings(s)).catch(() => undefined);
-  }, []);
+    setDeliveryId((cur) => cur || options[0]?.id || '');
+  }, [options]);
 
   // Trocou de região (ou o CEP mudou): a cotação anterior não vale mais, tem que calcular de novo.
   useEffect(() => { setQuote(null); setQuoteError(''); }, [deliveryId]);

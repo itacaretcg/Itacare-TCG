@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, brl, type CardType, type DeliveryOption, type Product } from '../lib/api';
+import { api, brl, type CardType, type Product } from '../lib/api';
+import { useDelivery } from '../lib/site';
 import ProductCard, { Thumb } from '../components/ProductCard';
 import { EnergyIcon, MapIcon, TcgSymbolStrip, TruckIcon, TYPE_META } from '../components/Icons';
 import ProductArt from '../components/Art';
@@ -43,15 +44,14 @@ export function TypeStrip({ active, onPick }: { active?: string; onPick?: (t: Ca
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [latest, setLatest] = useState<Product[]>([]);
-  const [delivery, setDelivery] = useState<DeliveryOption[]>([]);
+  const delivery = useDelivery();
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api.featured(), api.latest(), api.delivery()])
-      .then(([f, l, d]) => {
+    Promise.all([api.featured(), api.latest()])
+      .then(([f, l]) => {
         setFeatured(f);
         setLatest(l);
-        setDelivery(d);
       })
       .catch((e: Error) => setError(e.message));
   }, []);
