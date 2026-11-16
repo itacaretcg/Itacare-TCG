@@ -893,7 +893,10 @@ export async function fetchPokeFolioSetCards(setId: string): Promise<PokeFolioSe
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       },
-      signal: AbortSignal.timeout(8000),
+      // 4s, não 8 — essa é a 1ª fonte de uma cadeia com mais 2 fallbacks (tcgdex, pokemontcg.io)
+      // só pra listar uma coleção completa; com poke-folio lento/fora do ar, o usuário não
+      // precisa esperar o dobro do tempo só pra essa fonte desistir e tentar a próxima.
+      signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
       const data = (await res.json()) as PokeFolioSetCardsResponse;
