@@ -978,7 +978,9 @@ app.post(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
-    const status = isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
+    // Nasce pausado se já chega sem estoque — senão vira produto "fantasma": visível na vitrine
+    // mas impossível de comprar, só porque ninguém passou pela edição que teria pausado sozinho.
+    const status = parsed.data.stock === 0 ? 'inativo' : isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
     let game = parsed.data.game;
     const inferred = inferGameFromProduct(parsed.data.catalogRef, parsed.data.setName, parsed.data.name);
     if (inferred && (game === 'pokemon' || !game)) {
@@ -1025,7 +1027,13 @@ app.post(
       if (inferred && (game === 'pokemon' || !game)) {
         game = inferred;
       }
-      const product = await Product.create({ ...parsed.data, game, category: 'single', seller: seller._id, status: 'ativo' });
+      const product = await Product.create({
+        ...parsed.data,
+        game,
+        category: 'single',
+        seller: seller._id,
+        status: parsed.data.stock === 0 ? 'inativo' : 'ativo',
+      });
       created.push(presentProduct(await product.populate('seller', 'name isOfficial')));
     }
     res.status(created.length > 0 ? 201 : 400).json({ created, errors });
@@ -2376,7 +2384,10 @@ app.post(
     const own = (await ownSeller(req)) ?? (await Seller.findOne({ isOfficial: true }));
     const seller = own ?? (parsed.data.seller ? await Seller.findById(parsed.data.seller) : null);
     if (!seller) return res.status(400).json({ message: 'Vendedor oficial não encontrado. Configure sua loja antes de criar produtos.' });
-    const product = await Product.create({ ...parsed.data, seller: seller._id });
+    // Mesma invariante estoque↔status da edição (syncStatusWithStockEdit) — sem isso, dava pra
+    // nascer com estoque 0 e status ativo: visível na vitrine, impossível de comprar.
+    const status = parsed.data.stock === 0 ? 'inativo' : parsed.data.status;
+    const product = await Product.create({ ...parsed.data, status, seller: seller._id });
     res.status(201).json(presentProduct(await product.populate('seller', 'name isOfficial')));
   }),
 );
