@@ -114,7 +114,10 @@ app.use('/api/payments', paymentsRouter);
 app.post('/api/internal/security/quarantine', async (req, res) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const expectedToken = process.env.INTERNAL_SECURITY_TOKEN || process.env.OPEN_SQUAD_STATUS_TOKEN || process.env.JWT_SECRET || '';
+  // Segredo dedicado só pra esse canal — nunca cai pro token de telemetria de saída nem pro
+  // JWT_SECRET de sessão de usuário, pra não virar uma segunda porta de entrada pra quem
+  // descobrir qualquer um desses outros valores.
+  const expectedToken = process.env.INTERNAL_SECURITY_TOKEN || '';
 
   if (!token || !expectedToken || token !== expectedToken) {
     return res.status(401).json({ ok: false, error: 'unauthorized' });

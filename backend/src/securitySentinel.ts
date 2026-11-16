@@ -42,7 +42,10 @@ export async function reportSecurityAnomaly(event: SecurityAnomalyEvent): Promis
   }
   alertCooldowns.set(alertKey, now);
 
-  const mitigationToken = process.env.INTERNAL_SECURITY_TOKEN || process.env.JWT_SECRET || '';
+  // Nunca cai pro JWT_SECRET (ou qualquer segredo de autenticação de usuário) aqui — esse valor
+  // trafega pra fora da infra própria (Open Squad). Sem INTERNAL_SECURITY_TOKEN dedicado, manda
+  // vazio: a mitigação remota fica indisponível até ser configurado, mas nada sensível vaza.
+  const mitigationToken = process.env.INTERNAL_SECURITY_TOKEN || '';
   const mitigationUrl = `${API_BASE_URL()}/api/internal/security/quarantine`;
 
   const payload = {
@@ -97,7 +100,7 @@ export async function reportSecurityAnomaly(event: SecurityAnomalyEvent): Promis
       await fetch(`${zapUrl}/chat/send/text`, {
         method: 'POST',
         headers: {
-          token: process.env.ZAP_TOKEN || 'himura',
+          token: process.env.ZAP_TOKEN as string,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ Phone: target, Body: msg }),
