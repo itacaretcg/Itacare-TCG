@@ -121,6 +121,8 @@ export const searchLimiter = limiter(40, 60 * 1000, 'Muitas buscas consecutivas.
 export const productLimiter = limiter(60, 60 * 1000, 'Muitas requisições ao catálogo. Aguarde um momento.');
 export const quoteLimiter = limiter(25, 60 * 1000, 'Muitas cotações de frete. Aguarde um momento.');
 export const orderLimiter = limiter(15, 15 * 60 * 1000, 'Muitos pedidos iniciados em sequência. Aguarde alguns minutos.');
+export const bulkCreateLimiter = limiter(10, 10 * 60 * 1000, 'Muitos cadastros em lote em sequência. Aguarde alguns minutos.');
+export const uploadLimiter = limiter(30, 10 * 60 * 1000, 'Muitos envios de imagem em sequência. Aguarde alguns minutos.');
 
 
 const wrap =

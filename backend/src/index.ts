@@ -10,6 +10,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import {
   authRouter,
+  bulkCreateLimiter,
   limiter,
   loadUser,
   orderLimiter,
@@ -18,6 +19,7 @@ import {
   requireAdmin,
   requireAuth,
   searchLimiter,
+  uploadLimiter,
 } from './auth.js';
 import { executeAutoQuarantine } from './securitySentinel.js';
 import { cloudinaryEnabled, uploadImage } from './cloudinary.js';
@@ -702,11 +704,13 @@ app.post(
       pixKey: seller.pixKey,
       pixKeyType: seller.pixKeyType,
     });
-    void User.find({ role: 'admin' }, '_id').then((admins) => {
-      for (const admin of admins) {
-        void notify(admin._id, { icon: '💸', title: 'Pedido de saque', body: `${seller.name} pediu ${brl(amount)}`, link: '/admin?aba=vendedores' });
-      }
-    });
+    void User.find({ role: 'admin' }, '_id')
+      .then((admins) => {
+        for (const admin of admins) {
+          void notify(admin._id, { icon: '💸', title: 'Pedido de saque', body: `${seller.name} pediu ${brl(amount)}`, link: '/admin?aba=vendedores' });
+        }
+      })
+      .catch((err) => console.error('[withdrawals] falha ao notificar admins:', err));
     res.status(201).json(withdrawal.toJSON());
   }),
 );
@@ -735,6 +739,7 @@ const upload = multer({
 app.post(
   '/api/uploads/image',
   requireAuth,
+  uploadLimiter,
   upload.single('file'),
   wrap(async (req, res) => {
     if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
@@ -749,6 +754,7 @@ app.post(
 app.post(
   '/api/uploads/avatar',
   requireAuth,
+  uploadLimiter,
   upload.single('file'),
   wrap(async (req, res) => {
     if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
@@ -765,6 +771,7 @@ app.post(
 app.post(
   '/api/uploads/seller-logo',
   requireAuth,
+  uploadLimiter,
   upload.single('file'),
   wrap(async (req, res) => {
     if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
@@ -954,11 +961,13 @@ function notifyPendingProduct(product: ProductDoc, sellerName: string) {
     { name: product.name, price: product.price, category: product.category, condition: product.condition, rarity: product.rarity, setName: product.setName },
     sellerName,
   );
-  void User.find({ role: 'admin' }, '_id').then((admins) => {
-    for (const admin of admins) {
-      void notify(admin._id, { icon: '📋', title: 'Novo anúncio para revisar', body: `${product.name} está aguardando aprovação.`, link: '/admin' });
-    }
-  });
+  void User.find({ role: 'admin' }, '_id')
+    .then((admins) => {
+      for (const admin of admins) {
+        void notify(admin._id, { icon: '📋', title: 'Novo anúncio para revisar', body: `${product.name} está aguardando aprovação.`, link: '/admin' });
+      }
+    })
+    .catch((err) => console.error('[notifyPendingProduct] falha ao notificar admins:', err));
 }
 
 app.post(
@@ -993,6 +1002,7 @@ const bulkSingleSchema = productSchema.omit({ category: true }).refine((data) =>
 app.post(
   '/api/products/bulk',
   requireAuth,
+  bulkCreateLimiter,
   wrap(async (req, res) => {
     const seller = (await ownSeller(req)) ?? (req.currentUser?.role === 'admin' ? await Seller.findOne({ isOfficial: true }) : null);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
