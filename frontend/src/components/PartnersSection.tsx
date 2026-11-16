@@ -23,11 +23,13 @@ export default function PartnersSection() {
       onTouchStart={() => setIsPaused(true)}
       onTouchEnd={() => setIsPaused(false)}
     >
-      <div className="tcg-carousel-header">
-        <div>
-          <h2 className="tcg-carousel-title partners-title">Parceiros</h2>
-          <p className="tcg-carousel-sub">Marcas e lojas que apoiam a comunidade</p>
+      <div className="partners-header">
+        <div className="tcg-carousel-tag">
+          <span className="tcg-pulse-dot" />
+          <span>Comunidade Itacaré TCG</span>
         </div>
+        <h2 className="section-title partners-title">Parceiros</h2>
+        <p className="tcg-carousel-sub">Marcas e lojas que apoiam a comunidade</p>
       </div>
 
       <div className="partners-track-wrapper">

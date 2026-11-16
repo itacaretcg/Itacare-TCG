@@ -5400,8 +5400,23 @@ tr.empty-row td,
   position: relative;
 }
 
+.partners-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
 .partners-title {
-  font-size: 1.4rem;
+  /* sem isso, o pai (align-items:center) encolhe o h2 pro tamanho do texto e some com as
+     linhas de gradiente do .section-title (elas dependem de largura cheia pra sobrar espaço) */
+  align-self: stretch;
+  font-size: 1.5rem;
+}
+
+.partners-title::before, .partners-title::after {
+  flex-basis: 56px;
 }
 
 .partners-track-wrapper {
