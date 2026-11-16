@@ -85,7 +85,26 @@ app.use((req, res, next) => {
 // Security Headers HTTP (HSTS, No-Sniff, X-Frame-Options) com liberação para recursos cruzados
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    // O próprio Express abaixo serve o SPA (express.static + catch-all de index.html) - essa
+    // CSP vale pra página de verdade, não só pra respostas de API. Vai apertada em script/object/
+    // frame (onde um XSS ou dependência comprometida realmente executaria código) e larga em
+    // img-src: as cartas vêm de vários CDNs externos por TCG (Cloudinary, pokemontcg.io, mypcards,
+    // tcgdex, digimoncard.io, ygoprodeck, scrydex...) e travar numa allowlist exaustiva arrisca
+    // quebrar imagem de carta de verdade se esquecer um domínio - "https:" genérico ainda bloqueia
+    // http sem criptografia e golpes via data:/javascript: em atributo de imagem.
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'self'"],
+      },
+    },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   }),
 );
