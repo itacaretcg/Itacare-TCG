@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation, useParams, type Location } from 'react-router-dom';
 import Scene from './components/Scene';
 import CompactHeader from './components/CompactHeader';
@@ -21,14 +21,12 @@ import SetDetail from './pages/SetDetail';
 import ProductPage from './pages/ProductPage';
 import ProductOffers from './pages/ProductOffers';
 import SellerSignup from './pages/SellerSignup';
-import SellerDashboard from './pages/SellerDashboard';
 import SellerStorefront from './pages/SellerStorefront';
 import Delivery from './pages/Delivery';
 import Cart from './pages/Cart';
 import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
 import Wishlist from './pages/Wishlist';
-import Admin from './pages/Admin';
 import Profile from './pages/Profile';
 import Notifications from './pages/Notifications';
 import About from './pages/About';
@@ -36,6 +34,12 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfUse from './pages/TermsOfUse';
 import CookiePolicy from './pages/CookiePolicy';
 import Roadmap from './pages/Roadmap';
+
+// Admin e o painel do vendedor são as duas telas mais pesadas do app (maior fonte do bundle
+// único hoje) e só interessam a quem realmente abre essas rotas — carregar isso no mesmo
+// bundle de qualquer visitante anônimo atrasa a primeira tela de todo mundo à toa.
+const Admin = lazy(() => import('./pages/Admin'));
+const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 
 /** Precisa do :id da rota antes de montar o guard, por isso é um componente à parte. */
 function OrderDetailRoute() {
@@ -116,7 +120,16 @@ export default function App() {
           <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
           <Route path="/produtos/:id" element={<ProductPage />} />
           <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />
-          <Route path="/vender/painel" element={<RequireAuth next="/vender/painel"><SellerDashboard /></RequireAuth>} />
+          <Route
+            path="/vender/painel"
+            element={
+              <RequireAuth next="/vender/painel">
+                <Suspense fallback={<p className="empty">Carregando...</p>}>
+                  <SellerDashboard />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
           <Route path="/loja/:id" element={<SellerStorefront />} />
           <Route path="/entrega" element={<Delivery />} />
           <Route path="/carrinho" element={<Cart />} />
@@ -125,7 +138,16 @@ export default function App() {
           <Route path="/favoritos" element={<RequireAuth next="/favoritos"><Wishlist /></RequireAuth>} />
           <Route path="/perfil" element={<RequireAuth next="/perfil"><Profile /></RequireAuth>} />
           <Route path="/notificacoes" element={<RequireAuth next="/notificacoes"><Notifications /></RequireAuth>} />
-          <Route path="/admin" element={<RequireAuth next="/admin"><Admin /></RequireAuth>} />
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth next="/admin">
+                <Suspense fallback={<p className="empty">Carregando...</p>}>
+                  <Admin />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
           <Route path="/sobre" element={<About />} />
           <Route path="/privacidade" element={<PrivacyPolicy />} />
           <Route path="/termos" element={<TermsOfUse />} />
