@@ -1273,6 +1273,13 @@ export default function SellerDashboard() {
             setEditingSetProduct(null);
             load();
             setActiveTab('anuncios');
+            if (saved === null) {
+              const skippedMsg = skippedNoPhotoCount && skippedNoPhotoCount > 0
+                ? ` ${skippedNoPhotoCount} carta(s) não foram anunciadas por falta de foto confirmada no catálogo oficial.`
+                : '';
+              setNotice(`${extraCount ?? 0} carta(s) avulsa(s) publicada(s) com sucesso!${skippedMsg}`);
+              return;
+            }
             const extraMsg = extraCount && extraCount > 0 ? ` E ${extraCount} carta(s) repetida(s) foram anunciadas como avulsa(s) na sua loja.` : '';
             const skippedMsg =
               skippedNoPhotoCount && skippedNoPhotoCount > 0
