@@ -3383,7 +3383,7 @@ function AdminPanel() {
             await reloadAll();
             if (saved === null) {
               const skippedMsg = skippedNoPhotoCount && skippedNoPhotoCount > 0
-                ? ` ${skippedNoPhotoCount} carta(s) não foram anunciadas por falta de foto confirmada no catálogo oficial.`
+                ? ` ${skippedNoPhotoCount} carta(s) não foram publicadas (sem foto confirmada no catálogo oficial ou erro ao publicar).`
                 : '';
               setNotice(`${extraCount ?? 0} carta(s) avulsa(s) publicada(s) com sucesso!${skippedMsg}`);
               return;

@@ -416,6 +416,40 @@ export default function SetFullPageEditor({
       }
     }
 
+    // Valida preço > 0 pras cartas que realmente vão virar anúncio antes de chamar a API —
+    // um preço zerado/inválido passa batido na tela mas é rejeitado em silêncio pelo backend.
+    if (mode === 'singles') {
+      const invalidCards = cards.filter((c) => {
+        const isInc = !unselectedCardIds.has(c.id);
+        const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
+        return isInc && qty >= 1 && priceOf(c) <= 0;
+      });
+      if (invalidCards.length > 0) {
+        const names = invalidCards.slice(0, 5).map((c) => `#${c.number} ${c.name}`).join(', ');
+        const extra = invalidCards.length > 5 ? ` e mais ${invalidCards.length - 5} carta(s)` : '';
+        setError(`Defina um preço maior que zero para: ${names}${extra}.`);
+        return;
+      }
+      // Safeguard: evita publicar a coleção inteira como avulsas por engano (todas as cartas
+      // vêm marcadas por padrão). Confirmação explícita antes de criar N anúncios reais.
+      if (singlesSelectedCount > 0 && !window.confirm(`Publicar ${singlesSelectedCount} anúncio(s) avulso(s)?`)) {
+        return;
+      }
+    } else {
+      const invalidExcessCards = cards.filter((c) => {
+        const isInc = !unselectedCardIds.has(c.id);
+        const qty = cardQuantities[c.id] ?? (isInc ? 1 : 0);
+        const excess = isInc ? Math.max(0, qty - 1) : Math.max(0, qty);
+        return excess > 0 && priceOf(c) <= 0;
+      });
+      if (invalidExcessCards.length > 0) {
+        const names = invalidExcessCards.slice(0, 5).map((c) => `#${c.number} ${c.name}`).join(', ');
+        const extra = invalidExcessCards.length > 5 ? ` e mais ${invalidExcessCards.length - 5} carta(s)` : '';
+        setError(`Defina um preço maior que zero para as cartas excedentes: ${names}${extra}.`);
+        return;
+      }
+    }
+
     setSaving(true);
     setError('');
 
@@ -460,7 +494,12 @@ export default function SetFullPageEditor({
       }
       try {
         const result = await api.bulkCreateProducts(singleItems);
-        onSaved(null, result.created.length, skippedNoPhotoCount);
+        if (result.errors.length > 0) {
+          console.error('Falha ao publicar parte das cartas avulsas:', result.errors);
+        }
+        // Dobra os erros do backend no mesmo contador de "não publicadas" que a falta de foto
+        // já usa — pro vendedor, ambos são a mesma notícia: menos anúncios saíram do que ele pediu.
+        onSaved(null, result.created.length, skippedNoPhotoCount + result.errors.length);
         onClose();
       } catch (err) {
         setError((err as Error).message || 'Falha ao publicar as cartas avulsas');
@@ -742,40 +781,42 @@ export default function SetFullPageEditor({
             </div>
           )}
 
-          <div className="set-sidebar-block">
-            <div className="set-sidebar-header-row">
-              <label className="set-sidebar-label">Preço do Set (R$)</label>
-              {totalMarketPrice > 0 && (
-                <button
-                  type="button"
-                  className="table-btn ok"
-                  style={{ fontSize: '0.76rem' }}
-                  onClick={() => {
-                    setPrice(totalMarketPrice);
-                    setIsPriceCustomized(false);
-                  }}
-                  title="Aplica a soma dos preços de referência das cartas inclusas"
-                >
-                  ✨ Cotação: {brl(totalMarketPrice)}
-                </button>
-              )}
+          {mode === 'set' && (
+            <div className="set-sidebar-block">
+              <div className="set-sidebar-header-row">
+                <label className="set-sidebar-label">Preço do Set (R$)</label>
+                {totalMarketPrice > 0 && (
+                  <button
+                    type="button"
+                    className="table-btn ok"
+                    style={{ fontSize: '0.76rem' }}
+                    onClick={() => {
+                      setPrice(totalMarketPrice);
+                      setIsPriceCustomized(false);
+                    }}
+                    title="Aplica a soma dos preços de referência das cartas inclusas"
+                  >
+                    ✨ Cotação: {brl(totalMarketPrice)}
+                  </button>
+                )}
+              </div>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="set-sidebar-input price-input"
+                value={price || ''}
+                onChange={(e) => {
+                  setPrice(parseFloat(e.target.value) || 0);
+                  setIsPriceCustomized(true);
+                }}
+                placeholder="0,00"
+                required
+              />
             </div>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              className="set-sidebar-input price-input"
-              value={price || ''}
-              onChange={(e) => {
-                setPrice(parseFloat(e.target.value) || 0);
-                setIsPriceCustomized(true);
-              }}
-              placeholder="0,00"
-              required
-            />
-          </div>
+          )}
 
-          {excessCardsInfo.totalExcessUnits > 0 && (
+          {mode === 'set' && excessCardsInfo.totalExcessUnits > 0 && (
             <div className="set-excess-notice-box">
               <span className="set-excess-notice-icon">📦</span>
               <div className="set-excess-notice-content">
@@ -955,7 +996,7 @@ export default function SetFullPageEditor({
                               onChange={(e) => handleQuantityChange(c.id, parseInt(e.target.value, 10) || 0)}
                               aria-label={`Quantidade de ${c.name}`}
                             />
-                            {excess > 0 && (
+                            {mode === 'set' && excess > 0 && (
                               <span
                                 className="set-table-excess-tag"
                                 title={`${excess} unidade(s) extra(s) serão cadastradas como carta avulsa`}
