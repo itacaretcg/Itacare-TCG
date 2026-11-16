@@ -99,7 +99,9 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'https:'],
-        connectSrc: ["'self'"],
+        // viacep.com.br: único fetch externo feito pelo frontend (autocomplete de CEP na
+        // configuração de frete do admin) — tudo o mais já é relativo (API_BASE), cai em 'self'.
+        connectSrc: ["'self'", 'https://viacep.com.br'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         frameAncestors: ["'self'"],
@@ -999,7 +1001,10 @@ app.post(
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
     // Nasce pausado se já chega sem estoque — senão vira produto "fantasma": visível na vitrine
     // mas impossível de comprar, só porque ninguém passou pela edição que teria pausado sozinho.
-    const status = parsed.data.stock === 0 ? 'inativo' : isFeeCategory(parsed.data.category) ? 'pendente' : 'ativo';
+    // Categoria decide primeiro: lacrado/deck sempre nasce 'pendente' (precisa da revisão do
+    // admin) mesmo sem estoque — senão nasceria 'inativo' e um PATCH de estoque depois reativa
+    // sozinho via syncStatusWithStockEdit, pulando a aprovação por completo.
+    const status = isFeeCategory(parsed.data.category) ? 'pendente' : parsed.data.stock === 0 ? 'inativo' : 'ativo';
     let game = parsed.data.game;
     const inferred = inferGameFromProduct(parsed.data.catalogRef, parsed.data.setName, parsed.data.name);
     if (inferred && (game === 'pokemon' || !game)) {
@@ -2716,6 +2721,14 @@ function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// Nome/descrição de produto e bio de loja são texto livre do vendedor. JSON.stringify sozinho
+// não escapa "</script>" — um nome de produto contendo essa sequência fecharia a tag cedo e
+// injetaria HTML/script arbitrário na página (XSS armazenado). "<" é idêntico a "<" quando
+// o JSON é parseado, mas não fecha nenhuma tag ao ser embutido cru dentro de <script>.
+function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 // Endpoint dinâmico de sitemap.xml com produtos ativos e lojas cadastradas
 app.get('/sitemap.xml', async (_req, res) => {
   try {
@@ -2811,6 +2824,11 @@ if (fs.existsSync(frontendDist)) {
   );
   app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
+    // Chunk de uma build antiga (ex.: aba aberta de antes do último deploy, pedindo um arquivo
+    // que já não existe mais) não pode cair no index.html — isso faz o import() do lazy() React
+    // "funcionar" (200 OK) devolvendo HTML em vez do JS esperado, e quebra na tela toda. 404 de
+    // verdade deixa o ErrorBoundary do frontend decidir (recarregar a página).
+    if (req.path.startsWith('/assets/')) return res.status(404).end();
     const indexPath = path.join(frontendDist, 'index.html');
     if (!fs.existsSync(indexPath)) return next();
 
@@ -2847,13 +2865,13 @@ if (fs.existsSync(frontendDist)) {
               .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
               .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
               .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
-              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${pageImg}" />`)
+              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`)
               .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}" />`)
               .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${pageImg}" />`);
+              .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${escapeHtml(pageImg)}" />`);
 
             const schemaProduct = buildProductStructuredData(prod, 'https://itacaretcg.com.br');
-            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${JSON.stringify(schemaProduct)}</script>\n  </head>`);
+            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${safeJsonLd(schemaProduct)}</script>\n  </head>`);
           }
         }
       }
@@ -2877,7 +2895,7 @@ if (fs.existsSync(frontendDist)) {
               .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
               .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
               .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
-              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${pageImg}" />`);
+              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`);
 
             const schemaStore = {
               '@context': 'https://schema.org',
@@ -2895,7 +2913,7 @@ if (fs.existsSync(frontendDist)) {
                 addressCountry: 'BR',
               },
             };
-            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${JSON.stringify(schemaStore)}</script>\n  </head>`);
+            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${safeJsonLd(schemaStore)}</script>\n  </head>`);
           }
         }
       }

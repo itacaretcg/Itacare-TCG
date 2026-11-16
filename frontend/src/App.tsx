@@ -10,6 +10,7 @@ import Footer from './components/Footer';
 import ScrollToTopButton from './components/ScrollToTopButton';
 import SocialRail from './components/SocialRail';
 import RequireAuth from './components/RequireAuth';
+import ChunkErrorBoundary from './components/ChunkErrorBoundary';
 import AuthModal from './components/AuthModal';
 import { MENU } from './lib/nav';
 import Home from './pages/Home';
@@ -124,9 +125,11 @@ export default function App() {
             path="/vender/painel"
             element={
               <RequireAuth next="/vender/painel">
-                <Suspense fallback={<p className="empty">Carregando...</p>}>
-                  <SellerDashboard />
-                </Suspense>
+                <ChunkErrorBoundary>
+                  <Suspense fallback={<p className="empty">Carregando...</p>}>
+                    <SellerDashboard />
+                  </Suspense>
+                </ChunkErrorBoundary>
               </RequireAuth>
             }
           />
@@ -142,9 +145,11 @@ export default function App() {
             path="/admin"
             element={
               <RequireAuth next="/admin">
-                <Suspense fallback={<p className="empty">Carregando...</p>}>
-                  <Admin />
-                </Suspense>
+                <ChunkErrorBoundary>
+                  <Suspense fallback={<p className="empty">Carregando...</p>}>
+                    <Admin />
+                  </Suspense>
+                </ChunkErrorBoundary>
               </RequireAuth>
             }
           />

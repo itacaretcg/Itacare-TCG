@@ -992,15 +992,16 @@ export function trimLogoUrl(url: string): string {
 /**
  * Foto de carta/produto enviada pelo vendedor sai do upload sem nenhuma transformação (ao
  * contrário de avatar/logo, que já são comprimidos no servidor) — a mesma imagem de alguns MB do
- * celular do lojista carrega inteira em cada miniatura de ~150x200px da grade do catálogo. Gera
- * uma versão leve on-the-fly via Cloudinary só pra exibição em miniatura; o zoom continua usando
- * a URL original (`imageZoomUrl`), sem passar por aqui. Sem efeito em URLs que não são do
- * Cloudinary (carta do catálogo oficial, cujas imagens já vêm de outro CDN).
+ * celular do lojista carrega inteira em cada card da grade do catálogo. Gera uma versão leve
+ * on-the-fly via Cloudinary; o zoom continua usando a URL original (`imageZoomUrl`) quando ela
+ * existe. 800px (não 400 — a imagem principal da página de produto reaproveita essa mesma
+ * miniatura em tamanho maior) com `c_limit` pra nunca esticar uma foto menor que isso. Sem efeito
+ * em URLs que não são do Cloudinary (carta do catálogo oficial, cujas imagens já vêm de outro CDN).
  */
 export function thumbUrl(url: string): string {
   const marker = '/image/upload/';
   if (!url.includes('res.cloudinary.com') || !url.includes(marker)) return url;
-  return url.replace(marker, `${marker}w_400,q_auto,f_auto/`);
+  return url.replace(marker, `${marker}w_800,c_limit,q_auto,f_auto/`);
 }
 
 async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {

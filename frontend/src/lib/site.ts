@@ -31,7 +31,14 @@ let cachedDelivery: Promise<DeliveryOption[]> | null = null;
 export function useDelivery(): DeliveryOption[] {
   const [delivery, setDelivery] = useState<DeliveryOption[]>([]);
   useEffect(() => {
-    cachedDelivery ??= api.delivery().catch(() => []);
+    // Ao contrário de useSite (fallback vazio é inofensivo), aqui uma falha transitória (cold
+    // start do Render, rede) sem limpar o cache travaria o carrinho até um reload completo —
+    // sem opção de entrega selecionável, botão de finalizar some. Limpa o cache na falha pra
+    // cada novo componente que monta tentar de novo.
+    cachedDelivery ??= api.delivery().catch(() => {
+      cachedDelivery = null;
+      return [];
+    });
     cachedDelivery.then(setDelivery);
   }, []);
   return delivery;
