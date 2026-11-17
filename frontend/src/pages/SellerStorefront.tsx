@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, RARITY_LABEL, type Condition, type Product, type Rarity, type Review, type SellerStorefront as Storefront } from '../lib/api';
+import { api, CONDITION_LABEL, EXTENDED_GAMES, RARITY_LABEL, TOP_GAMES, type Condition, type Product, type Rarity, type Review, type SellerStorefront as Storefront } from '../lib/api';
 import ProductCard from '../components/ProductCard';
 import { ChevronDown, ShopIcon } from '../components/Icons';
 import { StarDisplay } from '../components/StarRating';
+
+const ALL_GAMES = [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal', icon: '🌐' }];
 
 const SORTS = [
   { id: 'newest', label: 'Mais recentes' },
@@ -40,6 +42,7 @@ export default function SellerStorefront() {
   const [reviewsTotal, setReviewsTotal] = useState(0);
   const [reviewsPage, setReviewsPage] = useState(1);
   const [reviewsPages, setReviewsPages] = useState(1);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
 
   const [editions, setEditions] = useState<{ setName: string; count: number }[]>([]);
   const [editionsLoading, setEditionsLoading] = useState(false);
@@ -140,6 +143,12 @@ export default function SellerStorefront() {
     setTimeout(() => setShareLabel('Compartilhar loja'), 2000);
   };
 
+  const sellerGames = useMemo(() => {
+    if (!store) return [];
+    const ids = new Set(store.products.map((p) => p.game || 'pokemon'));
+    return ALL_GAMES.filter((g) => ids.has(g.id));
+  }, [store]);
+
   if (storeError) return <p className="error">{storeError}</p>;
   if (!store) return <p className="empty">Carregando...</p>;
 
@@ -152,6 +161,13 @@ export default function SellerStorefront() {
             <h1>{store.name}</h1>
             {store.isOfficial && <span className="official-badge lg">Oficial</span>}
           </div>
+          {sellerGames.length > 0 && (
+            <div className="store-game-badges">
+              {sellerGames.map((g) => (
+                <span key={g.id} className="product-row-game-badge">{'icon' in g ? `${g.icon} ` : ''}{g.label}</span>
+              ))}
+            </div>
+          )}
           <p className="muted">
             {store.city}{store.state ? ` - ${store.state}` : ''} · vendedor desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
           </p>
@@ -187,23 +203,35 @@ export default function SellerStorefront() {
 
       {reviewsTotal > 0 && (
         <div className="panel card store-bio">
-          <div className="panel-head"><h3>Avaliações ({reviewsTotal})</h3></div>
-          {reviews.map((r) => (
-            <div key={r.id} className="card review-card">
-              <div className="review-head">
-                <strong>{r.buyerName}</strong>
-                <StarDisplay value={r.stars} size={15} />
-              </div>
-              {r.comment && <p>{r.comment}</p>}
-              <span className="review-date">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
-            </div>
-          ))}
-          {reviewsPages > 1 && (
-            <nav className="pager" aria-label="Paginação de avaliações">
-              <button className="btn btn-ghost btn-sm" disabled={reviewsPage <= 1} onClick={() => setReviewsPage((p) => p - 1)}>← Anterior</button>
-              <span className="muted">Página {reviewsPage} de {reviewsPages}</span>
-              <button className="btn btn-ghost btn-sm" disabled={reviewsPage >= reviewsPages} onClick={() => setReviewsPage((p) => p + 1)}>Próxima →</button>
-            </nav>
+          <button
+            type="button"
+            className="store-reviews-toggle"
+            aria-expanded={reviewsOpen}
+            onClick={() => setReviewsOpen((o) => !o)}
+          >
+            <h3>Avaliações ({reviewsTotal})</h3>
+            <span className="store-reviews-toggle-hint" aria-hidden="true">{reviewsOpen ? '▲ recolher' : '▼ ver avaliações'}</span>
+          </button>
+          {reviewsOpen && (
+            <>
+              {reviews.map((r) => (
+                <div key={r.id} className="card review-card">
+                  <div className="review-head">
+                    <strong>{r.buyerName}</strong>
+                    <StarDisplay value={r.stars} size={15} />
+                  </div>
+                  {r.comment && <p>{r.comment}</p>}
+                  <span className="review-date">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
+                </div>
+              ))}
+              {reviewsPages > 1 && (
+                <nav className="pager" aria-label="Paginação de avaliações">
+                  <button className="btn btn-ghost btn-sm" disabled={reviewsPage <= 1} onClick={() => setReviewsPage((p) => p - 1)}>← Anterior</button>
+                  <span className="muted">Página {reviewsPage} de {reviewsPages}</span>
+                  <button className="btn btn-ghost btn-sm" disabled={reviewsPage >= reviewsPages} onClick={() => setReviewsPage((p) => p + 1)}>Próxima →</button>
+                </nav>
+              )}
+            </>
           )}
         </div>
       )}
