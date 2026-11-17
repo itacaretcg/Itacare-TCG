@@ -162,7 +162,7 @@ export default function ProductCard({ product, zoom = false }: { product: Produc
           <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
         )}
         {langVariant && <span className="muted small">{langVariant}</span>}
-        <span className="muted">{product.seller}</span>
+        <Link to={`/loja/${product.sellerId}`} className="muted seller-link" onClick={(e) => e.stopPropagation()}>{product.seller}</Link>
       </p>
       <p className="price">{brl(product.price)}</p>
       <OffersBadge product={product} />
@@ -191,7 +191,7 @@ export function ProductRow({ product }: { product: Product }) {
             <span className="cond-tag" title={CONDITION_LABEL[product.condition]}>{product.condition}</span>
           )}
           {langVariant && <> · {langVariant}</>}
-          {(hasCondition(product.category) || langVariant) ? ' · ' : ''}{product.seller}
+          {(hasCondition(product.category) || langVariant) ? ' · ' : ''}<Link to={`/loja/${product.sellerId}`} className="seller-link">{product.seller}</Link>
         </span>
         <span className="price">{brl(product.price)}</span>
         <OffersBadge product={product} />
