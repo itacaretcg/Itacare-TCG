@@ -29,6 +29,7 @@ const sellerSchema = new Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     city: { type: String, required: true, trim: true },
+    state: { type: String, default: '', trim: true, maxlength: 2 },
     bio: { type: String, default: '', trim: true, maxlength: 400 },
     // Dono da loja (conta que gerencia os anúncios). Ausente nos vendedores de exemplo (seed).
     userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },

@@ -112,7 +112,7 @@ export default function SellerStorefront() {
             {store.isOfficial && <span className="official-badge lg">Oficial</span>}
           </div>
           <p className="muted">
-            {store.city} · vendedor desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+            {store.city}{store.state ? ` - ${store.state}` : ''} · vendedor desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
           </p>
           {store.ratingCount > 0 && (
             <p className="store-rating">

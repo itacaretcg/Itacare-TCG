@@ -30,7 +30,7 @@ const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
 export default function SellerSignup() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ city: 'Itacaré', bio: '', pixKey: '', pixKeyType: 'random' as PixKeyType });
+  const [form, setForm] = useState({ city: 'Itacaré', state: '', bio: '', pixKey: '', pixKeyType: 'random' as PixKeyType });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checkingSeller, setCheckingSeller] = useState(true);
@@ -75,6 +75,10 @@ export default function SellerSignup() {
           <label>
             Cidade
             <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+          </label>
+          <label>
+            Estado (UF)
+            <input required maxLength={2} style={{ textTransform: 'uppercase' }} value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })} placeholder="BA" />
           </label>
           <label>
             Sobre a loja

@@ -504,6 +504,7 @@ export interface Seller {
   name: string;
   email: string;
   city: string;
+  state: string;
   bio: string;
   createdAt: string;
   isOfficial: boolean;

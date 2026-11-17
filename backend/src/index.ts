@@ -592,6 +592,7 @@ app.get('/api/meta', (_req, res) => {
 // (ver Seller.create) e só pode ser renomeada depois, no painel de vendedor.
 const sellerSchema = z.object({
   city: z.string().trim().min(2, 'Informe sua cidade').max(80),
+  state: z.string().trim().max(2).default(''),
   bio: z.string().trim().max(400).default(''),
   pixKey: z.string().trim().max(80).refine((v) => v === '' || isValidPixKey(v), 'Chave Pix inválida').default(''),
   pixKeyType: z.enum(PIX_KEY_TYPES).default('random'),
@@ -615,6 +616,7 @@ app.post(
       name: user.name,
       email: user.email,
       city: parsed.data.city,
+      state: parsed.data.state,
       bio: parsed.data.bio,
       pixKey: parsed.data.pixKey,
       pixKeyType: parsed.data.pixKeyType,
@@ -652,6 +654,7 @@ app.patch(
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
     if (name !== undefined) seller.name = name;
     if (parsed.data.city !== undefined) seller.city = parsed.data.city;
+    if (parsed.data.state !== undefined) seller.state = parsed.data.state;
     if (parsed.data.bio !== undefined) seller.bio = parsed.data.bio;
     if (parsed.data.pixKey !== undefined) seller.pixKey = parsed.data.pixKey;
     if (parsed.data.pixKeyType !== undefined) seller.pixKeyType = parsed.data.pixKeyType;
