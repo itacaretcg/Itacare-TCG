@@ -52,7 +52,9 @@ function ReviewBox({
   existing?: Review;
   onSubmitted: (review: Review) => void;
 }) {
-  const [stars, setStars] = useState(0);
+  const [shippingStars, setShippingStars] = useState(0);
+  const [packagingStars, setPackagingStars] = useState(0);
+  const [accuracyStars, setAccuracyStars] = useState(0);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,11 +68,11 @@ function ReviewBox({
   }
 
   const submit = async () => {
-    if (stars === 0) return setError('Escolha uma nota de 1 a 5 estrelas.');
+    if (!shippingStars || !packagingStars || !accuracyStars) return setError('Dê uma nota pros 3 critérios.');
     setBusy(true);
     setError('');
     try {
-      onSubmitted(await api.submitReview(orderId, { seller: sellerId, stars, comment }));
+      onSubmitted(await api.submitReview(orderId, { seller: sellerId, shippingStars, packagingStars, accuracyStars, comment }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível enviar a avaliação.');
     } finally {
@@ -80,7 +82,9 @@ function ReviewBox({
 
   return (
     <div className="review-form">
-      <StarPicker value={stars} onChange={setStars} />
+      <label className="review-criterion">Eficiência no envio<StarPicker value={shippingStars} onChange={setShippingStars} /></label>
+      <label className="review-criterion">Embalagem<StarPicker value={packagingStars} onChange={setPackagingStars} /></label>
+      <label className="review-criterion">Exatidão do envio<StarPicker value={accuracyStars} onChange={setAccuracyStars} /></label>
       <textarea
         rows={2}
         maxLength={500}

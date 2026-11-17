@@ -53,6 +53,10 @@ const sellerSchema = new Schema(
     // evita reagregar todas as avaliações toda vez que a loja é exibida.
     ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
     ratingCount: { type: Number, default: 0, min: 0 },
+    shippingRatingAvg: { type: Number, default: 0, min: 0, max: 5 },
+    packagingRatingAvg: { type: Number, default: 0, min: 0, max: 5 },
+    accuracyRatingAvg: { type: Number, default: 0, min: 0, max: 5 },
+    detailedRatingCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true, toJSON },
 );
@@ -327,6 +331,9 @@ const reviewSchema = new Schema(
     buyer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     buyerName: { type: String, required: true },
     stars: { type: Number, required: true, min: 1, max: 5 },
+    shippingStars: { type: Number, required: true, min: 1, max: 5 },
+    packagingStars: { type: Number, required: true, min: 1, max: 5 },
+    accuracyStars: { type: Number, required: true, min: 1, max: 5 },
     comment: { type: String, default: '', trim: true, maxlength: 500 },
   },
   { timestamps: true, toJSON },

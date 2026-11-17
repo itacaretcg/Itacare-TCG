@@ -161,6 +161,13 @@ export default function SellerStorefront() {
               <span className="muted">{store.ratingAvg.toFixed(1)} · {store.ratingCount} avaliaç{store.ratingCount === 1 ? 'ão' : 'ões'}</span>
             </p>
           )}
+          {store.detailedRatingCount > 0 && (
+            <div className="rating-breakdown">
+              <div><StarDisplay value={store.shippingRatingAvg} size={14} /> Eficiência no envio</div>
+              <div><StarDisplay value={store.packagingRatingAvg} size={14} /> Embalagem</div>
+              <div><StarDisplay value={store.accuracyRatingAvg} size={14} /> Exatidão do envio</div>
+            </div>
+          )}
         </div>
         <button type="button" className="btn btn-ghost store-share" onClick={onShare}>{shareLabel}</button>
       </header>

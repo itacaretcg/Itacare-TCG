@@ -516,6 +516,10 @@ export interface Seller {
   feeUnitsSold: number;
   ratingAvg: number;
   ratingCount: number;
+  shippingRatingAvg: number;
+  packagingRatingAvg: number;
+  accuracyRatingAvg: number;
+  detailedRatingCount: number;
 }
 
 export interface Review {
@@ -525,6 +529,9 @@ export interface Review {
   buyer: string;
   buyerName: string;
   stars: number;
+  shippingStars: number;
+  packagingStars: number;
+  accuracyStars: number;
   comment: string;
   createdAt: string;
 }
@@ -1142,7 +1149,7 @@ export const api = {
   sellerReviews: (id: string, page = 1) => request<ReviewPage>(`/sellers/${id}/reviews?page=${page}`),
   sellerEditions: (sellerId: string) => request<{ setName: string; count: number }[]>(`/sellers/${sellerId}/editions`),
   orderReviews: (orderId: string) => request<Review[]>(`/orders/${orderId}/reviews`),
-  submitReview: (orderId: string, data: { seller: string; stars: number; comment?: string }) =>
+  submitReview: (orderId: string, data: { seller: string; shippingStars: number; packagingStars: number; accuracyStars: number; comment?: string }) =>
     request<Review>(`/orders/${orderId}/reviews`, { method: 'POST', body: JSON.stringify(data) }),
   uploadSellerLogo: async (file: File) => {
     const form = new FormData();

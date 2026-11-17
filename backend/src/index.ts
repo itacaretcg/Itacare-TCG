@@ -65,7 +65,7 @@ import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
 import { buildPixPayload, isValidPixKey } from './pix.js';
 import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEnvio.js';
-import { recomputeSellerRating } from './reviews.js';
+import { computeOverallStars, recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
 
@@ -1697,7 +1697,9 @@ app.get(
 
 const reviewInput = z.object({
   seller: z.string().refine((v) => mongoose.isValidObjectId(v)),
-  stars: z.number().int().min(1).max(5),
+  shippingStars: z.number().int().min(1).max(5),
+  packagingStars: z.number().int().min(1).max(5),
+  accuracyStars: z.number().int().min(1).max(5),
   comment: z.string().trim().max(500).default(''),
 });
 
@@ -1720,12 +1722,16 @@ app.post(
       return res.status(400).json({ message: 'Esse vendedor não faz parte deste pedido' });
     }
     try {
+      const stars = computeOverallStars(parsed.data.shippingStars, parsed.data.packagingStars, parsed.data.accuracyStars);
       const review = await Review.create({
         seller: parsed.data.seller,
         order: order._id,
         buyer: req.currentUser!._id,
         buyerName: req.currentUser!.name,
-        stars: parsed.data.stars,
+        stars,
+        shippingStars: parsed.data.shippingStars,
+        packagingStars: parsed.data.packagingStars,
+        accuracyStars: parsed.data.accuracyStars,
         comment: parsed.data.comment,
       });
       await recomputeSellerRating(parsed.data.seller);
