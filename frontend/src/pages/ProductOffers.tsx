@@ -1,14 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, EXTENDED_GAMES, RARITY_LABEL, TOP_GAMES, type Product, type ReferenceData } from '../lib/api';
+import {
+  api, CONDITION_LABEL, EXTENDED_GAMES, LANGUAGE_LABEL, RARITY_LABEL, TOP_GAMES, VARIANT_LABEL,
+  type CardVariant, type Condition, type Language, type Product, type ReferenceData,
+} from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ProductRow } from '../components/ProductCard';
 import AddToStoreModal from '../components/AddToStoreModal';
 import ImageZoom from '../components/ImageZoom';
 import PageTitle from '../components/PageTitle';
-import { UsersIcon } from '../components/Icons';
+import { ChevronDown, UsersIcon } from '../components/Icons';
 
 type SellerCheck = 'checking' | 'none' | 'has-seller';
+
+const MIN_STOCK_OPTIONS = [
+  { value: '', label: 'Qualquer quantidade' },
+  { value: '2', label: '2 ou mais' },
+  { value: '3', label: '3 ou mais' },
+  { value: '4', label: '4 ou mais' },
+];
+const MIN_RATING_OPTIONS = [
+  { value: '', label: 'Qualquer nota' },
+  { value: '4', label: '4+ estrelas' },
+  { value: '4.5', label: '4,5+ estrelas' },
+];
 
 /** "Mesma carta/produto, vários vendedores" — comparação de ofertas pelo catalogRef (igual
  * "Ver ofertas" do MyPcards), ordenada do menor pro maior preço (o backend já devolve assim).
@@ -34,11 +49,23 @@ export default function ProductOffers() {
   const [sellerCheck, setSellerCheck] = useState<SellerCheck>('checking');
   const [addOpen, setAddOpen] = useState(false);
 
+  const [condition, setCondition] = useState('');
+  const [cardLanguage, setCardLanguage] = useState('');
+  const [variant, setVariant] = useState('');
+  const [minStock, setMinStock] = useState('');
+  const [minRating, setMinRating] = useState('');
+
   const effectiveRef = reference || locationState?.fallbackCard || null;
 
   const load = () => {
     setError('');
-    api.productOffers(catalogRef)
+    api.productOffers(catalogRef, {
+      condition,
+      cardLanguage,
+      variant,
+      minStock: minStock ? Number(minStock) : undefined,
+      minRating: minRating ? Number(minRating) : undefined,
+    })
       .then((r) => {
         setReference(r.reference || locationState?.fallbackCard || null);
         setOffers(r.offers);
@@ -59,6 +86,17 @@ export default function ProductOffers() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogRef]);
+
+  // Refaz a busca quando um filtro muda — sem resetar `reference`/`offers` antes (o efeito
+  // acima já faz isso pra troca de carta), senão a página toda piscava pra "Carregando..."
+  // a cada clique num dropdown. `didMountFilters` evita um fetch duplicado no primeiro render
+  // (o efeito de cima já busca com os filtros default nesse momento).
+  const didMountFilters = useRef(false);
+  useEffect(() => {
+    if (!didMountFilters.current) { didMountFilters.current = true; return; }
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [condition, cardLanguage, variant, minStock, minRating]);
 
   useEffect(() => {
     if (!user) { setSellerCheck('none'); return; }
@@ -158,6 +196,55 @@ export default function ProductOffers() {
             </div>
           </div>
         </div>
+      )}
+
+      {effectiveRef && (
+        <div className="catalog-controls offer-filters">
+          <label className="select-wrap">
+            <select value={condition} onChange={(e) => setCondition(e.target.value)}>
+              {(['', 'NM', 'LP', 'MP', 'HP', 'DMG'] as (Condition | '')[]).map((c) => (
+                <option key={c} value={c}>{c === '' ? 'Qualquer condição' : CONDITION_LABEL[c]}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={cardLanguage} onChange={(e) => setCardLanguage(e.target.value)}>
+              {(['', 'pt', 'en', 'jp'] as (Language | '')[]).map((l) => (
+                <option key={l} value={l}>{LANGUAGE_LABEL[l]}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={variant} onChange={(e) => setVariant(e.target.value)}>
+              {([
+                '', 'normal', 'reverse_holo', 'foil', 'poke_ball', 'master_ball', 'dusk_ball', 'friend_ball', 'energy_symbol',
+              ] as (CardVariant | '')[]).map((v) => (
+                <option key={v} value={v}>{v === '' ? 'Qualquer variante' : VARIANT_LABEL[v]}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={minStock} onChange={(e) => setMinStock(e.target.value)}>
+              {MIN_STOCK_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
+            <select value={minRating} onChange={(e) => setMinRating(e.target.value)}>
+              {MIN_RATING_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
+      )}
+
+      {effectiveRef?.game === 'pokemon' && offers.some((o) => o.cardLanguage === 'jp') && (
+        <p className="tournament-warning">
+          ⚠️ Esta carta tem oferta em japonês — cartas de Pokémon em japonês não podem ser usadas em torneios oficiais no Brasil.
+        </p>
       )}
 
       {effectiveRef && offers.length === 0 ? (

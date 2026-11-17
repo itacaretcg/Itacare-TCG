@@ -1110,8 +1110,13 @@ export const api = {
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
-  productOffers: (catalogRef: string) =>
-    request<{ reference: ReferenceData | null; offers: Product[] }>(`/products/offers/${encodeURIComponent(catalogRef)}`),
+  productOffers: (
+    catalogRef: string,
+    filters?: { condition?: string; cardLanguage?: string; variant?: string; minStock?: number; minRating?: number },
+  ) =>
+    request<{ reference: ReferenceData | null; offers: Product[] }>(
+      `/products/offers/${encodeURIComponent(catalogRef)}${filters ? `?${qs(filters)}` : ''}`,
+    ),
   site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string; pickupAddress?: string; pickupInstructions?: string }>('/site'),
   partners: () => request<Partner[]>('/partners'),
   delivery: () => request<DeliveryOption[]>('/delivery'),

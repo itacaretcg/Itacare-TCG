@@ -1739,6 +1739,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 
 /* ---------- Ficha do produto ---------- */
 .product-detail { border-radius: 26px; }
+.offer-filters { margin: 20px 0 12px; }
+.tournament-warning { background: #fff8e1; border: 1px solid #ffd54f; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; color: #7a5c00; margin-bottom: 12px; }
 .perks { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 22px 0 0; }
 .perks li { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: #e6f6ff; color: var(--blue-dark); font-weight: 800; font-size: 0.84rem; }
 .perks svg { color: var(--turq); font-size: 1.05rem; }
