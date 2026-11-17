@@ -38,6 +38,7 @@ import {
 } from './commission.js';
 import { config } from './config.js';
 import { buildOffersFilter } from './offersFilter.js';
+import { groupEditionsByNormalizedSetName } from './sellerEditions.js';
 import {
   CARD_TYPES,
   CARD_VARIANTS,
@@ -290,7 +291,10 @@ app.get(
     const q = req.query as Record<string, string | undefined>;
     const andClauses: Record<string, unknown>[] = [{ status: 'ativo' }];
 
-    if (q.category) andClauses.push({ category: String(q.category) });
+    if (q.category) {
+      const cats = Array.isArray(q.category) ? q.category.map(String) : [String(q.category)];
+      andClauses.push(cats.length > 1 ? { category: { $in: cats } } : { category: cats[0] });
+    }
     if (q.type) andClauses.push({ type: String(q.type) });
     if (q.condition) andClauses.push({ condition: String(q.condition) });
     if (q.rarity) andClauses.push({ rarity: String(q.rarity) });
@@ -838,6 +842,22 @@ app.get(
     ]);
     const totalSold = soldAgg[0]?.total ?? 0;
     res.json({ ...seller.toJSON(), products: await attachOffers(products.map(presentProduct)), totalSold });
+  }),
+);
+
+// Edições (setName) distintas dos anúncios ativos de um vendedor, com contagem — usada pela
+// aba "Edições" da vitrine pública. Agrupa pela mesma normalização de setName já usada no
+// filtro de /api/products (ver incidente "30th Celebration" em groupEditionsByNormalizedSetName).
+app.get(
+  '/api/sellers/:id/editions',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.json([]);
+    const rows = await Product.aggregate<{ _id: string; count: number }>([
+      { $match: { status: 'ativo', seller: new mongoose.Types.ObjectId(id), setName: { $ne: '' } } },
+      { $group: { _id: '$setName', count: { $sum: 1 } } },
+    ]);
+    res.json(groupEditionsByNormalizedSetName(rows));
   }),
 );
 

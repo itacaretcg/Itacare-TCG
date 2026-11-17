@@ -12,6 +12,14 @@ const SORTS = [
 ];
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
+// Categorias de produto selado agrupadas na aba "Produtos" (tudo que não é carta avulsa).
+const SEALED_CATEGORIES = ['deck', 'set', 'booster', 'box', 'acessorio'];
+type StoreTab = 'avulsas' | 'produtos' | 'edicoes';
+const TABS: { id: StoreTab; label: string }[] = [
+  { id: 'avulsas', label: 'Avulsas' },
+  { id: 'produtos', label: 'Produtos' },
+  { id: 'edicoes', label: 'Edições' },
+];
 
 export default function SellerStorefront() {
   const { id = '' } = useParams();
@@ -33,6 +41,9 @@ export default function SellerStorefront() {
   const [reviewsPage, setReviewsPage] = useState(1);
   const [reviewsPages, setReviewsPages] = useState(1);
 
+  const [editions, setEditions] = useState<{ setName: string; count: number }[]>([]);
+  const [editionsLoading, setEditionsLoading] = useState(false);
+
   useEffect(() => {
     api.sellerReviews(id, reviewsPage).then((r) => {
       setReviews(r.items);
@@ -45,6 +56,8 @@ export default function SellerStorefront() {
   const rarity = params.get('rarity') ?? '';
   const sort = params.get('sort') ?? 'newest';
   const page = Number(params.get('page') ?? '1') || 1;
+  const tab = (params.get('tab') as StoreTab | null) ?? 'avulsas';
+  const setName = params.get('setName') ?? '';
 
   // Header/bio/estatísticas vêm de um fetch só (não precisa de paginação pra isso).
   useEffect(() => {
@@ -55,11 +68,24 @@ export default function SellerStorefront() {
   }, [id]);
 
   // A grade de produtos usa o mesmo endpoint paginado/filtrável do catálogo geral, só que
-  // travado num vendedor — dá paginação de graça pra lojas com muito produto.
+  // travado num vendedor — dá paginação de graça pra lojas com muito produto. A aba "Avulsas"
+  // fixa category=single; a aba "Produtos" manda as categorias de produto selado em lista
+  // (vira ?category=...&category=... repetido, com $in no backend). A aba "Edições" não usa
+  // esse endpoint (ver efeito abaixo).
   useEffect(() => {
+    if (tab === 'edicoes') return;
     setLoading(true);
     api
-      .products({ sellerId: id, condition, rarity, sort, page, limit: 24 })
+      .products({
+        sellerId: id,
+        category: tab === 'produtos' ? SEALED_CATEGORIES : 'single',
+        setName: tab === 'avulsas' ? setName : undefined,
+        condition,
+        rarity,
+        sort,
+        page,
+        limit: 24,
+      })
       .then((r) => {
         setProducts(r.items);
         setTotal(r.total);
@@ -68,7 +94,18 @@ export default function SellerStorefront() {
       })
       .catch((e: Error) => setListError(e.message))
       .finally(() => setLoading(false));
-  }, [id, condition, rarity, sort, page]);
+  }, [id, tab, setName, condition, rarity, sort, page]);
+
+  // Aba "Edições": lista as edições (setName) distintas do vendedor com contagem, sem paginação.
+  useEffect(() => {
+    if (tab !== 'edicoes') return;
+    setEditionsLoading(true);
+    api
+      .sellerEditions(id)
+      .then(setEditions)
+      .catch(() => undefined)
+      .finally(() => setEditionsLoading(false));
+  }, [id, tab]);
 
   const setFilter = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -160,48 +197,83 @@ export default function SellerStorefront() {
         </div>
       )}
 
-      <div className="catalog-bar">
-        <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
-        <div className="catalog-controls">
-          <label className="select-wrap">
-            <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
-              <option value="">Qualquer condição</option>
-              {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
-            </select>
-            <ChevronDown />
-          </label>
-          <label className="select-wrap">
-            <select value={rarity} onChange={(e) => setFilter({ rarity: e.target.value })}>
-              <option value="">Qualquer raridade</option>
-              {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
-            </select>
-            <ChevronDown />
-          </label>
-          <label className="select-wrap">
-            <select value={sort} onChange={(e) => setFilter({ sort: e.target.value })}>
-              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-            <ChevronDown />
-          </label>
-        </div>
+      <div className="chip-row">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={`chip ${tab === t.id ? 'on' : ''}`} onClick={() => setFilter({ tab: t.id })}>
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {listError && <p className="error">{listError}</p>}
-      {loading ? (
-        <p className="empty">Carregando...</p>
-      ) : products.length === 0 ? (
-        <p className="empty">Este vendedor ainda não tem produtos ativos com esses filtros.</p>
+      {tab === 'edicoes' ? (
+        <>
+          {listError && <p className="error">{listError}</p>}
+          {editionsLoading ? (
+            <p className="empty">Carregando...</p>
+          ) : editions.length === 0 ? (
+            <p className="empty">Este vendedor ainda não tem edições cadastradas.</p>
+          ) : (
+            <div className="chip-row">
+              {editions.map((e) => (
+                <button key={e.setName} type="button" className="chip" onClick={() => setFilter({ tab: 'avulsas', setName: e.setName })}>
+                  {e.setName}<span className="chip-count">{e.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       ) : (
         <>
-          <div className="grid-4">
-            {products.map((p) => <ProductCard key={p.id} product={p} />)}
+          {tab === 'avulsas' && setName && (
+            <div className="chip-row">
+              <button type="button" className="chip chip-clear" onClick={() => setFilter({ setName: '' })}>Edição: {setName} ✕</button>
+            </div>
+          )}
+
+          <div className="catalog-bar">
+            <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
+            <div className="catalog-controls">
+              <label className="select-wrap">
+                <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
+                  <option value="">Qualquer condição</option>
+                  {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+                </select>
+                <ChevronDown />
+              </label>
+              <label className="select-wrap">
+                <select value={rarity} onChange={(e) => setFilter({ rarity: e.target.value })}>
+                  <option value="">Qualquer raridade</option>
+                  {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+                </select>
+                <ChevronDown />
+              </label>
+              <label className="select-wrap">
+                <select value={sort} onChange={(e) => setFilter({ sort: e.target.value })}>
+                  {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+                <ChevronDown />
+              </label>
+            </div>
           </div>
-          {pages > 1 && (
-            <nav className="pager" aria-label="Paginação">
-              <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>← Anterior</button>
-              <span className="muted">Página {page} de {pages}</span>
-              <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => goToPage(page + 1)}>Próxima →</button>
-            </nav>
+
+          {listError && <p className="error">{listError}</p>}
+          {loading ? (
+            <p className="empty">Carregando...</p>
+          ) : products.length === 0 ? (
+            <p className="empty">Este vendedor ainda não tem produtos ativos com esses filtros.</p>
+          ) : (
+            <>
+              <div className="grid-4">
+                {products.map((p) => <ProductCard key={p.id} product={p} />)}
+              </div>
+              {pages > 1 && (
+                <nav className="pager" aria-label="Paginação">
+                  <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>← Anterior</button>
+                  <span className="muted">Página {page} de {pages}</span>
+                  <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => goToPage(page + 1)}>Próxima →</button>
+                </nav>
+              )}
+            </>
           )}
         </>
       )}

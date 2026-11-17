@@ -1037,9 +1037,16 @@ async function request<T>(path: string, init?: RequestInit, attempt = 0): Promis
   return res.json() as Promise<T>;
 }
 
-const qs = (params: Record<string, string | number | undefined>) => {
+const qs = (params: Record<string, string | number | (string | number)[] | undefined>) => {
   const usp = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') usp.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === '') continue;
+    if (Array.isArray(v)) {
+      for (const item of v) usp.append(k, String(item));
+    } else {
+      usp.set(k, String(v));
+    }
+  }
   return usp.toString();
 };
 
@@ -1107,7 +1114,8 @@ export const api = {
   // Catálogo
   meta: () => request<Meta>('/meta'),
   stats: () => request<{ products: number; sellers: number; orders?: number; games?: number }>('/stats'),
-  products: (params: Record<string, string | number | undefined> = {}) => request<ProductPage>(`/products?${qs(params)}`),
+  products: (params: Record<string, string | number | (string | number)[] | undefined> = {}) =>
+    request<ProductPage>(`/products?${qs(params)}`),
   featured: () => request<Product[]>('/products/featured'),
   latest: () => request<Product[]>('/products/latest'),
   product: (id: string) => request<Product>(`/products/${id}`),
@@ -1132,6 +1140,7 @@ export const api = {
     request<Seller>('/sellers/me', { method: 'PATCH', body: JSON.stringify(data) }),
   sellerStorefront: (id: string) => request<SellerStorefront>(`/sellers/${id}`),
   sellerReviews: (id: string, page = 1) => request<ReviewPage>(`/sellers/${id}/reviews?page=${page}`),
+  sellerEditions: (sellerId: string) => request<{ setName: string; count: number }[]>(`/sellers/${sellerId}/editions`),
   orderReviews: (orderId: string) => request<Review[]>(`/orders/${orderId}/reviews`),
   submitReview: (orderId: string, data: { seller: string; stars: number; comment?: string }) =>
     request<Review>(`/orders/${orderId}/reviews`, { method: 'POST', body: JSON.stringify(data) }),
