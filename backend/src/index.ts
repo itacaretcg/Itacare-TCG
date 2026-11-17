@@ -37,6 +37,7 @@ import {
   releaseOverdueOrders,
 } from './commission.js';
 import { config } from './config.js';
+import { buildOffersFilter } from './offersFilter.js';
 import {
   CARD_TYPES,
   CARD_VARIANTS,
@@ -415,15 +416,25 @@ app.get(
     const ref = String(req.params.catalogRef);
     if (!ref) return res.json({ reference: null, offers: [] });
 
-    let docs = await Product.find({ status: 'ativo', catalogRef: ref }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+    const q = req.query as Record<string, string | undefined>;
+    const optionalFilters = buildOffersFilter(q);
+
+    let docs = await Product.find({ status: 'ativo', catalogRef: ref, ...optionalFilters }).sort({ price: 1 }).populate('seller', 'name isOfficial ratingAvg');
     if (docs.length === 0 && ref.startsWith('card:ptcg:me55-')) {
       const numPart = ref.replace('card:ptcg:me55-', '').padStart(3, '0');
       docs = await Product.find({
         status: 'ativo',
         setName: { $in: ['ME: 30th Celebration', '30th Celebration'] },
         $or: [{ cardNumber: numPart }, { cardNumber: `${numPart}/128` }],
-      }).sort({ price: 1 }).populate('seller', 'name isOfficial');
+        ...optionalFilters,
+      }).sort({ price: 1 }).populate('seller', 'name isOfficial ratingAvg');
     }
+
+    const minRating = q.minRating ? Number(q.minRating) : undefined;
+    if (Number.isFinite(minRating)) {
+      docs = docs.filter((d: any) => (d.seller?.ratingAvg ?? 0) >= minRating!);
+    }
+
     const offers = await attachOffers(docs.map(presentProduct));
 
     let reference: OfferReference | null = null;
