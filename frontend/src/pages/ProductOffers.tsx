@@ -211,7 +211,7 @@ export default function ProductOffers() {
           <label className="select-wrap">
             <select value={cardLanguage} onChange={(e) => setCardLanguage(e.target.value)}>
               {(['', 'pt', 'en', 'jp'] as (Language | '')[]).map((l) => (
-                <option key={l} value={l}>{LANGUAGE_LABEL[l]}</option>
+                <option key={l} value={l}>{l === '' ? 'Qualquer idioma' : LANGUAGE_LABEL[l]}</option>
               ))}
             </select>
             <ChevronDown />
