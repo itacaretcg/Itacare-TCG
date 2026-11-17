@@ -43,6 +43,7 @@ export default function SellerStorefront() {
 
   const [editions, setEditions] = useState<{ setName: string; count: number }[]>([]);
   const [editionsLoading, setEditionsLoading] = useState(false);
+  const [editionsError, setEditionsError] = useState('');
 
   useEffect(() => {
     api.sellerReviews(id, reviewsPage).then((r) => {
@@ -102,8 +103,11 @@ export default function SellerStorefront() {
     setEditionsLoading(true);
     api
       .sellerEditions(id)
-      .then(setEditions)
-      .catch(() => undefined)
+      .then((r) => {
+        setEditions(r);
+        setEditionsError('');
+      })
+      .catch((e: Error) => setEditionsError(e.message))
       .finally(() => setEditionsLoading(false));
   }, [id, tab]);
 
@@ -207,10 +211,10 @@ export default function SellerStorefront() {
 
       {tab === 'edicoes' ? (
         <>
-          {listError && <p className="error">{listError}</p>}
+          {editionsError && <p className="error">{editionsError}</p>}
           {editionsLoading ? (
             <p className="empty">Carregando...</p>
-          ) : editions.length === 0 ? (
+          ) : editionsError ? null : editions.length === 0 ? (
             <p className="empty">Este vendedor ainda não tem edições cadastradas.</p>
           ) : (
             <div className="chip-row">
