@@ -81,8 +81,8 @@ export default function SellerStorefront() {
         sellerId: id,
         category: tab === 'produtos' ? SEALED_CATEGORIES : 'single',
         setName: tab === 'avulsas' ? setName : undefined,
-        condition,
-        rarity,
+        condition: tab === 'produtos' ? undefined : condition,
+        rarity: tab === 'produtos' ? undefined : rarity,
         sort,
         page,
         limit: 24,
@@ -244,20 +244,24 @@ export default function SellerStorefront() {
           <div className="catalog-bar">
             <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
             <div className="catalog-controls">
-              <label className="select-wrap">
-                <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
-                  <option value="">Qualquer condição</option>
-                  {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
-                </select>
-                <ChevronDown />
-              </label>
-              <label className="select-wrap">
-                <select value={rarity} onChange={(e) => setFilter({ rarity: e.target.value })}>
-                  <option value="">Qualquer raridade</option>
-                  {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
-                </select>
-                <ChevronDown />
-              </label>
+              {tab !== 'produtos' && (
+                <>
+                  <label className="select-wrap">
+                    <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
+                      <option value="">Qualquer condição</option>
+                      {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
+                    </select>
+                    <ChevronDown />
+                  </label>
+                  <label className="select-wrap">
+                    <select value={rarity} onChange={(e) => setFilter({ rarity: e.target.value })}>
+                      <option value="">Qualquer raridade</option>
+                      {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+                    </select>
+                    <ChevronDown />
+                  </label>
+                </>
+              )}
               <label className="select-wrap">
                 <select value={sort} onChange={(e) => setFilter({ sort: e.target.value })}>
                   {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}

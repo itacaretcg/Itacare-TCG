@@ -854,7 +854,7 @@ app.get(
     const id = String(req.params.id);
     if (!mongoose.isValidObjectId(id)) return res.json([]);
     const rows = await Product.aggregate<{ _id: string; count: number }>([
-      { $match: { status: 'ativo', seller: new mongoose.Types.ObjectId(id), setName: { $ne: '' } } },
+      { $match: { status: 'ativo', seller: new mongoose.Types.ObjectId(id), category: 'single', setName: { $ne: '' } } },
       { $group: { _id: '$setName', count: { $sum: 1 } } },
     ]);
     res.json(groupEditionsByNormalizedSetName(rows));
