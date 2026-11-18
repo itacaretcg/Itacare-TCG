@@ -1273,11 +1273,11 @@ export const api = {
   adminWithdrawals: () => request<WithdrawalRequest[]>('/admin/withdrawals'),
   resolveWithdrawal: (id: string, data: { status: 'pago' | 'recusado'; note?: string }) =>
     request<WithdrawalRequest>(`/admin/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  analyticsHit: (path: string, vid: string) =>
+  analyticsHit: (path: string, vid?: string | null) =>
     fetch(`${API_BASE}/analytics/hit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path, vid }),
+      body: JSON.stringify(vid ? { path, vid } : { path }),
       keepalive: true,
     }).catch(() => {}),
   adminAnalyticsSummary: (days = 30) => request<AnalyticsSummary>(`/admin/analytics/summary?days=${days}`),

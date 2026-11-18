@@ -25,9 +25,7 @@ export default function PageTracker() {
     if (typeof navigator !== 'undefined' && navigator.doNotTrack === '1') return;
 
     const vid = visitorId();
-    if (!vid) return;
-
-    api.analyticsHit(pathname, vid);
+    api.analyticsHit(pathname, vid ?? undefined);
   }, [pathname]);
 
   return null;
