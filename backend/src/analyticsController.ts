@@ -1,16 +1,28 @@
 import type { Request, Response } from 'express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { PageView, Visitor, User, Order } from './models.js';
 
 const hitSchema = z.object({
   path: z.string().trim().min(1).max(120),
-  vid: z.string().trim().min(8).max(64),
+  vid: z.string().trim().min(8).max(64).optional(),
 });
 
 const DAY_MS = 24 * 3600_000;
 
 export function bahiaDay(date = new Date()): string {
   return date.toLocaleDateString('en-CA', { timeZone: 'America/Bahia' });
+}
+
+/**
+ * Deriva um identificador de visitante anônimo no servidor (padrão Plausible Analytics)
+ * usando HMAC-SHA256(dia + salt, user-agent + ip), eliminando dependência estrita de localStorage/cookies.
+ */
+export function deriveVisitorId(req: Request, saltKey = process.env.SESSION_SALT || 'itacare-tcg-salt'): string {
+  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket.remoteAddress || '';
+  const ua = (req.headers['user-agent'] as string) || '';
+  const day = bahiaDay();
+  return crypto.createHmac('sha256', `${day}:${saltKey}`).update(`${ua}:${ip}`).digest('hex').slice(0, 32);
 }
 
 function lastDays(end: Date, count: number): string[] {
@@ -42,11 +54,12 @@ export async function recordHit(req: Request, res: Response): Promise<void> {
   }
 
   const day = bahiaDay();
+  const vid = parsed.data.vid || deriveVisitorId(req);
   await Promise.all([
     PageView.updateOne({ day, path }, { $inc: { views: 1 } }, { upsert: true }),
     Visitor.updateOne(
-      { day, vid: parsed.data.vid },
-      { $setOnInsert: { day, vid: parsed.data.vid } },
+      { day, vid },
+      { $setOnInsert: { day, vid } },
       { upsert: true },
     ),
   ]);
