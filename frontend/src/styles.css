@@ -531,10 +531,16 @@ select, .form input, .form textarea { font: inherit; padding: 9px 12px; border-r
 }
 /* Dentro de .panel-tools o buscador divide a linha com um botão (ex.: "+ Novo produto"); sem
    isso o width:100% acima reivindica a linha inteira e empurra o botão pra uma segunda linha,
-   deixando o painel mais alto que o título e abrindo aquele vão em branco embaixo dele. */
-.panel-tools .admin-search-form {
-  width: auto;
-  flex: 1 1 240px;
+   deixando o painel mais alto que o título e abrindo aquele vão em branco embaixo dele.
+   Só vale quando .panel-tools está em linha (desktop/tablet): no mobile .panel-tools vira
+   coluna e esse mesmo flex-basis:240px passa a esticar a ALTURA do formulário em vez da
+   largura, deixando a caixa de busca pequena lá em cima com um vão enorme embaixo até o
+   próximo botão — por isso fica isolado aqui dentro do breakpoint de desktop. */
+@media (min-width: 641px) {
+  .panel-tools .admin-search-form {
+    width: auto;
+    flex: 1 1 240px;
+  }
 }
 .admin-search-box {
   width: 100%;
