@@ -2771,9 +2771,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     background: #fff;
     border: 1px solid #eef2f6;
     border-radius: 14px;
-    padding: 14px;
-    margin-bottom: 12px;
-    box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.05);
+    padding: 12px 14px;
+    margin-bottom: 10px;
   }
   .admin-product-row td {
     display: flex;
@@ -2799,7 +2798,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     align-items: center;
     justify-content: flex-start;
     gap: 12px;
-    padding-bottom: 10px;
+    padding-bottom: 8px;
     margin-bottom: 6px;
     border-bottom: 1px solid #f0f4f8;
     font-size: 0.95rem;
@@ -4221,14 +4220,14 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   min-width: 40px;
   max-width: 40px;
   text-align: center;
-  padding: 10px 6px;
+  padding: 9px 6px;
   vertical-align: middle;
 }
 
 .admin-product-table th.col-product-name,
 .admin-product-table td.col-product-name {
   white-space: normal;
-  padding: 10px 14px;
+  padding: 9px 10px;
   vertical-align: middle;
 }
 
@@ -4277,49 +4276,56 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
   word-break: break-word;
 }
 
-.admin-product-table th.col-product-seller,
-.admin-product-table td.col-product-seller {
-  white-space: nowrap;
-  font-size: 0.86rem;
-  color: var(--ink);
-  padding: 10px 14px;
-  vertical-align: middle;
-  width: 1%;
-}
+/* A largura em "1%"/white-space:nowrap destas colunas só faz sentido na tabela de verdade
+   (desktop/tablet) — presas fora de media query, empatavam em especificidade com as regras
+   do card mobile (.admin-product-row td...) e, por virem depois no arquivo, venciam o empate
+   e colapsavam essas colunas no card (ex.: a linha de ações ficava com largura ~0 e os botões
+   Pausar/Editar/Excluir empilhavam cada um na própria linha, inchando o card). */
+@media (min-width: 641px) {
+  .admin-product-table th.col-product-seller,
+  .admin-product-table td.col-product-seller {
+    white-space: nowrap;
+    font-size: 0.86rem;
+    color: var(--ink);
+    padding: 9px 10px;
+    vertical-align: middle;
+    width: 1%;
+  }
 
-.admin-product-table th.col-product-price,
-.admin-product-table td.col-product-price {
-  white-space: nowrap;
-  padding: 10px 14px;
-  vertical-align: middle;
-  width: 1%;
-}
+  .admin-product-table th.col-product-price,
+  .admin-product-table td.col-product-price {
+    white-space: nowrap;
+    padding: 9px 10px;
+    vertical-align: middle;
+    width: 1%;
+  }
 
-.admin-product-table th.col-product-stock,
-.admin-product-table td.col-product-stock {
-  white-space: nowrap;
-  text-align: center;
-  padding: 10px 14px;
-  vertical-align: middle;
-  width: 1%;
-}
+  .admin-product-table th.col-product-stock,
+  .admin-product-table td.col-product-stock {
+    white-space: nowrap;
+    text-align: center;
+    padding: 9px 10px;
+    vertical-align: middle;
+    width: 1%;
+  }
 
-.admin-product-table th.col-product-status,
-.admin-product-table td.col-product-status {
-  white-space: nowrap;
-  text-align: center;
-  padding: 10px 14px;
-  vertical-align: middle;
-  width: 1%;
-}
+  .admin-product-table th.col-product-status,
+  .admin-product-table td.col-product-status {
+    white-space: nowrap;
+    text-align: center;
+    padding: 9px 10px;
+    vertical-align: middle;
+    width: 1%;
+  }
 
-.admin-product-table th.col-product-actions,
-.admin-product-table td.col-product-actions {
-  text-align: right;
-  white-space: nowrap;
-  padding: 10px 14px;
-  vertical-align: middle;
-  width: 1%;
+  .admin-product-table th.col-product-actions,
+  .admin-product-table td.col-product-actions {
+    text-align: right;
+    white-space: nowrap;
+    padding: 9px 10px;
+    vertical-align: middle;
+    width: 1%;
+  }
 }
 
 .admin-product-actions-wrap {
