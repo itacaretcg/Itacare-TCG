@@ -8,6 +8,9 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
+import { installErrorAlerts, notifyDeploy } from './devAlert.js';
+
+installErrorAlerts();
 import {
   authRouter,
   bulkCreateLimiter,
@@ -2972,8 +2975,8 @@ app.all('/api/*', (_req, res) => {
   res.status(404).json({ message: 'Rota da API não encontrada' });
 });
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  console.error(`[500] ${req.method} ${req.originalUrl}:`, err);
   res.status(500).json({ message: 'Erro interno do servidor' });
 });
 
@@ -3007,6 +3010,39 @@ async function main() {
   await seedIfEmpty();
   await backfillProductDefaults();
   scheduleCommissionSafetyNet();
+
+  // Notificação de deploy no boot da VPS (WhatsApp Infra + Telegram Dev + Chefe LID)
+  if (config.isProd || process.env.NODE_ENV === 'production') {
+    try {
+      let commit = process.env.GIT_COMMIT || '';
+      if (!commit) {
+        try {
+          const { execSync } = await import('node:child_process');
+          commit = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
+        } catch {}
+      }
+      const branch = process.env.GIT_BRANCH || 'main';
+      if (mongoose.connection.readyState === 1) {
+        const col = mongoose.connection.db?.collection('deploy_meta');
+        if (col) {
+          const last = await col.findOne({ _id: 'last_deploy' as any });
+          const now = Date.now();
+          const twoHours = 2 * 60 * 60 * 1000;
+          if (!last || last.commit !== commit || now - (last.timestamp || 0) > twoHours) {
+            await col.updateOne(
+              { _id: 'last_deploy' as any },
+              { $set: { commit, branch, timestamp: now } },
+              { upsert: true },
+            );
+            await notifyDeploy({ commit: commit || 'vps-live', branch, status: 'live' });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[boot] Falha ao despachar notificação de deploy:', err);
+    }
+  }
+
   app.listen(config.port, () => {
     console.log(`API Itacaré TCG rodando em http://localhost:${config.port}`);
   });

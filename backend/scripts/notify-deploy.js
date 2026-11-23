@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 
 /**
- * Script de Notificação de Deploy via WhatsApp (AlphaLabs Zap)
+ * Script de Notificação de Deploy via WhatsApp e Telegram (AlphaLabs Deploy Sentinel)
+ * Roda na VPS (DigitalOcean) ou chamado via watcher/deploy script.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 const DEFAULT_INFRA_GROUP_JID = '120363431405993015@g.us';
+const DEFAULT_CHEFE_LID = '265927195156494@lid';
 
-function getZapCredentials() {
-  let zapToken = process.env.ZAP_TOKEN || 'himura';
-  let zapUrl = process.env.ZAP_API_URL || 'https://api.alphalabs.fyi';
-  
-  // Roteamento padrão: Grupo Infra & Deploy da Comunidade Alpha Labs Squad
+function getCredentials() {
+  const zapToken = process.env.ZAP_TOKEN || 'himura';
+  const zapUrl = process.env.ZAP_API_URL || 'https://api.alphalabs.fyi';
+  const tgToken = process.env.DEV_TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
+  const tgChatId = process.env.DEV_TELEGRAM_CHAT_ID || process.env.TELEGRAM_CHAT_ID || '';
+
   let targets = (process.env.INFRA_GROUP_JID || process.env.DEPLOY_GROUP_JID || DEFAULT_INFRA_GROUP_JID)
     .split(',')
     .map(p => p.trim())
@@ -23,47 +23,65 @@ function getZapCredentials() {
     targets = process.env.TARGET_JID.split(',').map(p => p.trim()).filter(Boolean);
   }
 
-  return { zapToken, zapUrl, targets };
+  return { zapToken, zapUrl, tgToken, tgChatId, targets };
+}
+
+function stripLoneSurrogates(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    '',
+  );
+}
+
+async function sendTelegram(token, chatId, text) {
+  if (!token || !chatId) return;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: stripLoneSurrogates(text),
+        parse_mode: 'HTML',
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) console.warn('[notify-deploy] Telegram respondeu:', res.status);
+  } catch (err) {
+    console.warn('[notify-deploy] Telegram falhou:', err.message);
+  }
 }
 
 async function sendDeployNotification() {
-  const { zapToken, zapUrl, targets } = getZapCredentials();
-
-  if (!zapToken) {
-    console.warn('[notify-deploy] ZAP_TOKEN não configurado. Pulando notificação.');
-    return;
-  }
+  const { zapToken, zapUrl, tgToken, tgChatId, targets } = getCredentials();
 
   const isFailure = process.argv.includes('--failure');
   const now = new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia' });
-  const repo = process.env.GITHUB_REPOSITORY || 'WallCod/itacare-tcg';
-  const runId = process.env.GITHUB_RUN_ID;
-  const runUrl = runId ? `https://github.com/${repo}/actions/runs/${runId}` : `https://github.com/${repo}/actions`;
-  const branch = process.env.GITHUB_REF_NAME || 'main';
-  const author = process.env.GITHUB_ACTOR || 'WallCod';
+  const branch = process.env.GIT_BRANCH || process.env.GITHUB_REF_NAME || 'main';
+  const author = process.env.GIT_AUTHOR || process.env.GITHUB_ACTOR || 'WallCod';
   let commitInfo = '';
+  let shortCommit = '';
+
   try {
     const { execSync } = await import('node:child_process');
     const lastCommit = execSync('git log -1 --pretty=format:"%h — %s (%an)"', { encoding: 'utf8' }).trim();
     if (lastCommit) {
       commitInfo = `• *Commit:* \`${lastCommit}\`\n`;
+      shortCommit = lastCommit.split(' ')[0] || '';
     }
   } catch {}
 
-  const msg = isFailure
+  const msgZap = isFailure
     ? [
         '🚨 *[Itacaré TCG] ALERTA DE FALHA NO DEPLOY*',
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-        '❌ *Status:* O deploy em produção FALHOU ou não foi concluído!',
+        '❌ *Status:* O deploy em produção FALHOU na VPS!',
         commitInfo ? `${commitInfo}` : '',
         `• *Branch:* \`${branch}\``,
         `• *Disparado por:* @${author}`,
-        '⚠️ *Atenção:* O build quebrou (TypeScript/testes) ou o novo commit não subiu no Render dentro do tempo esperado.',
-        '🛡️ *Resiliência:* O site segue 100% ativo com a versão anterior. Zero downtime.',
-        '',
-        '🔍 *Ações Imediatas:*',
-        `• Logs da Falha: ${runUrl}`,
-        '• Logs do Render: https://dashboard.render.com',
+        '⚠️ *Atenção:* O build quebrou ou o processo não subiu.',
+        '🛡️ *Resiliência:* A versão anterior segue ativa na VPS.',
         '',
         `🕐 ${now}`,
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
@@ -72,7 +90,7 @@ async function sendDeployNotification() {
     : [
         '🚀 *[Itacaré TCG] Deploy Realizado com Sucesso!*',
         '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-        '✅ *Status:* Deploy em produção concluído e confirmado no Render',
+        '✅ *Status:* Deploy em produção concluído na VPS',
         commitInfo ? `${commitInfo}` : '',
         `• *Branch:* \`${branch}\``,
         `• *Disparado por:* @${author}`,
@@ -88,39 +106,63 @@ async function sendDeployNotification() {
         '🤖 _AlphaLabs Deploy Sentinel_'
       ].filter(Boolean).join('\n');
 
+  const msgTg = isFailure
+    ? [
+        '🚨 <b>[Itacaré TCG] ALERTA DE FALHA NO DEPLOY</b>',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '❌ <b>Status:</b> O deploy em produção FALHOU na VPS!',
+        shortCommit ? `• <b>Commit:</b> <code>${shortCommit}</code>` : '',
+        `• <b>Branch:</b> <code>${branch}</code>`,
+        `• <b>Disparado por:</b> @${author}`,
+        `🕐 ${now}`,
+      ].filter(Boolean).join('\n')
+    : [
+        '🚀 <b>[Itacaré TCG] Deploy Realizado com Sucesso!</b>',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '✅ <b>Status:</b> Deploy em produção concluído na VPS',
+        shortCommit ? `• <b>Commit:</b> <code>${shortCommit}</code>` : '',
+        `• <b>Branch:</b> <code>${branch}</code>`,
+        `• <b>Disparado por:</b> @${author}`,
+        '📦 <b>Ambiente:</b> https://itacaretcg.com.br',
+        `🕐 ${now}`,
+      ].filter(Boolean).join('\n');
+
+  // Envia no Telegram Dev
+  await sendTelegram(tgToken, tgChatId, msgTg);
+
+  if (!zapToken) {
+    console.warn('[notify-deploy] ZAP_TOKEN não configurado. Pulando WhatsApp.');
+    return;
+  }
+
+  // Envia no WhatsApp (Grupos + Fallback Chefe LID)
   for (const rawTarget of targets) {
     let jid = rawTarget;
-    if (!jid.endsWith('@g.us') && !jid.endsWith('@lid')) {
-      const digits = rawTarget.replace(/\D/g, '');
-      if (!digits) continue;
-      jid = `${digits}@s.whatsapp.net`;
-      try {
-        const checkRes = await fetch(`${zapUrl}/user/check`, {
-          method: 'POST',
-          headers: { token: zapToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ Phone: [digits] }),
-          signal: AbortSignal.timeout(12000)
-        });
-        const checkData = await checkRes.json();
-        if (checkData?.data?.Users?.[0]?.JID) {
-          jid = checkData.data.Users[0].JID;
-        }
-      } catch (checkErr) {
-        // Fallback para JID padrão se /user/check demorar
-      }
-    }
-
     try {
       const sendRes = await fetch(`${zapUrl}/chat/send/text`, {
         method: 'POST',
         headers: { token: zapToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ Phone: jid, Body: msg }),
+        body: JSON.stringify({ Phone: jid, Body: stripLoneSurrogates(msgZap) }),
         signal: AbortSignal.timeout(15000)
       });
       const resData = await sendRes.json();
       console.log(`[notify-deploy] Notificação enviada para ${jid}:`, resData?.success ? 'OK' : resData);
     } catch (err) {
       console.error(`[notify-deploy] Falha ao enviar para ${jid}:`, err.message);
+      // Fallback para o Chefe LID
+      if (jid !== DEFAULT_CHEFE_LID) {
+        try {
+          await fetch(`${zapUrl}/chat/send/text`, {
+            method: 'POST',
+            headers: { token: zapToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ Phone: DEFAULT_CHEFE_LID, Body: stripLoneSurrogates(msgZap) }),
+            signal: AbortSignal.timeout(10000)
+          });
+          console.log(`[notify-deploy] Fallback enviado com sucesso para Chefe LID (${DEFAULT_CHEFE_LID})`);
+        } catch (fbErr) {
+          console.error('[notify-deploy] Falha também no fallback Chefe LID:', fbErr.message);
+        }
+      }
     }
   }
 }

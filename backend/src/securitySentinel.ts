@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { User } from './models.js';
+import { notifySecurityIncident } from './devAlert.js';
 
 export type SecuritySeverity = 'SEV1' | 'SEV2' | 'SEV3' | 'SEV4';
 
@@ -79,34 +80,14 @@ export async function reportSecurityAnomaly(event: SecurityAnomalyEvent): Promis
     console.warn(`[SecuritySentinel] Open Squad inacessível: ${err?.message || 'Timeout'}`);
   }
 
-  // Fallback direto via Zap se configurado
-  if (!sent && DEV_PHONE() && process.env.ZAP_TOKEN) {
-    try {
-      const zapUrl = process.env.ZAP_API_URL || 'https://api.alphalabs.fyi';
-      const sevEmoji = event.severity === 'SEV1' ? '🔴' : event.severity === 'SEV2' ? '🟠' : '🟡';
-      const msg = [
-        `🚨 *[SENTINEL DIRECT ALERT — ${APP_NAME}]* 🚨`,
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-        `*Nível:* ${sevEmoji} *${event.severity}*`,
-        `*Incidente:* *${event.title}*`,
-        ``,
-        `📝 *Detalhes:*`,
-        `${event.details}`,
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-        `_Fallback local Sentinel_`,
-      ].join('\n');
-
-      const target = DEV_PHONE();
-      await fetch(`${zapUrl}/chat/send/text`, {
-        method: 'POST',
-        headers: {
-          token: process.env.ZAP_TOKEN as string,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ Phone: target, Body: msg }),
-        signal: AbortSignal.timeout(5000),
-      });
-    } catch (_) {}
+  // Fallback seguro via WhatsApp Segurança + Telegram Dev + Chefe LID
+  if (!sent) {
+    notifySecurityIncident({
+      title: event.title,
+      details: event.details,
+      severity: event.severity,
+      category: event.category,
+    });
   }
 }
 
