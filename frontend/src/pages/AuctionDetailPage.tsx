@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { useAuctionStream } from '../hooks/useAuctionStream';
 import { placeBid } from '../services/auctionService';
 import { useAuth } from '../lib/auth';
+import { brl } from '../lib/api';
+import { ArrowLeftIcon } from '../components/Icons';
 
 export default function AuctionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -16,10 +18,9 @@ export default function AuctionDetailPage() {
 
   if (!auction) {
     return (
-      <div className="mx-auto max-w-4xl py-20 text-center">
-        <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-amber-500 border-t-transparent" />
-        <p className="mt-3 text-sm text-slate-400">Carregando sala de leilão ao vivo...</p>
-      </div>
+      <section className="section" style={{ textAlign: 'center', padding: '60px 20px' }}>
+        <p className="empty">Carregando sala de leilão ao vivo...</p>
+      </section>
     );
   }
 
@@ -41,7 +42,7 @@ export default function AuctionDetailPage() {
     if (isNaN(value) || value < minNextBid) {
       setFeedback({
         type: 'error',
-        message: `O lance mínimo deve ser de pelo menos R$ ${minNextBid.toFixed(2).replace('.', ',')}`,
+        message: `O lance mínimo deve ser de pelo menos ${brl(minNextBid)}`,
       });
       return;
     }
@@ -66,231 +67,261 @@ export default function AuctionDetailPage() {
   const isEnded = auction.status === 'ended';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Breadcrumb e Indicador de Conexão */}
-      <div className="flex items-center justify-between pb-4 border-b border-white/10">
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <Link to="/leiloes" className="hover:text-amber-400 transition-colors">
-            ← Voltar para Leilões
-          </Link>
-          <span>/</span>
-          <span className="text-slate-200 truncate max-w-xs">{auction.title}</span>
-        </div>
+    <section className="section product-page-head">
+      {/* Botão Voltar no padrão do site */}
+      <Link to="/leiloes" className="round-btn product-back-btn" aria-label="Voltar para Leilões">
+        <ArrowLeftIcon />
+      </Link>
 
-        <div className="flex items-center gap-2 text-xs">
+      {/* Barra de Status e Conexão SSE */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 16,
+          paddingBottom: 10,
+          borderBottom: '1px solid #eef2f6',
+        }}
+      >
+        <span className="muted small">
+          Leilões &gt; <strong>{auction.title}</strong>
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem' }}>
           <span
-            className={`h-2 w-2 rounded-full ${
-              isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'
-            }`}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: isConnected ? '#10b981' : '#ef4444',
+              display: 'inline-block',
+            }}
           />
-          <span className="text-slate-400">{isConnected ? 'Ao Vivo (SSE Conectado)' : 'Reconectando...'}</span>
+          <span className="muted small">
+            {isConnected ? 'Transmissão Ao Vivo Conectada' : 'Reconectando...'}
+          </span>
         </div>
       </div>
 
-      {/* Alerta de Prorrogação Anti-Sniping */}
+      {/* Alerta de Prorrogação Anti-Sniping (Soft Close) */}
       {isExtended && (
-        <div className="mt-4 rounded-xl border border-amber-500/50 bg-amber-500/20 p-4 text-center backdrop-blur-md animate-bounce">
-          <p className="text-sm font-bold text-amber-200">
-            ⏱️ Soft Close Ativado! Novo lance no final: o cronômetro foi estendido em +2 minutos!
-          </p>
+        <div className="auction-soft-close-alert">
+          ⏱️ Soft Close Ativado! Novo lance recebido no final: o cronômetro foi estendido em +2 minutos!
         </div>
       )}
 
-      {/* Grid Principal: Galeria + Box de Disputa */}
-      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Coluna da Galeria de Fotos Reais */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-950 flex items-center justify-center p-4 shadow-2xl">
+      {/* Grid Principal do Leilão: Duas Colunas */}
+      <div className="auction-detail-grid">
+        {/* Coluna da Esquerda: Fotos Reais e Garantias */}
+        <div>
+          <div
+            className="card"
+            style={{
+              padding: 16,
+              textAlign: 'center',
+              background: '#fff',
+              position: 'relative',
+              borderRadius: 'var(--radius)',
+            }}
+          >
             {auction.photos[selectedPhotoIndex] ? (
               <img
                 src={auction.photos[selectedPhotoIndex]}
                 alt={auction.title}
-                className="h-full w-full object-contain"
+                style={{
+                  width: '100%',
+                  maxHeight: 460,
+                  objectFit: 'contain',
+                  borderRadius: 12,
+                }}
               />
             ) : (
-              <span className="text-6xl">🃏</span>
+              <div style={{ padding: '80px 0', fontSize: '4rem' }}>🃏</div>
             )}
 
-            <div className="absolute top-3 left-3 flex gap-2">
-              <span className="rounded-full bg-slate-900/90 px-3 py-1 text-xs font-bold text-white border border-white/10">
-                {auction.game === 'pokemon' ? '⚡ Pokémon TCG' : '👁️ Yu-Gi-Oh!'}
+            {/* Badges Flutuantes sobre a foto */}
+            <div style={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 6 }}>
+              <span className="product-card-game-badge" style={{ position: 'static' }}>
+                {auction.game === 'pokemon' ? '⚡ Pokémon' : '👁️ Yu-Gi-Oh!'}
               </span>
-              <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300 border border-amber-500/30">
-                {auction.condition}
-              </span>
+              <span className="cond-tag">{auction.condition}</span>
             </div>
           </div>
 
           {/* Miniaturas de Fotos Reais */}
           {auction.photos.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-2">
+            <div className="auction-thumbs-row">
               {auction.photos.map((photo, idx) => (
-                <button
+                <img
                   key={idx}
+                  src={photo}
+                  alt={`Foto ${idx + 1}`}
+                  className={`auction-thumb-mini ${selectedPhotoIndex === idx ? 'active' : ''}`}
                   onClick={() => setSelectedPhotoIndex(idx)}
-                  className={`relative aspect-[3/4] h-20 flex-shrink-0 overflow-hidden rounded-lg border-2 bg-slate-950 p-1 transition-all ${
-                    selectedPhotoIndex === idx
-                      ? 'border-amber-500 scale-105'
-                      : 'border-white/10 opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={photo} alt="" className="h-full w-full object-contain" />
-                </button>
+                />
               ))}
             </div>
           )}
 
-          {/* Descrição e Detalhes do Lote */}
-          <div className="rounded-2xl border border-white/10 bg-slate-900/40 p-5 backdrop-blur-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
-              Detalhes da Carta
-            </h2>
-            <div className="mt-3 grid grid-cols-2 gap-4 text-xs">
+          {/* Ficha Técnica da Carta */}
+          <div className="panel" style={{ marginTop: 20 }}>
+            <div className="panel-head">
+              <h3>Ficha Técnica da Carta</h3>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px', fontSize: '0.85rem' }}>
               <div>
-                <span className="text-slate-400">Coleção:</span>
-                <p className="font-semibold text-white">{auction.setName || 'Não informada'}</p>
+                <span className="muted small" style={{ display: 'block' }}>Coleção / Expansão:</span>
+                <strong>{auction.setName || 'Não informada'}</strong>
               </div>
               <div>
-                <span className="text-slate-400">Raridade:</span>
-                <p className="font-semibold text-white">{auction.rarity || 'Não informada'}</p>
+                <span className="muted small" style={{ display: 'block' }}>Raridade:</span>
+                <strong>{auction.rarity || 'Não informada'}</strong>
               </div>
               <div>
-                <span className="text-slate-400">Estado de Conservação:</span>
-                <p className="font-semibold text-amber-300">{auction.condition}</p>
+                <span className="muted small" style={{ display: 'block' }}>Estado de Conservação:</span>
+                <strong style={{ color: 'var(--blue)' }}>{auction.condition}</strong>
               </div>
               <div>
-                <span className="text-slate-400">Anti-Sniping:</span>
-                <p className="font-semibold text-white">+{auction.antiSnipingSeconds}s se lance no final</p>
+                <span className="muted small" style={{ display: 'block' }}>Anti-Sniping (Soft Close):</span>
+                <strong>+{auction.antiSnipingSeconds}s se lance no final</strong>
               </div>
             </div>
+
             {auction.description && (
-              <p className="mt-4 text-xs text-slate-300 leading-relaxed border-t border-white/5 pt-3">
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #f1f5f9', fontSize: '0.85rem', color: '#475569' }}>
                 {auction.description}
-              </p>
+              </div>
             )}
+          </div>
+
+          {/* Selos de Garantia Itacaré TCG */}
+          <div className="auction-guarantee-box">
+            <strong style={{ display: 'block', color: 'var(--blue-dark)' }}>🛡️ Garantia Oficial Itacaré TCG</strong>
+            <ul>
+              <li>Carta inspecionada por especialistas antes da publicação do lote.</li>
+              <li>Envio super seguro com Sleeve Protetor + Toploader Rígido.</li>
+              <li>O vencedor terá 24 horas para concluir o pagamento via Pix ou Cartão.</li>
+            </ul>
           </div>
         </div>
 
-        {/* Coluna de Disputa de Lances ao Vivo */}
-        <div className="lg:col-span-6 space-y-6">
-          <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-xl">
-            <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{auction.title}</h1>
+        {/* Coluna da Direita: Disputa, Lances e Histórico */}
+        <div>
+          <p className="kicker" style={{ margin: '0 0 4px' }}>
+            LEILÃO OFICIAL ITACARÉ TCG {auction.setName && `· ${auction.setName}`}
+          </p>
+          <h1 style={{ margin: '0 0 12px', fontSize: '1.9rem', color: 'var(--ink)' }}>{auction.title}</h1>
 
-            {/* Cronômetro Regressivo em Destaque */}
-            <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-center">
-              <span className="text-xs uppercase tracking-widest text-slate-400 font-medium">
-                {isLive ? 'Tempo Restante para o Martelo' : 'Status do Leilão'}
-              </span>
+          {/* Painel Dourado de Lance e Disputa */}
+          <div className="auction-bid-panel">
+            {/* Topo do Painel */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               {isLive ? (
-                <div className="mt-2 flex items-center justify-center gap-3">
-                  <div className="rounded-xl bg-slate-900 px-3 py-2 border border-white/10">
-                    <span className="text-2xl font-black text-amber-400">
-                      {String(timeLeft.hours).padStart(2, '0')}
-                    </span>
-                    <span className="block text-[10px] text-slate-400">Horas</span>
-                  </div>
-                  <span className="text-xl font-bold text-slate-600">:</span>
-                  <div className="rounded-xl bg-slate-900 px-3 py-2 border border-white/10">
-                    <span className="text-2xl font-black text-amber-400">
-                      {String(timeLeft.minutes).padStart(2, '0')}
-                    </span>
-                    <span className="block text-[10px] text-slate-400">Min</span>
-                  </div>
-                  <span className="text-xl font-bold text-slate-600">:</span>
-                  <div className="rounded-xl bg-slate-900 px-3 py-2 border border-white/10">
-                    <span className="text-2xl font-black text-amber-400">
-                      {String(timeLeft.seconds).padStart(2, '0')}
-                    </span>
-                    <span className="block text-[10px] text-slate-400">Seg</span>
-                  </div>
-                </div>
+                <span className="auction-live-tag">
+                  <span className="auction-live-dot" /> AO VIVO
+                </span>
               ) : (
-                <p className="mt-2 text-xl font-bold text-slate-300 uppercase">
-                  {auction.status === 'scheduled' ? '📅 Inicia em breve' : '🔨 Leilão Encerrado'}
-                </p>
+                <span className="cond-tag">{auction.status === 'scheduled' ? '📅 Em Breve' : 'Encerrado'}</span>
               )}
+              <span className="muted small">
+                {auction.totalBids} {auction.totalBids === 1 ? 'lance registrado' : 'lances registrados'}
+              </span>
             </div>
+
+            {/* Cronômetro Central */}
+            {isLive ? (
+              <div className="auction-clock-box">
+                <div className="auction-clock-unit">
+                  <span className="auction-clock-val">{String(timeLeft.hours).padStart(2, '0')}</span>
+                  <span className="auction-clock-lbl">Horas</span>
+                </div>
+                <span className="auction-clock-sep">:</span>
+                <div className="auction-clock-unit">
+                  <span className="auction-clock-val">{String(timeLeft.minutes).padStart(2, '0')}</span>
+                  <span className="auction-clock-lbl">Minutos</span>
+                </div>
+                <span className="auction-clock-sep">:</span>
+                <div className="auction-clock-unit">
+                  <span className="auction-clock-val">{String(timeLeft.seconds).padStart(2, '0')}</span>
+                  <span className="auction-clock-lbl">Segundos</span>
+                </div>
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '16px 0', margin: '10px 0' }}>
+                <strong style={{ fontSize: '1.2rem', color: 'var(--ink)' }}>
+                  {auction.status === 'scheduled' ? 'Inicia em breve' : '🔨 Martelo Batido (Encerrado)'}
+                </strong>
+              </div>
+            )}
 
             {/* Preço Atual e Líder */}
-            <div className="mt-6 flex items-baseline justify-between border-b border-white/10 pb-6">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', margin: '14px 0 10px' }}>
               <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <span className="muted small" style={{ textTransform: 'uppercase', fontWeight: 700 }}>
                   {auction.totalBids === 0 ? 'Lance Inicial' : 'Maior Lance Atual'}
                 </span>
-                <div className="text-4xl font-black text-amber-400 tracking-tight">
-                  R$ {auction.currentPrice.toFixed(2).replace('.', ',')}
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-400">Líder Atual:</span>
-                <p className="text-sm font-bold text-slate-200">
-                  {auction.currentWinnerMasked || 'Nenhum lance'}
+                <p className="price big" style={{ margin: 0 }}>
+                  {brl(auction.currentPrice)}
                 </p>
-                <span className="text-xs text-slate-400">
-                  {auction.totalBids} {auction.totalBids === 1 ? 'lance' : 'lances'}
-                </span>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <span className="muted small" style={{ display: 'block' }}>Líder da Disputa:</span>
+                <strong style={{ color: 'var(--blue-dark)', fontSize: '0.95rem' }}>
+                  {auction.currentWinnerMasked || 'Nenhum lance'}
+                </strong>
               </div>
             </div>
 
-            {/* Painel de Ação de Lance */}
-            {isLive ? (
-              <form onSubmit={handlePlaceBid} className="mt-6 space-y-4">
-                <div>
-                  <div className="flex justify-between text-xs text-slate-400 mb-1">
-                    <span>Seu Lance Máximo (Proxy Bidding):</span>
-                    <span>Mínimo: R$ {minNextBid.toFixed(2).replace('.', ',')}</span>
-                  </div>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
-                      R$
-                    </span>
-                    <input
-                      type="number"
-                      step="1"
-                      min={minNextBid}
-                      value={bidAmount}
-                      onChange={(e) =>
-                        setBidAmount(e.target.value === '' ? '' : parseFloat(e.target.value))
-                      }
-                      placeholder={minNextBid.toFixed(2)}
-                      className="w-full rounded-xl border border-white/10 bg-slate-950 py-3 pl-12 pr-4 text-lg font-bold text-white placeholder-slate-600 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                    />
-                  </div>
+            {/* Formulário de Lance ao Vivo */}
+            {isLive && (
+              <form onSubmit={handlePlaceBid} style={{ marginTop: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: '0.8rem' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--ink)' }}>Seu Lance Máximo (Proxy Bidding):</span>
+                  <span className="muted">Mínimo: {brl(minNextBid)}</span>
+                </div>
+
+                {/* Input com prefixo R$ */}
+                <div className="auction-bid-input-wrap">
+                  <span>R$</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min={minNextBid}
+                    value={bidAmount}
+                    onChange={(e) => setBidAmount(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                    placeholder={minNextBid.toFixed(2)}
+                  />
                 </div>
 
                 {/* Botões de Incremento Rápido */}
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickAdd(2)}
-                    className="flex-1 rounded-lg border border-white/10 bg-slate-800/60 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-                  >
-                    +R$ 2
+                <div className="auction-quick-bids">
+                  <button type="button" className="btn" onClick={() => handleQuickAdd(2)}>
+                    + R$ 2
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickAdd(5)}
-                    className="flex-1 rounded-lg border border-white/10 bg-slate-800/60 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-                  >
-                    +R$ 5
+                  <button type="button" className="btn" onClick={() => handleQuickAdd(5)}>
+                    + R$ 5
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickAdd(10)}
-                    className="flex-1 rounded-lg border border-white/10 bg-slate-800/60 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-                  >
-                    +R$ 10
+                  <button type="button" className="btn" onClick={() => handleQuickAdd(10)}>
+                    + R$ 10
+                  </button>
+                  <button type="button" className="btn" onClick={() => handleQuickAdd(20)}>
+                    + R$ 20
                   </button>
                 </div>
 
                 {/* Feedback de Lance */}
                 {feedback && (
                   <div
-                    className={`rounded-xl p-3 text-xs font-semibold ${
-                      feedback.type === 'success'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-red-500/20 text-red-300 border border-red-500/30'
-                    }`}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      marginBottom: 12,
+                      background: feedback.type === 'success' ? '#e6f7ed' : '#fdecea',
+                      color: feedback.type === 'success' ? '#1e7e34' : '#b3261e',
+                      border: `1px solid ${feedback.type === 'success' ? '#c3e6cb' : '#f5c6cb'}`,
+                    }}
                   >
                     {feedback.message}
                   </div>
@@ -299,64 +330,77 @@ export default function AuctionDetailPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 active:scale-[0.99] transition-all disabled:opacity-50"
+                  className="btn btn-gold btn-block"
+                  style={{ fontSize: '1rem', padding: '14px 20px', fontWeight: 800 }}
                 >
-                  {submitting ? 'Processando Lance...' : 'Confirmar Lance Máximo'}
+                  {submitting ? 'Registrando Lance...' : 'Confirmar Lance Máximo'}
                 </button>
 
-                <p className="text-[11px] text-slate-500 text-center">
-                  🔒 Seu valor máximo permanece confidencial. O sistema cobre lances concorrentes pelo menor valor possível até o seu teto.
-                </p>
+                {/* Explicação de Proxy Bidding */}
+                <div className="auction-proxy-tip">
+                  💡 <strong>Como funciona o Proxy Bidding:</strong> você digita o valor máximo que aceita pagar e o sistema dá lances automaticamente apenas no menor valor necessário para superar concorrentes, até o seu teto.
+                </div>
               </form>
-            ) : isEnded ? (
-              <div className="mt-6 rounded-2xl bg-slate-950/50 p-4 border border-white/5 text-center">
-                <span className="text-3xl">🏆</span>
-                <h3 className="mt-2 text-base font-bold text-white">Leilão Finalizado</h3>
-                <p className="mt-1 text-xs text-slate-400">
-                  Vencedor:{' '}
-                  <span className="font-semibold text-amber-400">
-                    {auction.currentWinnerMasked || 'Sem lances'}
-                  </span>{' '}
-                  pelo valor de R$ {auction.currentPrice.toFixed(2).replace('.', ',')}.
+            )}
+
+            {isEnded && (
+              <div style={{ textAlign: 'center', padding: '14px 0', borderTop: '1px solid #fed7aa', marginTop: 14 }}>
+                <span style={{ fontSize: '2rem' }}>🏆</span>
+                <h3 style={{ margin: '6px 0 2px' }}>Leilão Encerrado</h3>
+                <p className="muted small" style={{ margin: 0 }}>
+                  Vencedor: <strong>{auction.currentWinnerMasked || 'Sem lances'}</strong> por{' '}
+                  <strong style={{ color: 'var(--blue-dark)' }}>{brl(auction.currentPrice)}</strong>
                 </p>
               </div>
-            ) : null}
+            )}
           </div>
 
-          {/* Histórico de Lances em Tempo Real */}
-          <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur-sm">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3">
-              Histórico de Lances ({bids.length})
-            </h3>
+          {/* Histórico de Lances */}
+          <div className="panel" style={{ marginTop: 24 }}>
+            <div className="panel-head">
+              <h3>Histórico de Lances ({bids.length})</h3>
+            </div>
             {bids.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-4">
-                Ainda não há lances registrados neste lote. Seja o primeiro!
+              <p className="empty" style={{ padding: '24px 0', margin: 0 }}>
+                Nenhum lance registrado até o momento. Seja o primeiro a disputar!
               </p>
             ) : (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {bids.map((b, i) => (
-                  <div
-                    key={b.id || i}
-                    className="flex items-center justify-between rounded-lg bg-slate-950/40 px-3 py-2 text-xs border border-white/5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-300">{b.userMasked}</span>
-                      {i === 0 && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                          Atual Líder
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-bold text-amber-400">
-                      R$ {b.placedAmount.toFixed(2).replace('.', ',')}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <table className="auction-history-table">
+                <thead>
+                  <tr>
+                    <th>Comprador</th>
+                    <th>Horário</th>
+                    <th style={{ textAlign: 'right' }}>Valor do Lance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bids.map((b, i) => (
+                    <tr key={b.id || i}>
+                      <td>
+                        <strong>{b.userMasked}</strong>
+                        {i === 0 && isLive && (
+                          <span
+                            className="cond-tag"
+                            style={{ marginLeft: 8, fontSize: '0.68rem', background: '#fef3c7', color: '#92400e' }}
+                          >
+                            Líder
+                          </span>
+                        )}
+                      </td>
+                      <td className="muted small">
+                        {b.createdAt ? new Date(b.createdAt).toLocaleTimeString('pt-BR') : 'Agora'}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--blue-dark)' }}>
+                        {brl(b.placedAmount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

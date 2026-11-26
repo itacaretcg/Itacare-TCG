@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchAuctions, type PublicAuction } from '../services/auctionService';
 import { calculateTimeLeft } from '../hooks/useAuctionStream';
+import { brl } from '../lib/api';
 
 function AuctionCard({ auction }: { auction: PublicAuction }) {
   const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(auction.endTime));
@@ -13,97 +14,130 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
     return () => clearInterval(timer);
   }, [auction.endTime]);
 
-  const isEndingSoon = !timeLeft.isOver && timeLeft.rawMs < 1000 * 60 * 10; // menos de 10 min
+  const isEndingSoon = !timeLeft.isOver && timeLeft.rawMs < 1000 * 60 * 10;
   const isLive = auction.status === 'active';
 
-  return (
-    <Link
-      to={`/leiloes/${auction.id}`}
-      className="block group rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-amber-500/50 hover:shadow-amber-500/10"
-      style={{
-        background: 'linear-gradient(145deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.8) 100%)',
-        borderColor: isEndingSoon ? 'rgba(245, 158, 11, 0.6)' : undefined,
-      }}
-    >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-slate-950 flex items-center justify-center">
-        {auction.photos[0] ? (
-          <img
-            src={auction.photos[0]}
-            alt={auction.title}
-            className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105"
-            loading="lazy"
-          />
-        ) : (
-          <span className="text-4xl">🃏</span>
-        )}
+  const timerText = timeLeft.isOver
+    ? 'Encerrado'
+    : `${String(timeLeft.hours).padStart(2, '0')}:${String(timeLeft.minutes).padStart(2, '0')}:${String(
+        timeLeft.seconds
+      ).padStart(2, '0')}`;
 
-        {/* Badges de Topo */}
-        <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
-          <span className="rounded-full bg-slate-900/80 px-2.5 py-0.5 text-xs font-semibold text-white uppercase tracking-wider backdrop-blur-sm border border-white/10">
+  return (
+    <article className="card product-card">
+      <Link to={`/leiloes/${auction.id}`} className="product-card-media" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <div className="thumb-wrap" style={{ position: 'relative', overflow: 'hidden', borderRadius: 14 }}>
+          {auction.photos[0] ? (
+            <img
+              src={auction.photos[0]}
+              alt={auction.title}
+              className="thumb-image"
+              style={{
+                width: '100%',
+                height: 220,
+                objectFit: 'contain',
+                padding: '8px',
+                background: '#f8fafc',
+              }}
+              loading="lazy"
+            />
+          ) : (
+            <div
+              style={{
+                width: '100%',
+                height: 220,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '3rem',
+                background: '#f1f5f9',
+              }}
+            >
+              🃏
+            </div>
+          )}
+
+          {/* Badges superiores */}
+          <span className="product-card-game-badge">
             {auction.game === 'pokemon' ? '⚡ Pokémon' : '👁️ Yu-Gi-Oh!'}
           </span>
-          <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300 border border-amber-500/30">
+          <span
+            className="cond-tag"
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: 6,
+            }}
+          >
             {auction.condition}
           </span>
         </div>
 
-        {/* Badge de Status / Tempo */}
-        <div className="absolute bottom-2 inset-x-2">
+        {/* Barra de Status e Cronômetro */}
+        <div className="auction-card-status-bar">
           {isLive ? (
-            <div
-              className={`flex items-center justify-between rounded-lg px-2.5 py-1 text-xs font-semibold backdrop-blur-md border ${
-                isEndingSoon
-                  ? 'bg-red-500/25 border-red-500/50 text-red-200 animate-pulse'
-                  : 'bg-slate-900/80 border-white/10 text-amber-300'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                Ao Vivo
+            <>
+              <span className="auction-live-tag">
+                <span className="auction-live-dot" /> AO VIVO
               </span>
-              <span>
-                {timeLeft.isOver
-                  ? 'Encerrado'
-                  : `${String(timeLeft.hours).padStart(2, '0')}:${String(timeLeft.minutes).padStart(2, '0')}:${String(
-                      timeLeft.seconds
-                    ).padStart(2, '0')}`}
+              <span className={`timer ${isEndingSoon ? 'ending' : ''}`}>
+                ⏱️ {timerText}
               </span>
-            </div>
+            </>
           ) : auction.status === 'scheduled' ? (
-            <div className="rounded-lg bg-blue-500/20 px-2 py-1 text-center text-xs font-semibold text-blue-200 border border-blue-500/30">
-              📅 Em Breve
-            </div>
+            <>
+              <span className="cond-tag" style={{ background: '#e0f2fe', color: '#0369a1' }}>
+                📅 Em Breve
+              </span>
+              <span className="muted small">Aguardando início</span>
+            </>
           ) : (
-            <div className="rounded-lg bg-slate-800/80 px-2 py-1 text-center text-xs font-medium text-slate-400 border border-white/5">
-              Encerrado
-            </div>
+            <>
+              <span className="muted small" style={{ fontWeight: 600 }}>
+                Encerrado
+              </span>
+              <span className="muted small">Finalizado</span>
+            </>
           )}
         </div>
-      </div>
 
-      <div className="mt-3 space-y-1">
-        <h3 className="line-clamp-1 text-sm font-semibold text-white group-hover:text-amber-400 transition-colors">
-          {auction.title}
-        </h3>
-        {auction.setName && (
-          <p className="line-clamp-1 text-xs text-slate-400">{auction.setName}</p>
-        )}
+        {/* Informações da Carta */}
+        <div className="product-card-body" style={{ marginTop: 8 }}>
+          {auction.setName && (
+            <p className="kicker" style={{ fontSize: '0.72rem', marginBottom: 2 }}>
+              {auction.setName}
+            </p>
+          )}
+          <h3 title={auction.title} style={{ margin: '4px 0 8px', fontSize: '1rem' }}>
+            {auction.title}
+          </h3>
 
-        <div className="mt-2 flex items-baseline justify-between pt-2 border-t border-white/5">
-          <div>
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
-              {auction.totalBids === 0 ? 'Lance Inicial' : 'Maior Lance'}
-            </span>
-            <span className="text-lg font-bold text-amber-400">
-              R$ {auction.currentPrice.toFixed(2).replace('.', ',')}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8 }}>
+            <div>
+              <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', color: 'var(--muted)', display: 'block', fontWeight: 700 }}>
+                {auction.totalBids === 0 ? 'Lance Inicial' : 'Maior Lance'}
+              </span>
+              <p className="price" style={{ margin: 0, fontWeight: 800 }}>
+                {brl(auction.currentPrice)}
+              </p>
+            </div>
+            <span className="muted small" style={{ fontWeight: 600 }}>
+              {auction.totalBids} {auction.totalBids === 1 ? 'lance' : 'lances'}
             </span>
           </div>
-          <span className="text-xs text-slate-400 font-medium">
-            {auction.totalBids} {auction.totalBids === 1 ? 'lance' : 'lances'}
-          </span>
+
+          <div style={{ marginTop: 12 }}>
+            <span className={`btn btn-block ${isLive ? 'btn-gold' : 'btn-outline'}`} style={{ fontSize: '0.85rem', padding: '8px 12px' }}>
+              {isLive ? 'Participar do Leilão' : 'Ver Detalhes'}
+            </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </article>
   );
 }
 
@@ -136,126 +170,95 @@ export default function AuctionsPage() {
   }, [statusTab, gameFilter]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header do Hub de Leilões */}
-      <div className="text-center sm:text-left sm:flex sm:items-end sm:justify-between pb-6 border-b border-white/10">
-        <div>
-          <div className="flex items-center gap-2 justify-center sm:justify-start">
-            <span className="text-2xl">🔨</span>
-            <span className="text-xs font-bold uppercase tracking-widest text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-              Oficial Itacaré TCG
-            </span>
-          </div>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Leilões de Cartas Raras
-          </h1>
-          <p className="mt-2 text-sm text-slate-400 max-w-2xl">
-            Disputa ao vivo em tempo real com lances automáticos, proteção anti-sniping e garantia de envio seguro para todo o Brasil.
-          </p>
-        </div>
+    <section className="section">
+      {/* Banner de Topo com Tema Tropical Itacaré TCG */}
+      <div className="auction-hero-box">
+        <span
+          className="auction-live-tag"
+          style={{ background: 'rgba(255,255,255,0.22)', border: '1px solid rgba(255,255,255,0.4)', color: '#fff' }}
+        >
+          🔨 LEILÕES OFICIAIS ITACARÉ TCG
+        </span>
+        <h1>Leilões de Cartas Raras</h1>
+        <p>
+          Disputa transparente e 100% autônoma pelo site com Proxy Bidding (lances automáticos),
+          proteção anti-sniping contra bots e garantia de autenticidade com envio protegido.
+        </p>
       </div>
 
-      {/* Barra de Filtros e Abas */}
-      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Abas de Status */}
-        <div className="flex rounded-xl bg-slate-900/80 p-1 border border-white/10 backdrop-blur-sm">
+      {/* Barra de Filtros no padrão nativo do site */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+        {/* Chips de Status */}
+        <div className="chip-row" style={{ margin: 0 }}>
           <button
+            type="button"
+            className={`chip ${statusTab === 'active' ? 'on' : ''}`}
             onClick={() => setStatusTab('active')}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              statusTab === 'active'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-bold'
-                : 'text-slate-400 hover:text-white'
-            }`}
           >
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Ao Vivo
+            🔴 Ao Vivo
           </button>
           <button
+            type="button"
+            className={`chip ${statusTab === 'scheduled' ? 'on' : ''}`}
             onClick={() => setStatusTab('scheduled')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              statusTab === 'scheduled'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-bold'
-                : 'text-slate-400 hover:text-white'
-            }`}
           >
-            Em Breve
+            📅 Em Breve
           </button>
           <button
+            type="button"
+            className={`chip ${statusTab === 'ended' ? 'on' : ''}`}
             onClick={() => setStatusTab('ended')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              statusTab === 'ended'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-bold'
-                : 'text-slate-400 hover:text-white'
-            }`}
           >
-            Encerrados
+            🏁 Encerrados
           </button>
         </div>
 
-        {/* Filtro por Jogo */}
-        <div className="flex items-center gap-2">
+        {/* Chips de Jogo */}
+        <div className="chip-row" style={{ margin: 0 }}>
           <button
+            type="button"
+            className={`chip ${gameFilter === 'all' ? 'on' : ''}`}
             onClick={() => setGameFilter('all')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
-              gameFilter === 'all'
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-                : 'border-white/10 bg-slate-900/50 text-slate-400 hover:text-white'
-            }`}
           >
-            Todos
+            Todos os TCGs
           </button>
           <button
+            type="button"
+            className={`chip ${gameFilter === 'pokemon' ? 'on' : ''}`}
             onClick={() => setGameFilter('pokemon')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
-              gameFilter === 'pokemon'
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-                : 'border-white/10 bg-slate-900/50 text-slate-400 hover:text-white'
-            }`}
           >
             ⚡ Pokémon
           </button>
           <button
+            type="button"
+            className={`chip ${gameFilter === 'yugioh' ? 'on' : ''}`}
             onClick={() => setGameFilter('yugioh')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
-              gameFilter === 'yugioh'
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-                : 'border-white/10 bg-slate-900/50 text-slate-400 hover:text-white'
-            }`}
           >
             👁️ Yu-Gi-Oh!
           </button>
         </div>
       </div>
 
-      {/* Grid de Lotes */}
-      <div className="mt-8">
-        {loading ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="aspect-[3/4] w-full rounded-2xl bg-slate-800/40 animate-pulse border border-white/5"
-              />
-            ))}
-          </div>
-        ) : auctions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-slate-900/30 p-12 text-center">
-            <span className="text-4xl">🔨</span>
-            <h3 className="mt-3 text-lg font-semibold text-white">Nenhum leilão nesta categoria</h3>
-            <p className="mt-1 text-sm text-slate-400">
-              {statusTab === 'active'
-                ? 'Não há leilões ao vivo no momento. Fique atento aos próximos agendados!'
-                : 'Em breve novos lotes serão disponibilizados pelos administradores.'}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {auctions.map((auc) => (
-              <AuctionCard key={auc.id} auction={auc} />
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+      {/* Grid de Cards */}
+      {loading ? (
+        <p className="empty">Carregando leilões em tempo real...</p>
+      ) : auctions.length === 0 ? (
+        <div className="card" style={{ padding: '48px 24px', textAlign: 'center', margin: '20px 0' }}>
+          <span style={{ fontSize: '3rem', display: 'block', marginBottom: 12 }}>🔨</span>
+          <h3 style={{ margin: '0 0 6px', color: 'var(--ink)' }}>Nenhum leilão disponível nesta categoria</h3>
+          <p className="muted" style={{ maxWidth: 480, margin: '0 auto' }}>
+            {statusTab === 'active'
+              ? 'Não há leilões ao vivo no momento. Verifique a aba "Em Breve" para conferir os próximos lotes!'
+              : 'Novos lotes raros e colecionáveis serão cadastrados em breve pela administração.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid-4">
+          {auctions.map((auc) => (
+            <AuctionCard key={auc.id} auction={auc} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
