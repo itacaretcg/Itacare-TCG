@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   fetchAuctions,
@@ -11,7 +11,7 @@ import {
   type PublicAuction,
   type PublicAuctionSpoiler,
 } from '../services/auctionService';
-import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
+import { api, brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import Modal from './Modal';
 import ModalHero from './ModalHero';
 import { BarChartIcon, PackagePlusIcon, TagIcon } from './Icons';
@@ -40,6 +40,7 @@ export default function AdminAuctionsSection() {
   const [spoilerEstimatedDate, setSpoilerEstimatedDate] = useState('');
   const [spoilerSubmitting, setSpoilerSubmitting] = useState(false);
   const [spoilerError, setSpoilerError] = useState('');
+  const [uploadingSpoiler, setUploadingSpoiler] = useState(false);
 
   // Formulário de Criação
   const [title, setTitle] = useState('');
@@ -50,6 +51,7 @@ export default function AdminAuctionsSection() {
   const [condition, setCondition] = useState('NM');
   const [photoUrl, setPhotoUrl] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [startingPrice, setStartingPrice] = useState<number | ''>(50);
   const [startDateTime, setStartDateTime] = useState(() => new Date().toISOString().slice(0, 16));
   const [endDateTime, setEndDateTime] = useState(() => {
@@ -88,10 +90,51 @@ export default function AdminAuctionsSection() {
     loadSpoilers();
   }, [loadSpoilers]);
 
+  const handleUploadSpoilerPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingSpoiler(true);
+    setSpoilerError('');
+    try {
+      const res = await api.uploadImage(file);
+      if (res?.url) {
+        setSpoilerImageUrl(res.url);
+      }
+    } catch (err: any) {
+      setSpoilerError(err.message || 'Erro ao enviar foto do spoiler');
+    } finally {
+      setUploadingSpoiler(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadAuctionPhotos = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingPhotos(true);
+    setErrorMsg('');
+    try {
+      const urls: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const res = await api.uploadImage(file);
+        if (res?.url) {
+          urls.push(res.url);
+        }
+      }
+      setPhotos((prev) => [...prev, ...urls]);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Erro ao enviar fotos do leilão');
+    } finally {
+      setUploadingPhotos(false);
+      e.target.value = '';
+    }
+  };
+
   const handleCreateSpoiler = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!spoilerImageUrl.trim()) {
-      setSpoilerError('URL da imagem é obrigatória.');
+      setSpoilerError('Selecione ou envie uma foto para o spoiler da carta.');
       return;
     }
     if (!spoilerSetName.trim()) {
@@ -522,48 +565,66 @@ export default function AdminAuctionsSection() {
 
             {/* Inserção de Fotos da Carta */}
             <div className="admin-field">
-              <label>Fotos Reais da Carta * (URL Cloudinary ou Imagem direta)</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="url"
-                  placeholder="https://res.cloudinary.com/..."
-                  value={photoUrl}
-                  onChange={(e) => setPhotoUrl(e.target.value)}
-                />
-                <button type="button" className="btn btn-outline" onClick={handleAddPhoto}>
-                  Adicionar
-                </button>
+              <label>Fotos Reais da Carta * (Upload do PC / Celular ou URL)</label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {uploadingPhotos ? '⏳ Enviando foto(s)...' : '📁 Escolher fotos do PC / Celular'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    disabled={uploadingPhotos}
+                    onChange={handleUploadAuctionPhotos}
+                  />
+                </label>
+                <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 240 }}>
+                  <input
+                    type="url"
+                    placeholder="Ou cole uma URL direta da imagem..."
+                    value={photoUrl}
+                    onChange={(e) => setPhotoUrl(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-outline" onClick={handleAddPhoto}>
+                    Adicionar
+                  </button>
+                </div>
               </div>
               {photos.length > 0 && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, overflowX: 'auto', paddingBottom: 4 }}>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4 }}>
                   {photos.map((p, i) => (
                     <div
                       key={i}
                       style={{
                         position: 'relative',
-                        width: 54,
-                        height: 72,
-                        borderRadius: 6,
+                        width: 64,
+                        height: 84,
+                        borderRadius: 8,
                         overflow: 'hidden',
                         border: '1px solid #d5e3ee',
-                        background: '#fff',
+                        background: '#f8fafc',
                         flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
                       <img src={p} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(i)}
+                        title="Remover foto"
                         style={{
                           position: 'absolute',
-                          top: 0,
-                          right: 0,
-                          background: 'rgba(239, 68, 68, 0.85)',
+                          top: 2,
+                          right: 2,
+                          background: 'rgba(239, 68, 68, 0.9)',
                           color: '#fff',
                           border: 0,
-                          fontSize: '10px',
+                          borderRadius: 4,
+                          fontSize: '11px',
                           cursor: 'pointer',
-                          padding: '2px 4px',
+                          padding: '2px 5px',
                         }}
                       >
                         ✕
@@ -620,8 +681,8 @@ export default function AdminAuctionsSection() {
               <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>
                 Cancelar
               </button>
-              <button type="submit" className="btn btn-gold" disabled={submitting}>
-                {submitting ? 'Publicando...' : 'Publicar Leilão'}
+              <button type="submit" className="btn btn-gold" disabled={submitting || uploadingPhotos}>
+                {submitting ? 'Publicando...' : uploadingPhotos ? 'Enviando foto...' : 'Publicar Leilão'}
               </button>
             </div>
           </form>
@@ -751,17 +812,7 @@ export default function AdminAuctionsSection() {
                 </div>
               </div>
 
-              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 12 }}>
-                <div className="admin-field">
-                  <label>URL da Imagem da Carta *</label>
-                  <input
-                    type="url"
-                    required
-                    placeholder="https://res.cloudinary.com/..."
-                    value={spoilerImageUrl}
-                    onChange={(e) => setSpoilerImageUrl(e.target.value)}
-                  />
-                </div>
+              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className="admin-field">
                   <label>Jogo TCG *</label>
                   <select value={spoilerGame} onChange={(e) => setSpoilerGame(e.target.value)}>
@@ -785,16 +836,63 @@ export default function AdminAuctionsSection() {
                   <label>Previsão / Observação</label>
                   <input
                     type="text"
-                    placeholder="Ex: Sexta-feira 20h"
+                    placeholder="Ex: Sexta-feira 20h / Em breve"
                     value={spoilerEstimatedDate}
                     onChange={(e) => setSpoilerEstimatedDate(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                <button type="submit" className="btn btn-gold" disabled={spoilerSubmitting}>
-                  {spoilerSubmitting ? 'Publicando...' : '+ Publicar Spoiler na Vitrine'}
+              {/* Upload de Foto do Spoiler */}
+              <div className="admin-field">
+                <label>Foto da Carta / Spoiler * (Upload do PC / Celular ou URL)</label>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {uploadingSpoiler ? '⏳ Enviando foto...' : '📁 Escolher foto do PC / Celular'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      disabled={uploadingSpoiler}
+                      onChange={handleUploadSpoilerPhoto}
+                    />
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 220 }}>
+                    <input
+                      type="url"
+                      placeholder="Ou cole uma URL direta da imagem..."
+                      value={spoilerImageUrl}
+                      onChange={(e) => setSpoilerImageUrl(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Preview da Foto do Spoiler */}
+                {spoilerImageUrl && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, background: '#f8fafc', padding: 8, borderRadius: 8, border: '1px solid #e2e8f0', width: 'fit-content' }}>
+                    <img
+                      src={spoilerImageUrl}
+                      alt="Preview"
+                      style={{ width: 48, height: 64, objectFit: 'contain', borderRadius: 4, background: '#fff', border: '1px solid #cbd5e1' }}
+                    />
+                    <div style={{ fontSize: '0.85rem' }}>
+                      <span style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>Foto carregada</span>
+                      <button
+                        type="button"
+                        className="table-btn danger"
+                        style={{ marginTop: 4, padding: '2px 8px', fontSize: '0.75rem' }}
+                        onClick={() => setSpoilerImageUrl('')}
+                      >
+                        Remover foto
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+                <button type="submit" className="btn btn-gold" disabled={spoilerSubmitting || uploadingSpoiler}>
+                  {spoilerSubmitting ? 'Publicando...' : uploadingSpoiler ? 'Enviando foto...' : '+ Publicar Spoiler na Vitrine'}
                 </button>
               </div>
             </form>
