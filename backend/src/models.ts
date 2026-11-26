@@ -548,7 +548,7 @@ const auctionSpoilerSchema = new Schema(
     title: { type: String, required: true, trim: true },
     imageUrl: { type: String, required: true, trim: true },
     setName: { type: String, required: true, trim: true },
-    game: { type: String, enum: GAME_IDS, default: 'pokemon', required: true },
+    game: { type: String, default: 'pokemon', required: true },
     description: { type: String, default: '', trim: true },
     estimatedDate: { type: String, default: '', trim: true },
     active: { type: Boolean, default: true, index: true },

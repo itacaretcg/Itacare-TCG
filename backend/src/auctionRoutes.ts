@@ -378,6 +378,7 @@ adminAuctionRouter.post('/spoilers', requireAdmin, async (req: Request, res: Res
 
     const spoiler = await AuctionSpoiler.create({
       ...parsed.data,
+      game: parsed.data.game as any,
       createdBy: admin._id,
     });
 
