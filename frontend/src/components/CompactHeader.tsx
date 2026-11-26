@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
@@ -40,7 +40,7 @@ export default function CompactHeader({
   // do catálogo (Catalog.tsx).
   const menuScrollRef = useRef<HTMLElement>(null);
   const [canScrollMenuLeft, setCanScrollMenuLeft] = useState(false);
-  const [canScrollMenuRight, setCanScrollMenuRight] = useState(true);
+  const [canScrollMenuRight, setCanScrollMenuRight] = useState(false);
 
   const checkMenuScroll = () => {
     const el = menuScrollRef.current;
@@ -48,6 +48,12 @@ export default function CompactHeader({
     setCanScrollMenuLeft(el.scrollLeft > 6);
     setCanScrollMenuRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 6);
   };
+
+  useEffect(() => {
+    checkMenuScroll();
+    window.addEventListener('resize', checkMenuScroll);
+    return () => window.removeEventListener('resize', checkMenuScroll);
+  }, []);
 
   const scrollMenu = (direction: 'left' | 'right') => {
     const el = menuScrollRef.current;

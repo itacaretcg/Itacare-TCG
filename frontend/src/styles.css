@@ -214,7 +214,7 @@ button { font: inherit; }
    setas ficam desabilitadas/apagadas sozinhas (mesma lógica de canScroll*); o overflow/scroll de
    verdade só é ligado no breakpoint mobile (abaixo) pra não desalinhar o centro no desktop. */
 .mini-menu-wrapper { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 100%; min-width: 0; }
-.mini-menu-nav-btn { margin-bottom: 0; flex-shrink: 0; }
+.mini-menu-nav-btn { display: none !important; margin-bottom: 0; flex-shrink: 0; }
 .mini-search-wrap .menu { flex: 1; min-width: 0; }
 /* align-self:start (não center): a busca agora é 2 linhas (campo + seletor de fonte), mais alta
    que os botões — centralizar pelo bloco todo jogava os botões mais pra baixo que o campo de
@@ -1937,6 +1937,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   }
   .mini-search-wrap .menu::-webkit-scrollbar { height: 4px; }
   .mini-search-wrap .menu::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.5); border-radius: 999px; }
+  .mini-menu-nav-btn { display: inline-flex !important; margin-bottom: 0; flex-shrink: 0; }
+  .mini-menu-nav-btn:disabled { display: none !important; }
   .admin-side button { flex-shrink: 0; }
   .admin-content { padding: 14px 10px; }
   .admin-form-grid { grid-template-columns: 1fr; }
