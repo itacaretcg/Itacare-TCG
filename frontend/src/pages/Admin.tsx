@@ -45,9 +45,10 @@ import CatalogPicker from '../components/CatalogPicker';
 import SetFullPageEditor from '../components/SetFullPageEditor';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
+import AdminAuctionsSection from '../components/AdminAuctionsSection';
 
-type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'config';
-const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'config'];
+type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'leiloes' | 'config';
+const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'leiloes', 'config'];
 type ProductFilter = ProductStatus | 'todos';
 type OrderFilter = OrderStatus | 'todos';
 type ChannelFilter = 'todos' | 'online' | 'manual';
@@ -2637,6 +2638,7 @@ function AdminPanel() {
     { id: 'pedidos', label: 'Pedidos', icon: <PackageIcon />, badge: pendingOrders.length },
     { id: 'vendedores', label: 'Vendedores', icon: <ShopIcon /> },
     { id: 'usuarios', label: 'Usuários', icon: <UsersIcon /> },
+    { id: 'leiloes', label: 'Leilões', icon: <span>🔨</span> },
     { id: 'config', label: 'Configurações', icon: <GearIcon /> },
   ];
 
@@ -2647,10 +2649,11 @@ function AdminPanel() {
     pedidos: 'Buscar código, cliente, item ou rastreio...',
     vendedores: 'Buscar vendedor, e-mail ou cidade...',
     usuarios: 'Buscar nome, e-mail, apelido ou cidade...',
+    leiloes: '',
     config: '',
   };
 
-  const search = tab !== 'dashboard' && tab !== 'analytics' && tab !== 'config' && (
+  const search = tab !== 'dashboard' && tab !== 'analytics' && tab !== 'config' && tab !== 'leiloes' && (
     <form className="admin-search-form" onSubmit={(e) => e.preventDefault()} role="search">
       <div className="admin-search-box">
         <input
@@ -3178,6 +3181,10 @@ function AdminPanel() {
                 <Pager page={usersPage.page} pageCount={usersPage.pageCount} onChange={usersPage.setPage} total={userRows.length} />
                 <p className="table-foot">Mostrando {usersPage.items.length} de {userRows.length} · {users.length} no total</p>
               </div>
+            )}
+
+            {loaded && tab === 'leiloes' && (
+              <AdminAuctionsSection />
             )}
           </div>
         </div>
