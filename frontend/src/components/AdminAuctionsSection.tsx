@@ -33,14 +33,33 @@ function getGameLabel(gameId?: string) {
 }
 
 export default function AdminAuctionsSection() {
-  // Aba ativa na seção de leilões: 'auctions' (Lotes em Leilão) ou 'spoilers' (Spoilers)
-  const [adminTab, setAdminTab] = useState<'auctions' | 'spoilers'>('auctions');
+  // Aba ativa na seção de leilões: 'auctions' (Lotes em Leilão), 'spoilers' (Spoilers) ou 'audit' (Auditoria)
+  const [adminTab, setAdminTab] = useState<'auctions' | 'spoilers' | 'audit'>('auctions');
 
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'active' | 'scheduled' | 'ended' | 'cancelled'>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  
+  // Auditoria em aba dedicada
+  const [selectedAuditAuctionId, setSelectedAuditAuctionId] = useState<string>('');
   const [auditData, setAuditData] = useState<{ auction: any; bids: any[] } | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  // Modal de Confirmação customizado (substitui window.confirm)
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmText?: string;
+    confirmTone?: 'danger' | 'gold' | 'blue';
+    onConfirm: () => void | Promise<void>;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+  });
 
   // Spoilers de Leilão
   const [spoilers, setSpoilers] = useState<PublicAuctionSpoiler[]>([]);
@@ -262,14 +281,23 @@ export default function AdminAuctionsSection() {
     }
   };
 
-  const handleDeleteSpoiler = async (id: string) => {
-    if (!confirm('Deseja excluir este spoiler de leilão?')) return;
-    try {
-      await deleteAdminAuctionSpoiler(id);
-      loadSpoilers();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao excluir spoiler');
-    }
+  const handleDeleteSpoiler = (id: string) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Excluir Spoiler de Leilão',
+      message: 'Tem certeza de que deseja excluir este spoiler? O lote prévio será removido da vitrine pública imediatamente.',
+      confirmText: 'Sim, Excluir',
+      confirmTone: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteAdminAuctionSpoiler(id);
+          loadSpoilers();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        } catch (err: any) {
+          alert(err.message || 'Erro ao excluir spoiler');
+        }
+      },
+    });
   };
 
   // --- Handlers de Leilão ---
@@ -387,38 +415,69 @@ export default function AdminAuctionsSection() {
     }
   };
 
-  const handleActivateAuction = async (id: string) => {
-    if (!confirm('Deseja iniciar este leilão imediatamente e colocá-lo Ao Vivo na vitrine?')) return;
-    try {
-      await activateAdminAuction(id);
-      loadList();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao iniciar leilão');
-    }
+  const handleActivateAuction = (id: string) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Iniciar Leilão Ao Vivo',
+      message: 'Deseja iniciar este leilão imediatamente e colocá-lo Ao Vivo na vitrine oficial para disputa pública de lances?',
+      confirmText: 'Sim, Iniciar Ao Vivo',
+      confirmTone: 'gold',
+      onConfirm: async () => {
+        try {
+          await activateAdminAuction(id);
+          loadList();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        } catch (err: any) {
+          alert(err.message || 'Erro ao iniciar leilão');
+        }
+      },
+    });
   };
 
-  const handleCancelAuction = async (id: string) => {
-    if (!confirm('Tem certeza de que deseja cancelar este leilão?')) return;
-    try {
-      await cancelAdminAuction(id);
-      loadList();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao cancelar leilão');
-    }
+  const handleCancelAuction = (id: string) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Cancelar Leilão',
+      message: 'Tem certeza de que deseja cancelar este leilão? Esta ação encerrará a disputa e não poderá ser desfeita.',
+      confirmText: 'Sim, Cancelar Leilão',
+      confirmTone: 'danger',
+      onConfirm: async () => {
+        try {
+          await cancelAdminAuction(id);
+          loadList();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        } catch (err: any) {
+          alert(err.message || 'Erro ao cancelar leilão');
+        }
+      },
+    });
   };
 
-  const handleOpenAudit = async (id: string) => {
+  const handleLoadAuditForAuction = async (id: string) => {
+    setSelectedAuditAuctionId(id);
+    if (!id) {
+      setAuditData(null);
+      return;
+    }
+    setAuditLoading(true);
     try {
       const data = await fetchAdminAuctionAudit(id);
       setAuditData(data);
     } catch (err: any) {
-      alert(err.message || 'Erro ao abrir auditoria');
+      alert(err.message || 'Erro ao carregar auditoria');
+    } finally {
+      setAuditLoading(false);
     }
+  };
+
+  const handleOpenAudit = (id: string) => {
+    handleLoadAuditForAuction(id);
+    setAdminTab('audit');
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Abas Superiores de Alternância: Lotes de Leilão vs Spoilers */}
+      {/* Abas Superiores de Alternância: Lotes de Leilão vs Spoilers vs Auditoria */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div className="chip-row" style={{ margin: 0 }}>
           <button
@@ -437,6 +496,19 @@ export default function AdminAuctionsSection() {
           >
             🔥 Spoilers & Próximas Atrações ({spoilers.length})
           </button>
+          <button
+            type="button"
+            className={`chip ${adminTab === 'audit' ? 'on' : ''}`}
+            onClick={() => {
+              setAdminTab('audit');
+              if (!selectedAuditAuctionId && auctions.length > 0) {
+                handleLoadAuditForAuction(auctions[0].id);
+              }
+            }}
+            style={{ fontSize: '0.92rem', padding: '8px 18px', fontWeight: 700 }}
+          >
+            🔍 Auditoria de Lances
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
@@ -449,7 +521,7 @@ export default function AdminAuctionsSection() {
             >
               <PackagePlusIcon /> + Novo Leilão
             </button>
-          ) : (
+          ) : adminTab === 'spoilers' ? (
             <button
               type="button"
               className="btn btn-gold"
@@ -458,25 +530,23 @@ export default function AdminAuctionsSection() {
             >
               + Novo Spoiler
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* ABA 1: GESTÃO DE LOTES DE LEILÃO */}
       {adminTab === 'auctions' && (
         <section className="panel">
-          <header className="panel-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3>🔨 Lotes Cadastrados ({auctions.length})</h3>
-              <p className="muted small" style={{ margin: '2px 0 0' }}>
-                Auto-refresh ativo a cada 6s. Motor de Proxy Bidding e condução 100% autônoma pelo site.
-              </p>
-            </div>
+          <header className="panel-head" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 20px 12px' }}>
+            <h3 style={{ margin: 0, textAlign: 'center' }}>🔨 Lotes Cadastrados ({auctions.length})</h3>
+            <p className="muted small" style={{ margin: '4px auto 0', textAlign: 'center', maxWidth: 640 }}>
+              Auto-refresh ativo a cada 6s. Motor de Proxy Bidding e condução 100% autônoma pelo site.
+            </p>
           </header>
 
           {/* Linha de Chips / Filtros */}
           <div style={{ padding: '0 16px 12px' }}>
-            <div className="chip-row">
+            <div className="chip-row" style={{ justifyContent: 'center', margin: '4px 0 10px' }}>
               {(['all', 'active', 'scheduled', 'ended', 'cancelled'] as const).map((st) => (
                 <button
                   key={st}
@@ -641,27 +711,16 @@ export default function AdminAuctionsSection() {
                         >
                           Ver Sala
                         </Link>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', marginRight: 6 }}>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenAudit(auc.id)}
-                            className="table-btn"
-                          >
-                            Auditoria
-                          </button>
-                          <span
-                            title="Auditoria Administrativa: Exibe o registro anti-fraude em tempo real com lances secretos de robô (Proxy Bidding / maxBid real), IP, navegador, data/hora exata e validação matemática de desempate."
-                            style={{
-                              cursor: 'help',
-                              marginLeft: 2,
-                              fontSize: '0.85rem',
-                              opacity: 0.85,
-                            }}
-                            aria-label="Informações sobre a Auditoria"
-                          >
-                            ℹ️
-                          </span>
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAudit(auc.id)}
+                          className="table-btn"
+                          title="Abrir Auditoria de Lances deste lote"
+                          aria-label="Auditoria"
+                          style={{ marginRight: 4, padding: '3px 8px' }}
+                        >
+                          🔍
+                        </button>
                         {auc.status !== 'cancelled' && (
                           <button
                             type="button"
@@ -699,21 +758,11 @@ export default function AdminAuctionsSection() {
       {/* ABA 2: GESTÃO DIRETA DE SPOILERS */}
       {adminTab === 'spoilers' && (
         <section className="panel">
-          <header className="panel-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3>🔥 Spoilers de Próximos Leilões ({spoilers.length})</h3>
-              <p className="muted small" style={{ margin: '2px 0 0' }}>
-                Cartas raras e expansões preparadas para atiçar os colecionadores antes do leilão oficial.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-gold"
-              onClick={handleOpenNewSpoiler}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              + Novo Spoiler
-            </button>
+          <header className="panel-head" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 20px 12px' }}>
+            <h3 style={{ margin: 0, textAlign: 'center' }}>🔥 Spoilers de Próximos Leilões ({spoilers.length})</h3>
+            <p className="muted small" style={{ margin: '4px auto 0', textAlign: 'center', maxWidth: 640 }}>
+              Cartas raras e expansões preparadas para atiçar os colecionadores antes do leilão oficial.
+            </p>
           </header>
 
           <div className="table-wrap">
@@ -791,6 +840,153 @@ export default function AdminAuctionsSection() {
               </table>
             )}
           </div>
+        </section>
+      )}
+
+      {/* ABA 3: AUDITORIA DE LANCES & ANTI-FRAUDE (Aba dedicada espaçosa) */}
+      {adminTab === 'audit' && (
+        <section className="panel">
+          <header className="panel-head" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 20px 12px' }}>
+            <h3 style={{ margin: 0, textAlign: 'center' }}>🔍 Auditoria de Lances & Registro Anti-Fraude</h3>
+            <p className="muted small" style={{ margin: '4px auto 0', textAlign: 'center', maxWidth: 640 }}>
+              Inspeção da caixa-preta de lances: carimbo de data/hora, lances secretos de robô (maxBid), endereços IP e desempates matemáticos.
+            </p>
+          </header>
+
+          {/* Seletor de Lote para Auditoria */}
+          <div style={{ padding: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <label htmlFor="audit-auction-selector" style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                Selecionar Lote para Auditar:
+              </label>
+              <select
+                id="audit-auction-selector"
+                value={selectedAuditAuctionId}
+                onChange={(e) => handleLoadAuditForAuction(e.target.value)}
+                style={{ minWidth: 280, padding: '8px 12px', borderRadius: 8, border: '1px solid #d5e3ee', background: '#fff' }}
+              >
+                <option value="">Selecione um lote cadastrado...</option>
+                {auctions.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.status === 'active' ? 'Ao Vivo' : a.status === 'ended' ? 'Encerrado' : a.status}) - {a.totalBids} lances
+                  </option>
+                ))}
+              </select>
+              {selectedAuditAuctionId && (
+                <button
+                  type="button"
+                  className="table-btn"
+                  onClick={() => handleLoadAuditForAuction(selectedAuditAuctionId)}
+                  title="Atualizar dados de auditoria"
+                >
+                  🔄 Atualizar
+                </button>
+              )}
+            </div>
+          </div>
+
+          {auditLoading ? (
+            <p className="empty" style={{ padding: '40px 0' }}>Carregando dados confidenciais de auditoria...</p>
+          ) : !auditData ? (
+            <div style={{ textAlign: 'center', padding: '48px 20px' }}>
+              <span style={{ fontSize: '3rem', display: 'block', marginBottom: 10 }}>🔍📋</span>
+              <strong style={{ display: 'block', fontSize: '1.05rem', color: 'var(--ink)' }}>
+                Nenhum lote selecionado para auditoria
+              </strong>
+              <p className="muted small" style={{ maxWidth: 460, margin: '6px auto 16px' }}>
+                Escolha um lote no seletor acima para auditar o log detalhado de lances ou clique no ícone 🔍 na tabela de leilões.
+              </p>
+            </div>
+          ) : (
+            <div style={{ padding: '0 20px 24px' }}>
+              {/* Card de Resumo do Lote Auditado */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 20px', marginBottom: 20 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                  <div>
+                    <span className="cond-tag" style={{ background: '#e0f2fe', color: '#0369a1', fontWeight: 700 }}>
+                      {auditData.auction.status === 'active' ? '🔴 Ao Vivo' : auditData.auction.status === 'ended' ? '🏁 Encerrado' : auditData.auction.status}
+                    </span>
+                    <h4 style={{ margin: '6px 0 2px', fontSize: '1.15rem' }}>{auditData.auction.title}</h4>
+                    <span className="muted small">Lote ID: #{auditData.auction.id || auditData.auction._id}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 20, textAlign: 'right' }}>
+                    <div>
+                      <span className="muted small" style={{ display: 'block' }}>Preço Atual na Mesa</span>
+                      <strong style={{ fontSize: '1.25rem', color: 'var(--blue-dark)' }}>{brl(auditData.auction.currentPrice)}</strong>
+                    </div>
+                    <div>
+                      <span className="muted small" style={{ display: 'block' }}>Total de Lances</span>
+                      <strong style={{ fontSize: '1.25rem' }}>{auditData.bids.length}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tabela de Lances Auditados */}
+              {auditData.bids.length === 0 ? (
+                <p className="empty" style={{ padding: '24px 0' }}>Nenhum lance registrado neste lote até o momento.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Data / Hora</th>
+                        <th>Participante</th>
+                        <th>Lance na Mesa</th>
+                        <th>Lance Máx. Real (maxBid)</th>
+                        <th>Status / Desempate</th>
+                        <th>Endereço IP</th>
+                        <th>Dispositivo / User-Agent</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {auditData.bids.map((b: any) => (
+                        <tr key={b.id || b._id}>
+                          <td>
+                            <span className="muted small">
+                              {new Date(b.createdAt).toLocaleString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                              })}
+                            </span>
+                          </td>
+                          <td>
+                            <strong>{b.userId?.name || b.userId?.email || 'Usuário'}</strong>
+                            <span className="muted small" style={{ display: 'block', fontSize: '0.72rem' }}>
+                              {b.userId?.phone || b.userId?._id || ''}
+                            </span>
+                          </td>
+                          <td>
+                            <strong style={{ color: 'var(--blue)' }}>{brl(b.placedAmount || b.amount)}</strong>
+                          </td>
+                          <td>
+                            <strong style={{ color: 'var(--orange)' }}>{brl(b.maxBid)}</strong>
+                          </td>
+                          <td>
+                            <span className="cond-tag">{b.status}</span>
+                          </td>
+                          <td>
+                            <code style={{ fontSize: '0.75rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: 4 }}>
+                              {b.ipAddress || '-'}
+                            </code>
+                          </td>
+                          <td>
+                            <span className="muted small" title={b.userAgent} style={{ maxWidth: 220, display: 'inline-block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {b.userAgent || '-'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -887,9 +1083,9 @@ export default function AdminAuctionsSection() {
             </div>
 
             {/* Inserção de Fotos da Carta com Upload Nativo */}
-            <div className="admin-field">
-              <label>Fotos Reais da Carta * (Upload do PC / Celular)</label>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="admin-field" style={{ textAlign: 'center' }}>
+              <label style={{ textAlign: 'center', width: '100%' }}>Fotos Reais da Carta * (Upload do PC / Celular)</label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
                 <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {uploadingPhotos ? '⏳ Enviando foto(s)...' : '📁 Escolher fotos do PC / Celular'}
                   <input
@@ -901,10 +1097,12 @@ export default function AdminAuctionsSection() {
                     onChange={handleUploadAuctionPhotos}
                   />
                 </label>
-                <span className="muted small">Selecione fotos nítidas do seu dispositivo</span>
               </div>
+              <span className="muted small" style={{ display: 'block', textAlign: 'center', marginTop: 4 }}>
+                Selecione fotos nítidas do seu dispositivo
+              </span>
               {photos.length > 0 && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4 }}>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4, justifyContent: 'center' }}>
                   {photos.map((p, i) => (
                     <div
                       key={i}
@@ -949,8 +1147,8 @@ export default function AdminAuctionsSection() {
             </div>
 
             {/* Opção de Início Imediato */}
-            <div style={{ margin: '14px 0 10px', padding: '12px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, color: '#166534', margin: 0 }}>
+            <div style={{ margin: '14px 0 10px', padding: '12px 16px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, textAlign: 'center' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, color: '#166534', margin: 0 }}>
                 <input
                   type="checkbox"
                   checked={startImmediately}
@@ -958,7 +1156,7 @@ export default function AdminAuctionsSection() {
                 />
                 🔴 Iniciar leilão imediatamente ao publicar (Lote Ao Vivo agora)
               </label>
-              <span className="muted small" style={{ display: 'block', marginTop: 4, marginLeft: 24 }}>
+              <span className="muted small" style={{ display: 'block', marginTop: 6, textAlign: 'center' }}>
                 {startImmediately
                   ? 'O lote entra imediatamente na vitrine pública com cronômetro ativo e aceitando lances dos usuários.'
                   : 'Desmarque caso queira agendar uma data futura para o início.'}
@@ -1022,7 +1220,7 @@ export default function AdminAuctionsSection() {
               />
             </div>
 
-            <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+            <div className="modal-actions" style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 24 }}>
               <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>
                 Cancelar
               </button>
@@ -1127,9 +1325,9 @@ export default function AdminAuctionsSection() {
             </div>
 
             {/* Inserção de Fotos da Carta com Upload Nativo */}
-            <div className="admin-field">
-              <label>Fotos Reais da Carta * (Upload do PC / Celular)</label>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="admin-field" style={{ textAlign: 'center' }}>
+              <label style={{ textAlign: 'center', width: '100%' }}>Fotos Reais da Carta * (Upload do PC / Celular)</label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
                 <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {editUploadingPhotos ? '⏳ Enviando foto(s)...' : '📁 Escolher fotos do PC / Celular'}
                   <input
@@ -1141,10 +1339,12 @@ export default function AdminAuctionsSection() {
                     onChange={handleUploadEditAuctionPhotos}
                   />
                 </label>
-                <span className="muted small">Envie fotos nítidas do seu dispositivo</span>
               </div>
+              <span className="muted small" style={{ display: 'block', textAlign: 'center', marginTop: 4 }}>
+                Envie fotos nítidas do seu dispositivo
+              </span>
               {editPhotos.length > 0 && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4 }}>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4, justifyContent: 'center' }}>
                   {editPhotos.map((p, i) => (
                     <div
                       key={i}
@@ -1236,7 +1436,7 @@ export default function AdminAuctionsSection() {
               />
             </div>
 
-            <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+            <div className="modal-actions" style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 24 }}>
               <button type="button" className="btn btn-outline" onClick={() => setEditingAuction(null)}>
                 Cancelar
               </button>
@@ -1245,77 +1445,6 @@ export default function AdminAuctionsSection() {
               </button>
             </div>
           </form>
-        </Modal>
-      )}
-
-      {/* Modal de Auditoria de Lances */}
-      {auditData && (
-        <Modal labelledBy="audit-modal-title" onClose={() => setAuditData(null)} wide panelClassName="modal-tone-blue">
-          <div>
-            <ModalHero
-              titleId="audit-modal-title"
-              tone="blue"
-              title="Auditoria Completa de Lances"
-              subtitle={`Lote: ${auditData.auction.title}`}
-              icon={<BarChartIcon />}
-            />
-
-            <div style={{ marginTop: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                <strong>Histórico Completo ({auditData.bids.length} lances auditados)</strong>
-                <span className="muted small">Lances máximos secretos visíveis apenas a administradores</span>
-              </div>
-
-              {auditData.bids.length === 0 ? (
-                <p className="empty" style={{ padding: '24px 0' }}>Nenhum lance registrado neste lote.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Usuário</th>
-                        <th>IP / Data</th>
-                        <th>Lance Visível</th>
-                        <th>Teto Máximo Secreto (Proxy)</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {auditData.bids.map((b: any, i: number) => (
-                        <tr key={b._id || i}>
-                          <td>
-                            <strong>{b.userId?.name || 'Desconhecido'}</strong>
-                            <span className="muted small" style={{ display: 'block' }}>{b.userId?.email}</span>
-                          </td>
-                          <td>
-                            <span className="muted small" style={{ display: 'block' }}>
-                              {new Date(b.createdAt).toLocaleString('pt-BR')}
-                            </span>
-                            <span className="muted small">IP: {b.ipAddress || 'n/a'}</span>
-                          </td>
-                          <td>
-                            <strong style={{ color: 'var(--blue-dark)' }}>{brl(b.placedAmount)}</strong>
-                          </td>
-                          <td>
-                            <strong style={{ color: 'var(--orange)' }}>{brl(b.maxBid)}</strong>
-                          </td>
-                          <td>
-                            <span className="cond-tag">{b.status}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setAuditData(null)}>
-                  Fechar Auditoria
-                </button>
-              </div>
-            </div>
-          </div>
         </Modal>
       )}
 
@@ -1403,9 +1532,9 @@ export default function AdminAuctionsSection() {
             </div>
 
             {/* Upload de Foto do Spoiler */}
-            <div className="admin-field">
-              <label>Foto da Carta / Spoiler * (Upload do PC / Celular)</label>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="admin-field" style={{ textAlign: 'center' }}>
+              <label style={{ textAlign: 'center', width: '100%' }}>Foto da Carta / Spoiler * (Upload do PC / Celular)</label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
                 <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {uploadingSpoiler ? '⏳ Enviando foto...' : '📁 Escolher foto do PC / Celular'}
                   <input
@@ -1416,41 +1545,89 @@ export default function AdminAuctionsSection() {
                     onChange={handleUploadSpoilerPhoto}
                   />
                 </label>
-                <span className="muted small">Selecione uma imagem nítida da carta</span>
               </div>
+              <span className="muted small" style={{ display: 'block', textAlign: 'center', marginTop: 4 }}>
+                Selecione uma imagem nítida da carta
+              </span>
 
-                {/* Preview da Foto do Spoiler */}
-                {spoilerImageUrl && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, background: '#f8fafc', padding: 8, borderRadius: 8, border: '1px solid #e2e8f0', width: 'fit-content' }}>
-                    <img
-                      src={spoilerImageUrl}
-                      alt="Preview"
-                      style={{ width: 48, height: 64, objectFit: 'contain', borderRadius: 4, background: '#fff', border: '1px solid #cbd5e1' }}
-                    />
-                    <div style={{ fontSize: '0.85rem' }}>
-                      <span style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>Foto carregada</span>
-                      <button
-                        type="button"
-                        className="table-btn danger"
-                        style={{ marginTop: 4, padding: '2px 8px', fontSize: '0.75rem' }}
-                        onClick={() => setSpoilerImageUrl('')}
-                      >
-                        Remover foto
-                      </button>
-                    </div>
+              {/* Preview da Foto do Spoiler */}
+              {spoilerImageUrl && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px auto 0', background: '#f8fafc', padding: 8, borderRadius: 8, border: '1px solid #e2e8f0', width: 'fit-content' }}>
+                  <img
+                    src={spoilerImageUrl}
+                    alt="Preview"
+                    style={{ width: 48, height: 64, objectFit: 'contain', borderRadius: 4, background: '#fff', border: '1px solid #cbd5e1' }}
+                  />
+                  <div style={{ fontSize: '0.85rem', textAlign: 'left' }}>
+                    <span style={{ display: 'block', color: 'var(--ink)', fontWeight: 600 }}>Foto carregada</span>
+                    <button
+                      type="button"
+                      className="table-btn danger"
+                      style={{ marginTop: 4, padding: '2px 8px', fontSize: '0.75rem' }}
+                      onClick={() => setSpoilerImageUrl('')}
+                    >
+                      Remover foto
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setIsSpoilersModalOpen(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-gold" disabled={spoilerSubmitting || uploadingSpoiler}>
-                  {spoilerSubmitting ? 'Salvando...' : uploadingSpoiler ? 'Enviando foto...' : editingSpoiler ? 'Salvar Alterações' : '+ Publicar Spoiler na Vitrine'}
-                </button>
-              </div>
-            </form>
+            <div className="modal-actions" style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 24 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setIsSpoilersModalOpen(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-gold" disabled={spoilerSubmitting || uploadingSpoiler}>
+                {spoilerSubmitting ? 'Salvando...' : uploadingSpoiler ? 'Enviando foto...' : editingSpoiler ? 'Salvar Alterações' : '+ Publicar Spoiler na Vitrine'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Modal de Confirmação Customizado (substitui window.confirm) */}
+      {confirmModal.isOpen && (
+        <Modal
+          labelledBy="auction-confirm-dialog-title"
+          onClose={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div style={{ textAlign: 'center', padding: '16px 12px' }}>
+            <div style={{ fontSize: '3.2rem', marginBottom: 12 }}>
+              {confirmModal.confirmTone === 'danger' ? '⚠️' : '🔴'}
+            </div>
+            <h3 id="auction-confirm-dialog-title" style={{ margin: '0 0 10px', fontSize: '1.35rem', color: 'var(--ink)', textAlign: 'center' }}>
+              {confirmModal.title}
+            </h3>
+            <p className="muted" style={{ fontSize: '0.94rem', lineHeight: 1.55, maxWidth: 440, margin: '0 auto 24px', textAlign: 'center' }}>
+              {confirmModal.message}
+            </p>
+            {/* Botões centralizados */}
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+                style={{ padding: '10px 22px', minWidth: 110 }}
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={confirmModal.onConfirm}
+                style={{
+                  padding: '10px 24px',
+                  minWidth: 140,
+                  background: confirmModal.confirmTone === 'danger' ? '#dc2626' : 'var(--gold)',
+                  color: '#fff',
+                  border: 0,
+                  fontWeight: 700,
+                }}
+              >
+                {confirmModal.confirmText || 'Confirmar'}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>
