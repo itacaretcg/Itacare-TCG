@@ -151,7 +151,7 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
 
 export default function AuctionsPage() {
   const { user } = useAuth();
-  const [statusTab, setStatusTab] = useState<'active' | 'scheduled' | 'ended'>('active');
+  const [statusTab, setStatusTab] = useState<'all' | 'active' | 'scheduled' | 'ended'>('all');
   const [gameFilter, setGameFilter] = useState<string>('all');
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
   const [spoilers, setSpoilers] = useState<PublicAuctionSpoiler[]>([]);
@@ -279,6 +279,13 @@ export default function AuctionsPage() {
         <div className="chip-row" style={{ margin: 0 }}>
           <button
             type="button"
+            className={`chip ${statusTab === 'all' ? 'on' : ''}`}
+            onClick={() => setStatusTab('all')}
+          >
+            🔥 Todos os Lotes
+          </button>
+          <button
+            type="button"
             className={`chip ${statusTab === 'active' ? 'on' : ''}`}
             onClick={() => setStatusTab('active')}
           >
@@ -369,7 +376,7 @@ export default function AuctionsPage() {
           <h3 style={{ margin: '0 0 6px', color: 'var(--ink)' }}>Nenhum leilão disponível nesta categoria</h3>
           <p className="muted" style={{ maxWidth: 480, margin: '0 auto' }}>
             {statusTab === 'active'
-              ? 'Não há leilões ao vivo para este filtro no momento. Verifique a aba "Em Breve" para conferir os próximos lotes!'
+              ? 'Não há leilões ao vivo para este filtro no momento. Verifique a aba "Todos os Lotes" ou "Em Breve" para conferir os próximos lotes!'
               : 'Novos lotes raros e colecionáveis serão cadastrados em breve pela administração.'}
           </p>
         </div>

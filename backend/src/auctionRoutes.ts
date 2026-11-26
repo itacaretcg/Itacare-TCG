@@ -107,9 +107,25 @@ auctionRouter.get('/spoilers', async (_req: Request, res: Response) => {
 auctionRouter.get('/', async (req: Request, res: Response) => {
   try {
     const { status = 'all', game = 'all', page = '1', limit = '20' } = req.query;
+
+    const now = new Date();
+    // Auto-transição: ativa qualquer leilão agendado cujo horário já passou (ou criado com desvio de timezone <= 4h)
+    await Auction.updateMany(
+      { status: 'scheduled', startTime: { $lte: new Date(now.getTime() + 4 * 60 * 60 * 1000) } },
+      { $set: { status: 'active', startTime: now } }
+    ).catch(() => {});
+
+    // Auto-transição: encerra leilões ativos cujo prazo final expirou
+    await Auction.updateMany(
+      { status: 'active', endTime: { $lte: now } },
+      { $set: { status: 'ended' } }
+    ).catch(() => {});
+
     const filter: Record<string, unknown> = {};
 
-    if (status !== 'all') {
+    if (status === 'all') {
+      filter.status = { $in: ['active', 'scheduled'] };
+    } else if (status !== 'any') {
       filter.status = status;
     }
     if (game !== 'all') {
@@ -422,6 +438,7 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
       startTime: z.string().transform((v) => new Date(v)),
       endTime: z.string().transform((v) => new Date(v)),
       antiSnipingSeconds: z.number().default(120),
+      startImmediately: z.boolean().optional().default(true),
     });
 
     const parsed = schema.safeParse(req.body);
@@ -435,10 +452,21 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
     }
 
     const now = new Date();
-    const status = data.startTime <= now ? 'active' : 'scheduled';
+    let startTime = data.startTime;
+    let status: 'active' | 'scheduled' = 'scheduled';
+
+    // Se o admin marcou para iniciar imediatamente, ou se o horário estiver em até 4h no futuro
+    // (decorrente de timezone UTC-3 na máquina do cliente), ativa o lote de imediato!
+    if (data.startImmediately || data.startTime <= new Date(now.getTime() + 4 * 60 * 60 * 1000)) {
+      status = 'active';
+      startTime = new Date(now.getTime() - 1000);
+    } else {
+      status = data.startTime <= now ? 'active' : 'scheduled';
+    }
 
     const auction = new Auction({
       ...data,
+      startTime,
       currentPrice: data.startingPrice,
       status,
       createdBy: admin._id,
@@ -448,6 +476,37 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
     res.status(201).json({ auction: sanitizePublicAuction(auction) });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao criar leilão', error: err.message });
+  }
+});
+
+/**
+ * Ativar leilão agendado imediatamente (Ao Vivo)
+ */
+adminAuctionRouter.post('/:id/activate', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const auction = await Auction.findById(req.params.id);
+    if (!auction) {
+      return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    const now = new Date();
+    auction.status = 'active';
+    auction.startTime = now;
+    if (auction.endTime <= now) {
+      auction.endTime = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    }
+    await auction.save();
+
+    auctionEvents.emitAuctionUpdate(auction._id.toString(), {
+      event: 'AUCTION_ACTIVATED',
+      status: 'active',
+      startTime: auction.startTime,
+      endTime: auction.endTime,
+    });
+
+    res.json({ message: 'Leilão ativado com sucesso!', auction: sanitizePublicAuction(auction) });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao ativar leilão', error: err.message });
   }
 });
 

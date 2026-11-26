@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   fetchAuctions,
   createAdminAuction,
+  activateAdminAuction,
   cancelAdminAuction,
   fetchAdminAuctionAudit,
   fetchAdminAuctionSpoilers,
@@ -15,6 +16,11 @@ import { api, brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import Modal from './Modal';
 import ModalHero from './ModalHero';
 import { BarChartIcon, PackagePlusIcon, TagIcon } from './Icons';
+
+function toLocalDatetimeInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 function getGameLabel(gameId?: string) {
   const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
@@ -52,11 +58,12 @@ export default function AdminAuctionsSection() {
   const [photoUrl, setPhotoUrl] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [startImmediately, setStartImmediately] = useState(true);
   const [startingPrice, setStartingPrice] = useState<number | ''>(50);
-  const [startDateTime, setStartDateTime] = useState(() => new Date().toISOString().slice(0, 16));
+  const [startDateTime, setStartDateTime] = useState(() => toLocalDatetimeInput(new Date()));
   const [endDateTime, setEndDateTime] = useState(() => {
     const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 dias
-    return d.toISOString().slice(0, 16);
+    return toLocalDatetimeInput(d);
   });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -64,7 +71,7 @@ export default function AdminAuctionsSection() {
   const loadList = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchAuctions({ status: filter, limit: 50 });
+      const res = await fetchAuctions({ status: filter === 'all' ? 'any' : filter, limit: 50 });
       setAuctions(res.auctions);
     } catch (err) {
       console.error('Falha ao listar leilões no admin:', err);
@@ -207,9 +214,10 @@ export default function AdminAuctionsSection() {
         condition,
         photos,
         startingPrice: Number(startingPrice),
-        startTime: new Date(startDateTime).toISOString(),
+        startTime: startImmediately ? new Date().toISOString() : new Date(startDateTime).toISOString(),
         endTime: new Date(endDateTime).toISOString(),
         antiSnipingSeconds: 120,
+        startImmediately,
       });
 
       setIsModalOpen(false);
@@ -222,6 +230,16 @@ export default function AdminAuctionsSection() {
       setErrorMsg(err.message || 'Erro ao criar leilão');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleActivateAuction = async (id: string) => {
+    if (!confirm('Deseja iniciar este leilão imediatamente e colocá-lo Ao Vivo na vitrine?')) return;
+    try {
+      await activateAdminAuction(id);
+      loadList();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao iniciar leilão');
     }
   };
 
@@ -437,6 +455,17 @@ export default function AdminAuctionsSection() {
                       </span>
                     </td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {auc.status === 'scheduled' && (
+                        <button
+                          type="button"
+                          onClick={() => handleActivateAuction(auc.id)}
+                          className="table-btn ok"
+                          style={{ marginRight: 6, fontWeight: 700 }}
+                          title="Iniciar este leilão imediatamente (colocar Ao Vivo)"
+                        >
+                          🔴 Iniciar Agora
+                        </button>
+                      )}
                       <Link
                         to={`/leiloes/${auc.id}`}
                         target="_blank"
@@ -635,7 +664,24 @@ export default function AdminAuctionsSection() {
               )}
             </div>
 
-            <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            {/* Opção de Início Imediato */}
+            <div style={{ margin: '14px 0 10px', padding: '12px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, color: '#166534', margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={startImmediately}
+                  onChange={(e) => setStartImmediately(e.target.checked)}
+                />
+                🔴 Iniciar leilão imediatamente ao publicar (Lote Ao Vivo agora)
+              </label>
+              <span className="muted small" style={{ display: 'block', marginTop: 4, marginLeft: 24 }}>
+                {startImmediately
+                  ? 'O lote entra imediatamente na vitrine pública com cronômetro ativo e aceitando lances dos usuários.'
+                  : 'Desmarque caso queira agendar uma data futura para o início.'}
+              </span>
+            </div>
+
+            <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: startImmediately ? '1fr 1fr' : '1fr 1fr 1fr', gap: 12 }}>
               <div className="admin-field">
                 <label>Lance Inicial (R$) *</label>
                 <input
@@ -647,15 +693,17 @@ export default function AdminAuctionsSection() {
                   onChange={(e) => setStartingPrice(parseFloat(e.target.value) || '')}
                 />
               </div>
-              <div className="admin-field">
-                <label>Data de Início *</label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={startDateTime}
-                  onChange={(e) => setStartDateTime(e.target.value)}
-                />
-              </div>
+              {!startImmediately && (
+                <div className="admin-field">
+                  <label>Data de Início Agendada *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={startDateTime}
+                    onChange={(e) => setStartDateTime(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="admin-field">
                 <label>Data de Encerramento *</label>
                 <input

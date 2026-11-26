@@ -124,10 +124,17 @@ export async function createAdminAuction(data: {
   startTime: string;
   endTime: string;
   antiSnipingSeconds?: number;
+  startImmediately?: boolean;
 }): Promise<{ auction: PublicAuction }> {
   return apiRequest<{ auction: PublicAuction }>('/admin/auctions', {
     method: 'POST',
     body: JSON.stringify(data),
+  });
+}
+
+export async function activateAdminAuction(id: string): Promise<{ message: string; auction: PublicAuction }> {
+  return apiRequest<{ message: string; auction: PublicAuction }>(`/admin/auctions/${id}/activate`, {
+    method: 'POST',
   });
 }
 
