@@ -3,8 +3,15 @@ import { useParams, Link } from 'react-router-dom';
 import { useAuctionStream } from '../hooks/useAuctionStream';
 import { placeBid } from '../services/auctionService';
 import { useAuth } from '../lib/auth';
-import { brl } from '../lib/api';
+import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import { ArrowLeftIcon } from '../components/Icons';
+
+function getGameLabel(gameId?: string) {
+  const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
+  const found = allGames.find((g) => g.id === gameId);
+  if (!found) return gameId || 'Pokémon';
+  return 'icon' in found ? `${found.icon} ${found.label}` : found.label;
+}
 
 export default function AuctionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -142,7 +149,7 @@ export default function AuctionDetailPage() {
             {/* Badges Flutuantes sobre a foto */}
             <div style={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 6 }}>
               <span className="product-card-game-badge" style={{ position: 'static' }}>
-                {auction.game === 'pokemon' ? '⚡ Pokémon' : '👁️ Yu-Gi-Oh!'}
+                {getGameLabel(auction.game)}
               </span>
               <span className="cond-tag">{auction.condition}</span>
             </div>

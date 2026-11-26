@@ -2,7 +2,14 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchAuctions, type PublicAuction } from '../services/auctionService';
 import { calculateTimeLeft } from '../hooks/useAuctionStream';
-import { brl } from '../lib/api';
+import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
+
+function getGameLabel(gameId?: string) {
+  const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
+  const found = allGames.find((g) => g.id === gameId);
+  if (!found) return gameId || 'Pokémon';
+  return 'icon' in found ? `${found.icon} ${found.label}` : found.label;
+}
 
 function AuctionCard({ auction }: { auction: PublicAuction }) {
   const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(auction.endTime));
@@ -59,7 +66,7 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
 
           {/* Badges superiores */}
           <span className="product-card-game-badge">
-            {auction.game === 'pokemon' ? '⚡ Pokémon' : '👁️ Yu-Gi-Oh!'}
+            {getGameLabel(auction.game)}
           </span>
           <span
             className="cond-tag"
@@ -143,7 +150,7 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
 
 export default function AuctionsPage() {
   const [statusTab, setStatusTab] = useState<'active' | 'scheduled' | 'ended'>('active');
-  const [gameFilter, setGameFilter] = useState<'all' | 'pokemon' | 'yugioh'>('all');
+  const [gameFilter, setGameFilter] = useState<string>('all');
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -171,22 +178,32 @@ export default function AuctionsPage() {
 
   return (
     <section className="section">
-      {/* Banner de Topo com Tema Tropical Itacaré TCG */}
+      {/* Banner de Topo com Tema Tropical e Lugia Colecionador Flutuando ao Lado Direito */}
       <div className="auction-hero-box">
-        <span
-          className="auction-live-tag"
-          style={{ background: 'rgba(255,255,255,0.22)', border: '1px solid rgba(255,255,255,0.4)', color: '#fff' }}
-        >
-          🔨 LEILÕES OFICIAIS ITACARÉ TCG
-        </span>
-        <h1>Leilões de Cartas Raras</h1>
-        <p>
-          Disputa transparente e 100% autônoma pelo site com Proxy Bidding (lances automáticos),
-          proteção anti-sniping contra bots e garantia de autenticidade com envio protegido.
-        </p>
+        <div className="auction-hero-content">
+          <span
+            className="auction-live-tag"
+            style={{ background: 'rgba(255,255,255,0.22)', border: '1px solid rgba(255,255,255,0.4)', color: '#fff' }}
+          >
+            🔨 LEILÕES OFICIAIS ITACARÉ TCG
+          </span>
+          <h1>Leilões de Cartas Raras</h1>
+          <p>
+            Disputa transparente e 100% autônoma pelo site com Proxy Bidding (lances automáticos),
+            proteção anti-sniping contra bots e garantia de autenticidade com envio protegido.
+          </p>
+        </div>
+        <div className="auction-hero-mascot">
+          <img
+            src="/artes/lugia-card.jpg"
+            alt="Lugia Colecionador com Carta"
+            className="auction-lugia-art"
+            title="Mascote Oficial dos Leilões Itacaré TCG"
+          />
+        </div>
       </div>
 
-      {/* Barra de Filtros no padrão nativo do site */}
+      {/* Barra de Filtros com Status e Seletor de Todos os TCGs */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         {/* Chips de Status */}
         <div className="chip-row" style={{ margin: 0 }}>
@@ -213,29 +230,63 @@ export default function AuctionsPage() {
           </button>
         </div>
 
-        {/* Chips de Jogo */}
-        <div className="chip-row" style={{ margin: 0 }}>
-          <button
-            type="button"
-            className={`chip ${gameFilter === 'all' ? 'on' : ''}`}
-            onClick={() => setGameFilter('all')}
+        {/* Seletor de TCGs com Todos os Jogos da Plataforma */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* Chips de Acesso Rápido aos Principais */}
+          <div className="chip-row" style={{ margin: 0 }}>
+            <button
+              type="button"
+              className={`chip ${gameFilter === 'all' ? 'on' : ''}`}
+              onClick={() => setGameFilter('all')}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              className={`chip ${gameFilter === 'pokemon' ? 'on' : ''}`}
+              onClick={() => setGameFilter('pokemon')}
+            >
+              ⚡ Pokémon
+            </button>
+            <button
+              type="button"
+              className={`chip ${gameFilter === 'onepiece' ? 'on' : ''}`}
+              onClick={() => setGameFilter('onepiece')}
+            >
+              🏴‍☠️ One Piece
+            </button>
+            <button
+              type="button"
+              className={`chip ${gameFilter === 'yugioh' ? 'on' : ''}`}
+              onClick={() => setGameFilter('yugioh')}
+            >
+              👁️ Yu-Gi-Oh!
+            </button>
+          </div>
+
+          {/* Campo de Seleção com Todos os TCGs */}
+          <select
+            value={gameFilter}
+            onChange={(e) => setGameFilter(e.target.value)}
+            className="auction-tcg-select"
+            aria-label="Selecionar TCG"
           >
-            Todos os TCGs
-          </button>
-          <button
-            type="button"
-            className={`chip ${gameFilter === 'pokemon' ? 'on' : ''}`}
-            onClick={() => setGameFilter('pokemon')}
-          >
-            ⚡ Pokémon
-          </button>
-          <button
-            type="button"
-            className={`chip ${gameFilter === 'yugioh' ? 'on' : ''}`}
-            onClick={() => setGameFilter('yugioh')}
-          >
-            👁️ Yu-Gi-Oh!
-          </button>
+            <option value="all">🌐 Selecionar outro TCG ({TOP_GAMES.length + EXTENDED_GAMES.length} disponíveis)</option>
+            <optgroup label="Principais TCGs">
+              {TOP_GAMES.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.icon} {g.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Outros TCGs">
+              {EXTENDED_GAMES.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
         </div>
       </div>
 
@@ -248,7 +299,7 @@ export default function AuctionsPage() {
           <h3 style={{ margin: '0 0 6px', color: 'var(--ink)' }}>Nenhum leilão disponível nesta categoria</h3>
           <p className="muted" style={{ maxWidth: 480, margin: '0 auto' }}>
             {statusTab === 'active'
-              ? 'Não há leilões ao vivo no momento. Verifique a aba "Em Breve" para conferir os próximos lotes!'
+              ? 'Não há leilões ao vivo para este filtro no momento. Verifique a aba "Em Breve" para conferir os próximos lotes!'
               : 'Novos lotes raros e colecionáveis serão cadastrados em breve pela administração.'}
           </p>
         </div>

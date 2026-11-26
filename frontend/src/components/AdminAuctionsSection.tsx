@@ -7,10 +7,17 @@ import {
   fetchAdminAuctionAudit,
   type PublicAuction,
 } from '../services/auctionService';
-import { brl } from '../lib/api';
+import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import Modal from './Modal';
 import ModalHero from './ModalHero';
 import { BarChartIcon, PackagePlusIcon, TagIcon } from './Icons';
+
+function getGameLabel(gameId?: string) {
+  const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
+  const found = allGames.find((g) => g.id === gameId);
+  if (!found) return gameId || 'Pokémon';
+  return 'icon' in found ? `${found.icon} ${found.label}` : found.label;
+}
 
 export default function AdminAuctionsSection() {
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
@@ -22,7 +29,7 @@ export default function AdminAuctionsSection() {
   // Formulário de Criação
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [game, setGame] = useState<'pokemon' | 'yugioh'>('pokemon');
+  const [game, setGame] = useState<string>('pokemon');
   const [setName, setSetName] = useState('');
   const [rarity, setRarity] = useState('');
   const [condition, setCondition] = useState('NM');
@@ -229,7 +236,7 @@ export default function AdminAuctionsSection() {
                     </td>
                     <td>
                       <span className="product-row-game-badge">
-                        {auc.game === 'pokemon' ? '⚡ Pokémon' : '👁️ Yu-Gi-Oh!'}
+                        {getGameLabel(auc.game)}
                       </span>
                       <span className="cond-tag">{auc.condition}</span>
                     </td>
@@ -362,9 +369,21 @@ export default function AdminAuctionsSection() {
             <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="admin-field">
                 <label>Jogo TCG *</label>
-                <select value={game} onChange={(e) => setGame(e.target.value as any)}>
-                  <option value="pokemon">Pokémon TCG</option>
-                  <option value="yugioh">Yu-Gi-Oh!</option>
+                <select value={game} onChange={(e) => setGame(e.target.value)}>
+                  <optgroup label="Principais TCGs">
+                    {TOP_GAMES.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.icon} {g.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Outros TCGs">
+                    {EXTENDED_GAMES.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
               <div className="admin-field">

@@ -323,7 +323,7 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
       title: z.string().min(3, 'Título muito curto'),
       description: z.string().optional(),
       cardId: z.string().optional(),
-      game: z.enum(['pokemon', 'yugioh']).default('pokemon'),
+      game: z.string().min(1, 'Jogo obrigatório').default('pokemon'),
       setName: z.string().optional(),
       rarity: z.string().optional(),
       condition: z.enum(['NM', 'SP', 'MP', 'HP', 'DMG']).default('NM'),

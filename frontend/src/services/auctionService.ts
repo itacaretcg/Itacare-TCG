@@ -10,7 +10,7 @@ export interface PublicAuction {
   title: string;
   description?: string;
   cardId?: string;
-  game: 'pokemon' | 'yugioh';
+  game: string;
   setName?: string;
   rarity?: string;
   condition: 'NM' | 'SP' | 'MP' | 'HP' | 'DMG';
