@@ -71,6 +71,8 @@ import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEn
 import { computeOverallStars, recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
+import { auctionRouter, adminAuctionRouter } from './auctionRoutes.js';
+import { startAuctionWorker } from './auctionWorker.js';
 
 const app = express();
 // Atrás de um proxy reverso (Render, nginx etc.), sem isso o Express vê o IP do proxy em vez do
@@ -138,6 +140,8 @@ app.use(loadUser);
 app.use('/api/auth', authRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/auctions', auctionRouter);
+app.use('/api/admin/auctions', adminAuctionRouter);
 
 app.post('/api/internal/security/quarantine', async (req, res) => {
   const authHeader = req.headers.authorization;
@@ -3010,6 +3014,7 @@ async function main() {
   await seedIfEmpty();
   await backfillProductDefaults();
   scheduleCommissionSafetyNet();
+  startAuctionWorker();
 
   // Notificação de deploy no boot da VPS (WhatsApp Infra + Telegram Dev + Chefe LID)
   if (config.isProd || process.env.NODE_ENV === 'production') {
