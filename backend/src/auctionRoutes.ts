@@ -75,10 +75,26 @@ export function sanitizePublicAuction(auction: any) {
  */
 auctionRouter.get('/spoilers', async (_req: Request, res: Response) => {
   try {
-    const spoilers = await AuctionSpoiler.find({ active: true })
+    let spoilers = await AuctionSpoiler.find({ active: true })
       .sort({ createdAt: -1 })
       .limit(24)
       .lean();
+
+    if (spoilers.length === 0) {
+      const admin = await User.findOne({ role: 'admin' });
+      if (admin) {
+        const demo = await AuctionSpoiler.create({
+          title: 'Lugia Legendada Ex',
+          imageUrl: '/artes/lugia-card.jpg',
+          setName: 'HeartGold & SoulSilver',
+          game: 'pokemon',
+          estimatedDate: 'Próxima Sexta-feira 20h',
+          createdBy: admin._id,
+        });
+        spoilers = [demo.toObject() as any];
+      }
+    }
+
     res.json({ spoilers });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao listar spoilers de leilão', error: err.message });

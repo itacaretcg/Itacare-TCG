@@ -232,6 +232,26 @@ export default function AdminAuctionsSection() {
           </div>
         </header>
 
+        {/* Faixa de Spoilers dos Próximos Leilões */}
+        <div style={{ margin: '0 16px 14px', padding: '14px 18px', background: '#fff9ee', border: '1px solid #fed7aa', borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <strong style={{ color: 'var(--ink)', fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+              🔥 Spoilers de Próximos Leilões ({spoilers.length} ativos na vitrine)
+            </strong>
+            <p className="muted small" style={{ margin: '2px 0 0' }}>
+              Publique fotos reais e nomes de expansão para dar spoilers dos próximos lotes aos colecionadores.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setIsSpoilersModalOpen(true)}
+            style={{ fontSize: '0.82rem', padding: '6px 14px', background: '#fff' }}
+          >
+            + Gerenciar / Adicionar Spoilers
+          </button>
+        </div>
+
         {/* Linha de Chips / Filtros */}
         <div style={{ padding: '0 16px 12px' }}>
           <div className="chip-row">

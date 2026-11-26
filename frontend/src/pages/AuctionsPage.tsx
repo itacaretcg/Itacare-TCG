@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { fetchAuctions, fetchAuctionSpoilers, type PublicAuction, type PublicAuctionSpoiler } from '../services/auctionService';
 import { calculateTimeLeft } from '../hooks/useAuctionStream';
 import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
+import { useAuth } from '../lib/auth';
 
 function getGameLabel(gameId?: string) {
   const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
@@ -149,6 +150,7 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
 }
 
 export default function AuctionsPage() {
+  const { user } = useAuth();
   const [statusTab, setStatusTab] = useState<'active' | 'scheduled' | 'ended'>('active');
   const [gameFilter, setGameFilter] = useState<string>('all');
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
@@ -211,18 +213,41 @@ export default function AuctionsPage() {
       </div>
 
       {/* Seção de Spoilers dos Próximos Leilões (com Imagem e Expansão) */}
-      {spoilers.length > 0 && (
-        <section className="auction-spoilers-container">
-          <div className="auction-spoilers-head">
-            <div>
-              <h3>🔥 Spoilers & Próximas Atrações</h3>
-              <p>Lotes especiais e cartas raras já preparadas pela administração para os próximos leilões.</p>
-            </div>
+      <section className="auction-spoilers-container">
+        <div className="auction-spoilers-head">
+          <div>
+            <h3>🔥 Spoilers & Próximas Atrações</h3>
+            <p>Lotes especiais e cartas raras já preparadas pela administração para os próximos leilões.</p>
+          </div>
+          {user?.role === 'admin' ? (
+            <Link to="/admin?tab=leiloes" className="btn btn-outline" style={{ fontSize: '0.8rem', padding: '6px 14px', background: '#fff' }}>
+              + Gerenciar Spoilers no Admin
+            </Link>
+          ) : (
             <span className="cond-tag" style={{ background: '#fff3dc', color: '#b24100', fontWeight: 700 }}>
               Confirmados para breve
             </span>
-          </div>
+          )}
+        </div>
 
+        {spoilers.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '24px 16px', background: '#fff', borderRadius: 14, border: '1px dashed #d5e3ee' }}>
+            <span style={{ fontSize: '2.4rem', display: 'block', marginBottom: 6 }}>🃏✨</span>
+            <strong style={{ display: 'block', color: 'var(--ink)', fontSize: '1rem' }}>
+              Novos spoilers de leilão sendo preparados!
+            </strong>
+            <p className="muted small" style={{ margin: '4px auto 0', maxWidth: 480 }}>
+              A administração está catalogando as próximas cartas raras e expansões lendárias que entrarão em disputa.
+            </p>
+            {user?.role === 'admin' && (
+              <div style={{ marginTop: 14 }}>
+                <Link to="/admin?tab=leiloes" className="btn btn-gold" style={{ fontSize: '0.85rem', padding: '8px 18px' }}>
+                  Postar Primeiro Spoiler
+                </Link>
+              </div>
+            )}
+          </div>
+        ) : (
           <div className="auction-spoilers-grid">
             {spoilers.map((sp) => (
               <div key={sp.id || sp._id} className="auction-spoiler-card">
@@ -245,8 +270,8 @@ export default function AuctionsPage() {
               </div>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Barra de Filtros com Status e Seletor de Todos os TCGs */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
