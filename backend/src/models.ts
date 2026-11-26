@@ -145,6 +145,8 @@ const userSchema = new Schema(
     // Recuperação de senha: só o hash do token fica salvo, nunca o token em si.
     resetTokenHash: { type: String, select: false },
     resetTokenExpires: { type: Date, select: false },
+    // Inadimplência em leilões: se atingir 2 strikes (não pagou em 24h), bloqueia novos lances.
+    auctionStrikes: { type: Number, default: 0, min: 0 },
   },
   {
     timestamps: true,
@@ -463,9 +465,91 @@ visitorSchema.index({ createdAt: 1 }, { expireAfterSeconds: 120 * 24 * 3600 });
 export const PageView = model('PageView', pageViewSchema);
 export const Visitor = model('Visitor', visitorSchema);
 
+// --- Leilões (Auctions) ---
+
+const auctionSchema = new Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: '', trim: true },
+    cardId: { type: String, default: '', trim: true },
+    game: { type: String, enum: GAME_IDS, default: 'pokemon', required: true },
+    setName: { type: String, default: '', trim: true },
+    rarity: { type: String, default: '', trim: true },
+    condition: { type: String, enum: CONDITIONS, default: 'NM' },
+    photos: { type: [String], default: [] },
+
+    startingPrice: { type: Number, required: true, min: 0 },
+    currentPrice: { type: Number, required: true, min: 0 },
+    currentWinner: { type: Schema.Types.ObjectId, ref: 'User' },
+    currentWinningBid: { type: Schema.Types.ObjectId, ref: 'Bid' },
+    totalBids: { type: Number, default: 0, min: 0 },
+
+    startTime: { type: Date, required: true, index: true },
+    endTime: { type: Date, required: true, index: true },
+    antiSnipingSeconds: { type: Number, default: 120 },
+    lastExtendedAt: { type: Date },
+
+    status: {
+      type: String,
+      enum: ['draft', 'scheduled', 'active', 'ended', 'cancelled'],
+      default: 'scheduled',
+      index: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['none', 'pending', 'paid', 'defaulted'],
+      default: 'none',
+      index: true,
+    },
+
+    finalWinner: { type: Schema.Types.ObjectId, ref: 'User' },
+    orderId: { type: Schema.Types.ObjectId, ref: 'Order' },
+    paymentDeadline: { type: Date },
+
+    secondPlace: {
+      user: { type: Schema.Types.ObjectId, ref: 'User' },
+      bid: { type: Schema.Types.ObjectId, ref: 'Bid' },
+      amount: { type: Number },
+      offeredAt: { type: Date },
+      deadline: { type: Date },
+    },
+
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true, toJSON }
+);
+
+auctionSchema.index({ status: 1, endTime: 1 });
+auctionSchema.index({ status: 1, startTime: 1 });
+
+const bidSchema = new Schema(
+  {
+    auctionId: { type: Schema.Types.ObjectId, ref: 'Auction', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    maxBid: { type: Number, required: true, min: 0 },
+    placedAmount: { type: Number, required: true, min: 0 },
+    status: {
+      type: String,
+      enum: ['active', 'outbid', 'won', 'second_chance', 'defaulted'],
+      default: 'active',
+    },
+    ipAddress: { type: String, default: '' },
+    userAgent: { type: String, default: '' },
+  },
+  { timestamps: true, toJSON }
+);
+
+bidSchema.index({ auctionId: 1, createdAt: -1 });
+bidSchema.index({ auctionId: 1, maxBid: -1 });
+
+export const Auction = model('Auction', auctionSchema);
+export const Bid = model('Bid', bidSchema);
+
 export type UserDoc = InstanceType<typeof User>;
 export type ProductDoc = InstanceType<typeof Product>;
 export type OrderDoc = InstanceType<typeof Order>;
+export type AuctionDoc = InstanceType<typeof Auction>;
+export type BidDoc = InstanceType<typeof Bid>;
 export type SellerDoc = HydratedDocument<InferSchemaType<typeof sellerSchema>>;
 export type OrderItem = InferSchemaType<typeof orderItemSchema>;
 export type OrderPaymentGroup = InferSchemaType<typeof orderPaymentGroupSchema>;
