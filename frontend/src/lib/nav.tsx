@@ -5,6 +5,7 @@ import { CardsIcon, HomeIcon, ShopIcon, TagIcon, TruckIcon } from '../components
 export const MENU: { to: string; label: string; icon: ReactNode; end?: boolean }[] = [
   { to: '/', label: 'Início', icon: <HomeIcon />, end: true },
   { to: '/produtos', label: 'Produtos', icon: <TagIcon /> },
+  { to: '/leiloes', label: 'Leilões', icon: <span>🔨</span> },
   { to: '/colecoes', label: 'Coleções', icon: <CardsIcon /> },
   { to: '/vender', label: 'Vender', icon: <ShopIcon /> },
   { to: '/entrega', label: 'Entrega', icon: <TruckIcon /> },

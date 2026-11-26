@@ -35,6 +35,8 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfUse from './pages/TermsOfUse';
 import CookiePolicy from './pages/CookiePolicy';
 import Roadmap from './pages/Roadmap';
+import AuctionsPage from './pages/AuctionsPage';
+import AuctionDetailPage from './pages/AuctionDetailPage';
 
 // Admin e o painel do vendedor são as duas telas mais pesadas do app (maior fonte do bundle
 // único hoje) e só interessam a quem realmente abre essas rotas — carregar isso no mesmo
@@ -112,6 +114,8 @@ export default function App() {
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
         <Routes location={effectiveLocation}>
           <Route path="/" element={<Home />} />
+          <Route path="/leiloes" element={<AuctionsPage />} />
+          <Route path="/leiloes/:id" element={<AuctionDetailPage />} />
           <Route path="/produtos" element={<Catalog />} />
           <Route path="/busca" element={<GlobalSearch />} />
           <Route path="/busca/produtos" element={<GlobalCatalogProducts />} />
