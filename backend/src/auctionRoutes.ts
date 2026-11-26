@@ -5,7 +5,7 @@
 
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { Auction, Bid, User } from './models.js';
+import { Auction, Bid, User, AuctionSpoiler } from './models.js';
 import { requireAuth, requireAdmin } from './auth.js';
 import { evaluateProxyBid, calculateAntiSniping, getMinIncrement } from './biddingEngine.js';
 import { auctionEvents } from './auctionEvents.js';
@@ -69,6 +69,21 @@ export function sanitizePublicAuction(auction: any) {
 // ==========================================
 // ROTAS PÚBLICAS & LANCES (/api/auctions)
 // ==========================================
+
+/**
+ * Spoilers públicos de futuros leilões
+ */
+auctionRouter.get('/spoilers', async (_req: Request, res: Response) => {
+  try {
+    const spoilers = await AuctionSpoiler.find({ active: true })
+      .sort({ createdAt: -1 })
+      .limit(24)
+      .lean();
+    res.json({ spoilers });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao listar spoilers de leilão', error: err.message });
+  }
+});
 
 /**
  * Listagem de leilões com filtros e paginação
@@ -312,6 +327,64 @@ auctionRouter.post('/:id/bid', requireAuth, async (req: Request, res: Response) 
 // ==========================================
 // ROTAS ADMINISTRATIVAS (/api/admin/auctions)
 // ==========================================
+
+/**
+ * Listagem de spoilers para o admin
+ */
+adminAuctionRouter.get('/spoilers', requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const spoilers = await AuctionSpoiler.find().sort({ createdAt: -1 }).lean();
+    res.json({ spoilers });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao listar spoilers no admin', error: err.message });
+  }
+});
+
+/**
+ * Criação de spoiler pelo admin
+ */
+adminAuctionRouter.post('/spoilers', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const admin = req.currentUser!;
+    const schema = z.object({
+      title: z.string().min(2, 'Título muito curto'),
+      imageUrl: z.string().min(5, 'URL da imagem é obrigatória'),
+      setName: z.string().min(1, 'Nome da expansão é obrigatório'),
+      game: z.string().default('pokemon'),
+      description: z.string().optional(),
+      estimatedDate: z.string().optional(),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message || 'Dados inválidos' });
+    }
+
+    const spoiler = await AuctionSpoiler.create({
+      ...parsed.data,
+      createdBy: admin._id,
+    });
+
+    res.status(201).json({ message: 'Spoiler publicado com sucesso', spoiler });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao criar spoiler', error: err.message });
+  }
+});
+
+/**
+ * Exclusão de spoiler pelo admin
+ */
+adminAuctionRouter.delete('/spoilers/:id', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const spoiler = await AuctionSpoiler.findByIdAndDelete(req.params.id);
+    if (!spoiler) {
+      return res.status(404).json({ message: 'Spoiler não encontrado' });
+    }
+    res.json({ message: 'Spoiler excluído com sucesso' });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao excluir spoiler', error: err.message });
+  }
+});
 
 /**
  * Criação de lote de leilão

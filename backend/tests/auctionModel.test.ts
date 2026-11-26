@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Auction, Bid, User } from '../src/models.js';
+import { Auction, Bid, User, AuctionSpoiler } from '../src/models.js';
 
 describe('Auction & Bid Mongoose Schemas', () => {
   it('deve instanciar um modelo de Auction com valores padrao obrigatorios', () => {
@@ -40,5 +40,19 @@ describe('Auction & Bid Mongoose Schemas', () => {
       passwordHash: 'hash123'
     });
     assert.equal(user.auctionStrikes, 0);
+  });
+
+  it('deve instanciar um modelo de AuctionSpoiler com active default true e campos corretos', () => {
+    const spoiler = new AuctionSpoiler({
+      title: 'Lugia Legendada',
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+      setName: 'HeartGold & SoulSilver',
+      game: 'pokemon',
+      createdBy: '507f1f77bcf86cd799439011'
+    });
+    assert.equal(spoiler.active, true);
+    assert.equal(spoiler.setName, 'HeartGold & SoulSilver');
+    assert.equal(spoiler.title, 'Lugia Legendada');
+    assert.equal(spoiler.game, 'pokemon');
   });
 });

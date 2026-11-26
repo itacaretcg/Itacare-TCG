@@ -5,7 +5,11 @@ import {
   createAdminAuction,
   cancelAdminAuction,
   fetchAdminAuctionAudit,
+  fetchAdminAuctionSpoilers,
+  createAdminAuctionSpoiler,
+  deleteAdminAuctionSpoiler,
   type PublicAuction,
+  type PublicAuctionSpoiler,
 } from '../services/auctionService';
 import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import Modal from './Modal';
@@ -25,6 +29,17 @@ export default function AdminAuctionsSection() {
   const [filter, setFilter] = useState<'all' | 'active' | 'scheduled' | 'ended' | 'cancelled'>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [auditData, setAuditData] = useState<{ auction: any; bids: any[] } | null>(null);
+
+  // Spoilers de Leilão
+  const [spoilers, setSpoilers] = useState<PublicAuctionSpoiler[]>([]);
+  const [isSpoilersModalOpen, setIsSpoilersModalOpen] = useState(false);
+  const [spoilerTitle, setSpoilerTitle] = useState('');
+  const [spoilerImageUrl, setSpoilerImageUrl] = useState('');
+  const [spoilerSetName, setSpoilerSetName] = useState('');
+  const [spoilerGame, setSpoilerGame] = useState<string>('pokemon');
+  const [spoilerEstimatedDate, setSpoilerEstimatedDate] = useState('');
+  const [spoilerSubmitting, setSpoilerSubmitting] = useState(false);
+  const [spoilerError, setSpoilerError] = useState('');
 
   // Formulário de Criação
   const [title, setTitle] = useState('');
@@ -59,6 +74,62 @@ export default function AdminAuctionsSection() {
   useEffect(() => {
     loadList();
   }, [loadList]);
+
+  const loadSpoilers = useCallback(async () => {
+    try {
+      const res = await fetchAdminAuctionSpoilers();
+      setSpoilers(res.spoilers || []);
+    } catch (err) {
+      console.error('Falha ao listar spoilers no admin:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSpoilers();
+  }, [loadSpoilers]);
+
+  const handleCreateSpoiler = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spoilerImageUrl.trim()) {
+      setSpoilerError('URL da imagem é obrigatória.');
+      return;
+    }
+    if (!spoilerSetName.trim()) {
+      setSpoilerError('Nome da expansão é obrigatório.');
+      return;
+    }
+
+    try {
+      setSpoilerSubmitting(true);
+      setSpoilerError('');
+      await createAdminAuctionSpoiler({
+        title: spoilerTitle.trim(),
+        imageUrl: spoilerImageUrl.trim(),
+        setName: spoilerSetName.trim(),
+        game: spoilerGame,
+        estimatedDate: spoilerEstimatedDate.trim(),
+      });
+      setSpoilerTitle('');
+      setSpoilerImageUrl('');
+      setSpoilerSetName('');
+      setSpoilerEstimatedDate('');
+      loadSpoilers();
+    } catch (err: any) {
+      setSpoilerError(err.message || 'Erro ao publicar spoiler');
+    } finally {
+      setSpoilerSubmitting(false);
+    }
+  };
+
+  const handleDeleteSpoiler = async (id: string) => {
+    if (!confirm('Deseja excluir este spoiler de leilão?')) return;
+    try {
+      await deleteAdminAuctionSpoiler(id);
+      loadSpoilers();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao excluir spoiler');
+    }
+  };
 
   const handleAddPhoto = () => {
     if (!photoUrl.trim()) return;
@@ -141,14 +212,24 @@ export default function AdminAuctionsSection() {
               Motor de Proxy Bidding e condução 100% autônoma pelo site.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-gold"
-            onClick={() => setIsModalOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          >
-            <PackagePlusIcon /> + Novo Leilão
-          </button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setIsSpoilersModalOpen(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              🔥 Spoilers ({spoilers.length})
+            </button>
+            <button
+              type="button"
+              className="btn btn-gold"
+              onClick={() => setIsModalOpen(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <PackagePlusIcon /> + Novo Leilão
+            </button>
+          </div>
         </header>
 
         {/* Linha de Chips / Filtros */}
@@ -591,6 +672,186 @@ export default function AdminAuctionsSection() {
               <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
                 <button type="button" className="btn btn-outline" onClick={() => setAuditData(null)}>
                   Fechar Auditoria
+                </button>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {/* Modal de Gestão de Spoilers */}
+      {isSpoilersModalOpen && (
+        <Modal labelledBy="spoilers-modal-title" onClose={() => setIsSpoilersModalOpen(false)} wide panelClassName="modal-tone-gold">
+          <div>
+            <ModalHero
+              titleId="spoilers-modal-title"
+              tone="gold"
+              title="Spoilers de Próximos Leilões"
+              subtitle="Cadastre imagens e expansões de cartas raras para exibir na vitrine de leilões como spoiler do que está por vir."
+              icon={<TagIcon />}
+            />
+
+            {/* Formulário de Criação de Spoiler */}
+            <form className="admin-form" onSubmit={handleCreateSpoiler} style={{ marginTop: 16 }}>
+              {spoilerError && (
+                <div
+                  style={{
+                    background: '#fdecea',
+                    color: '#b3261e',
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    marginBottom: 10,
+                  }}
+                >
+                  {spoilerError}
+                </div>
+              )}
+
+              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="admin-field">
+                  <label>Título da Carta / Lote *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Charizard Gold Star"
+                    value={spoilerTitle}
+                    onChange={(e) => setSpoilerTitle(e.target.value)}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label>Expansão / Coleção *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Dragon Frontiers / Base Set 1999"
+                    value={spoilerSetName}
+                    onChange={(e) => setSpoilerSetName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 12 }}>
+                <div className="admin-field">
+                  <label>URL da Imagem da Carta *</label>
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://res.cloudinary.com/..."
+                    value={spoilerImageUrl}
+                    onChange={(e) => setSpoilerImageUrl(e.target.value)}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label>Jogo TCG *</label>
+                  <select value={spoilerGame} onChange={(e) => setSpoilerGame(e.target.value)}>
+                    <optgroup label="Principais TCGs">
+                      {TOP_GAMES.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.icon} {g.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Outros TCGs">
+                      {EXTENDED_GAMES.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+                <div className="admin-field">
+                  <label>Previsão / Observação</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Sexta-feira 20h"
+                    value={spoilerEstimatedDate}
+                    onChange={(e) => setSpoilerEstimatedDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                <button type="submit" className="btn btn-gold" disabled={spoilerSubmitting}>
+                  {spoilerSubmitting ? 'Publicando...' : '+ Publicar Spoiler na Vitrine'}
+                </button>
+              </div>
+            </form>
+
+            {/* Lista de Spoilers Cadastrados */}
+            <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                <strong>Spoilers Ativos na Vitrine ({spoilers.length})</strong>
+                <span className="muted small">Aparecem com destaque na página pública de leilões</span>
+              </div>
+
+              {spoilers.length === 0 ? (
+                <p className="empty" style={{ padding: '24px 0' }}>
+                  Nenhum spoiler ativo. Adicione um acima para atiçar os colecionadores!
+                </p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Carta</th>
+                        <th>Expansão</th>
+                        <th>Jogo</th>
+                        <th>Previsão</th>
+                        <th style={{ textAlign: 'right' }}>Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {spoilers.map((sp) => (
+                        <tr key={sp.id || sp._id}>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <img
+                                src={sp.imageUrl}
+                                alt={sp.title}
+                                style={{
+                                  width: 36,
+                                  height: 48,
+                                  objectFit: 'contain',
+                                  borderRadius: 6,
+                                  background: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                }}
+                              />
+                              <strong>{sp.title}</strong>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="cond-tag" style={{ background: '#f0f7ff', color: 'var(--blue-dark)' }}>
+                              📦 {sp.setName}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="product-row-game-badge">{getGameLabel(sp.game)}</span>
+                          </td>
+                          <td>
+                            <span className="muted small">{sp.estimatedDate || 'Em breve'}</span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSpoiler(sp.id || sp._id!)}
+                              className="table-btn danger"
+                            >
+                              Excluir
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
+                <button type="button" className="btn btn-outline" onClick={() => setIsSpoilersModalOpen(false)}>
+                  Fechar
                 </button>
               </div>
             </div>

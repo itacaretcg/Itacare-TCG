@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchAuctions, type PublicAuction } from '../services/auctionService';
+import { fetchAuctions, fetchAuctionSpoilers, type PublicAuction, type PublicAuctionSpoiler } from '../services/auctionService';
 import { calculateTimeLeft } from '../hooks/useAuctionStream';
 import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 
@@ -152,7 +152,14 @@ export default function AuctionsPage() {
   const [statusTab, setStatusTab] = useState<'active' | 'scheduled' | 'ended'>('active');
   const [gameFilter, setGameFilter] = useState<string>('all');
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
+  const [spoilers, setSpoilers] = useState<PublicAuctionSpoiler[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAuctionSpoilers()
+      .then((res) => setSpoilers(res.spoilers || []))
+      .catch((err) => console.error('Falha ao carregar spoilers de leilão:', err));
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -202,6 +209,44 @@ export default function AuctionsPage() {
           />
         </div>
       </div>
+
+      {/* Seção de Spoilers dos Próximos Leilões (com Imagem e Expansão) */}
+      {spoilers.length > 0 && (
+        <section className="auction-spoilers-container">
+          <div className="auction-spoilers-head">
+            <div>
+              <h3>🔥 Spoilers & Próximas Atrações</h3>
+              <p>Lotes especiais e cartas raras já preparadas pela administração para os próximos leilões.</p>
+            </div>
+            <span className="cond-tag" style={{ background: '#fff3dc', color: '#b24100', fontWeight: 700 }}>
+              Confirmados para breve
+            </span>
+          </div>
+
+          <div className="auction-spoilers-grid">
+            {spoilers.map((sp) => (
+              <div key={sp.id || sp._id} className="auction-spoiler-card">
+                <div className="auction-spoiler-thumb-wrap">
+                  <img src={sp.imageUrl} alt={sp.title} className="auction-spoiler-thumb" loading="lazy" />
+                  <span className="product-card-game-badge">{getGameLabel(sp.game)}</span>
+                  <span className="auction-spoiler-tag">Spoiler</span>
+                </div>
+                <span className="auction-spoiler-expansion" title={`Expansão: ${sp.setName}`}>
+                  📦 Expansão: {sp.setName}
+                </span>
+                <strong className="auction-spoiler-title" title={sp.title}>
+                  {sp.title}
+                </strong>
+                {sp.estimatedDate ? (
+                  <span className="auction-spoiler-meta">📅 Previsão: {sp.estimatedDate}</span>
+                ) : (
+                  <span className="auction-spoiler-meta">✨ Em breve no catálogo de lotes</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Barra de Filtros com Status e Seletor de Todos os TCGs */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>

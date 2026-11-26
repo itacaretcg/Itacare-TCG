@@ -37,6 +37,19 @@ export interface PublicBid {
   status: 'active' | 'outbid' | 'won' | 'second_chance';
 }
 
+export interface PublicAuctionSpoiler {
+  id: string;
+  _id?: string;
+  title: string;
+  imageUrl: string;
+  setName: string;
+  game: string;
+  description?: string;
+  estimatedDate?: string;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface AuctionListResponse {
   auctions: PublicAuction[];
   total: number;
@@ -126,4 +139,32 @@ export async function cancelAdminAuction(id: string): Promise<{ message: string 
 
 export async function fetchAdminAuctionAudit(id: string): Promise<{ auction: any; bids: any[] }> {
   return apiRequest<{ auction: any; bids: any[] }>(`/admin/auctions/${id}/audit`);
+}
+
+export async function fetchAuctionSpoilers(): Promise<{ spoilers: PublicAuctionSpoiler[] }> {
+  return apiRequest<{ spoilers: PublicAuctionSpoiler[] }>('/auctions/spoilers');
+}
+
+export async function fetchAdminAuctionSpoilers(): Promise<{ spoilers: PublicAuctionSpoiler[] }> {
+  return apiRequest<{ spoilers: PublicAuctionSpoiler[] }>('/admin/auctions/spoilers');
+}
+
+export async function createAdminAuctionSpoiler(data: {
+  title: string;
+  imageUrl: string;
+  setName: string;
+  game: string;
+  description?: string;
+  estimatedDate?: string;
+}): Promise<{ message: string; spoiler: PublicAuctionSpoiler }> {
+  return apiRequest<{ message: string; spoiler: PublicAuctionSpoiler }>('/admin/auctions/spoilers', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAdminAuctionSpoiler(id: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/admin/auctions/spoilers/${id}`, {
+    method: 'DELETE',
+  });
 }

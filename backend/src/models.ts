@@ -542,16 +542,36 @@ const bidSchema = new Schema(
 bidSchema.index({ auctionId: 1, createdAt: -1 });
 bidSchema.index({ auctionId: 1, maxBid: -1 });
 
+// --- Spoilers / Sneak Peeks de Leilão ---
+const auctionSpoilerSchema = new Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    imageUrl: { type: String, required: true, trim: true },
+    setName: { type: String, required: true, trim: true },
+    game: { type: String, enum: GAME_IDS, default: 'pokemon', required: true },
+    description: { type: String, default: '', trim: true },
+    estimatedDate: { type: String, default: '', trim: true },
+    active: { type: Boolean, default: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true, toJSON }
+);
+
+auctionSpoilerSchema.index({ active: 1, createdAt: -1 });
+
 export const Auction = model('Auction', auctionSchema);
 export const Bid = model('Bid', bidSchema);
+export const AuctionSpoiler = model('AuctionSpoiler', auctionSpoilerSchema);
 
 export type UserDoc = InstanceType<typeof User>;
 export type ProductDoc = InstanceType<typeof Product>;
 export type OrderDoc = InstanceType<typeof Order>;
 export type AuctionDoc = InstanceType<typeof Auction>;
 export type BidDoc = InstanceType<typeof Bid>;
+export type AuctionSpoilerDoc = InstanceType<typeof AuctionSpoiler>;
 export type IAuction = AuctionDoc;
 export type IBid = BidDoc;
+export type IAuctionSpoiler = AuctionSpoilerDoc;
 export type SellerDoc = HydratedDocument<InferSchemaType<typeof sellerSchema>>;
 export type OrderItem = InferSchemaType<typeof orderItemSchema>;
 export type OrderPaymentGroup = InferSchemaType<typeof orderPaymentGroupSchema>;
