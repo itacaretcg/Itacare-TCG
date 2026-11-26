@@ -101,23 +101,14 @@ export default function AuctionDetailPage() {
   const isEnded = auction.status === 'ended';
 
   return (
-    <section className="section product-page-head">
+    <section className="section product-page-head" style={{ width: '100%', maxWidth: 1160, margin: '20px auto 44px' }}>
       {/* Botão Voltar no padrão do site */}
       <Link to="/leiloes" className="round-btn product-back-btn" aria-label="Voltar para Leilões">
         <ArrowLeftIcon />
       </Link>
 
       {/* Barra de Status e Conexão SSE */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-          paddingBottom: 10,
-          borderBottom: '1px solid #eef2f6',
-        }}
-      >
+      <div className="auction-detail-status-bar">
         <span className="muted small">
           Leilões &gt; <strong>{auction.title}</strong>
         </span>
@@ -141,15 +132,17 @@ export default function AuctionDetailPage() {
       {/* Grid Principal do Leilão: Duas Colunas */}
       <div className="auction-detail-grid">
         {/* Coluna da Esquerda: Fotos Reais e Garantias */}
-        <div>
+        <div style={{ width: '100%', margin: '0 auto' }}>
           <div
-            className="card"
+            className="card auction-photo-card"
             style={{
               padding: 16,
               textAlign: 'center',
               background: '#fff',
               position: 'relative',
               borderRadius: 'var(--radius)',
+              width: '100%',
+              margin: '0 auto',
             }}
           >
             {auction.photos[selectedPhotoIndex] ? (

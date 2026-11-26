@@ -110,14 +110,13 @@ auctionRouter.get('/', async (req: Request, res: Response) => {
     const { status = 'all', game = 'all', page = '1', limit = '20' } = req.query;
 
     const now = new Date();
-    // Auto-transição: ativa qualquer leilão agendado cujo horário já passou (ou criado com desvio de timezone <= 4h)
-    await Auction.updateMany(
+    // Auto-transição em background: ativa leilão agendado ou encerra leilão expirado sem bloquear a resposta HTTP
+    void Auction.updateMany(
       { status: 'scheduled', startTime: { $lte: new Date(now.getTime() + 4 * 60 * 60 * 1000) } },
       { $set: { status: 'active', startTime: now } }
     ).catch(() => {});
 
-    // Auto-transição: encerra leilões ativos cujo prazo final expirou
-    await Auction.updateMany(
+    void Auction.updateMany(
       { status: 'active', endTime: { $lte: now } },
       { $set: { status: 'ended' } }
     ).catch(() => {});

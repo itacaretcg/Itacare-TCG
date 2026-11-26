@@ -478,8 +478,8 @@ export default function AdminAuctionsSection() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Abas Superiores de Alternância: Lotes de Leilão vs Spoilers vs Auditoria */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div className="chip-row" style={{ margin: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, margin: '0 auto 12px', width: '100%' }}>
+        <div className="chip-row" style={{ margin: 0, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8, width: '100%' }}>
           <button
             type="button"
             className={`chip ${adminTab === 'auctions' ? 'on' : ''}`}
@@ -511,27 +511,30 @@ export default function AdminAuctionsSection() {
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          {adminTab === 'auctions' ? (
-            <button
-              type="button"
-              className="btn btn-gold"
-              onClick={() => setIsModalOpen(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              <PackagePlusIcon /> + Novo Leilão
-            </button>
-          ) : adminTab === 'spoilers' ? (
-            <button
-              type="button"
-              className="btn btn-gold"
-              onClick={handleOpenNewSpoiler}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              + Novo Spoiler
-            </button>
-          ) : null}
-        </div>
+        {/* Botão de ação (+ Novo Leilão / + Novo Spoiler) rigorosamente centralizado */}
+        {(adminTab === 'auctions' || adminTab === 'spoilers') && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
+            {adminTab === 'auctions' ? (
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={() => setIsModalOpen(true)}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: '0 auto' }}
+              >
+                <PackagePlusIcon /> + Novo Leilão
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={handleOpenNewSpoiler}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: '0 auto' }}
+              >
+                + Novo Spoiler
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ABA 1: GESTÃO DE LOTES DE LEILÃO */}

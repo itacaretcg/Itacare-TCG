@@ -175,12 +175,14 @@ app.post('/api/analytics/hit', wrap(recordHit));
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// Devolve o produto com `seller` como {id, name} (o que o frontend espera).
+// Devolve o produto com `seller` como {id, name} (o que o frontend espera). Suporta tanto Documents quanto objetos planos (.lean())
 const presentProduct = (doc: any) => {
-  const { seller, ...rest } = doc.toJSON();
+  const plain = typeof doc?.toJSON === 'function' ? doc.toJSON() : doc;
+  const { seller, ...rest } = plain || {};
   const isPopulated = seller && typeof seller === 'object' && 'name' in seller;
   return {
     ...rest,
+    id: String(rest.id || rest._id),
     seller: isPopulated ? seller.name : 'Vendedor',
     sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller),
     sellerIsOfficial: isPopulated ? Boolean(seller.isOfficial) : false,
@@ -400,12 +402,12 @@ app.get(
 );
 
 app.get('/api/products/featured', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name isOfficial');
+  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name isOfficial').lean();
   res.json(await attachOffers(docs.map(presentProduct)));
 }));
 
 app.get('/api/products/latest', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name isOfficial');
+  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name isOfficial').lean();
   res.json(await attachOffers(docs.map(presentProduct)));
 }));
 
@@ -1837,7 +1839,7 @@ app.get(
 );
 
 app.get('/api/admin/products', wrap(async (_req, res) => {
-  const docs = await Product.find().sort({ createdAt: -1 }).populate('seller', 'name isOfficial');
+  const docs = await Product.find().sort({ createdAt: -1 }).populate('seller', 'name isOfficial').lean();
   res.json(docs.map(presentProduct));
 }));
 
