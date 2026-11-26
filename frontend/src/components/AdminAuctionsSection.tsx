@@ -630,7 +630,7 @@ export default function AdminAuctionsSection() {
                             style={{ marginRight: 6, fontWeight: 700 }}
                             title="Iniciar este leilão imediatamente (colocar Ao Vivo)"
                           >
-                            🔴 Iniciar Agora
+                            🔴 Iniciar
                           </button>
                         )}
                         <Link
@@ -641,31 +641,49 @@ export default function AdminAuctionsSection() {
                         >
                           Ver Sala
                         </Link>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', marginRight: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAudit(auc.id)}
+                            className="table-btn"
+                          >
+                            Auditoria
+                          </button>
+                          <span
+                            title="Auditoria Administrativa: Exibe o registro anti-fraude em tempo real com lances secretos de robô (Proxy Bidding / maxBid real), IP, navegador, data/hora exata e validação matemática de desempate."
+                            style={{
+                              cursor: 'help',
+                              marginLeft: 2,
+                              fontSize: '0.85rem',
+                              opacity: 0.85,
+                            }}
+                            aria-label="Informações sobre a Auditoria"
+                          >
+                            ℹ️
+                          </span>
+                        </span>
                         {auc.status !== 'cancelled' && (
                           <button
                             type="button"
                             onClick={() => handleOpenEditAuction(auc)}
                             className="table-btn"
-                            style={{ marginRight: 6 }}
+                            title="Editar lote de leilão"
+                            aria-label="Editar lote"
+                            style={{ marginRight: 4, padding: '3px 8px' }}
                           >
-                            Editar
+                            ✏️
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenAudit(auc.id)}
-                          className="table-btn"
-                          style={{ marginRight: 6 }}
-                        >
-                          Auditoria
-                        </button>
                         {auc.status !== 'cancelled' && auc.status !== 'ended' && (
                           <button
                             type="button"
                             onClick={() => handleCancelAuction(auc.id)}
                             className="table-btn danger"
+                            title="Excluir / Cancelar leilão"
+                            aria-label="Excluir / Cancelar leilão"
+                            style={{ padding: '3px 8px' }}
                           >
-                            Cancelar
+                            🗑️
                           </button>
                         )}
                       </td>
@@ -750,16 +768,21 @@ export default function AdminAuctionsSection() {
                           type="button"
                           onClick={() => handleOpenEditSpoiler(sp)}
                           className="table-btn"
-                          style={{ marginRight: 6 }}
+                          title="Editar spoiler"
+                          aria-label="Editar spoiler"
+                          style={{ marginRight: 4, padding: '3px 8px' }}
                         >
-                          Editar
+                          ✏️
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteSpoiler(sp.id || sp._id!)}
                           className="table-btn danger"
+                          title="Excluir spoiler"
+                          aria-label="Excluir spoiler"
+                          style={{ padding: '3px 8px' }}
                         >
-                          Excluir
+                          🗑️
                         </button>
                       </td>
                     </tr>
@@ -865,7 +888,7 @@ export default function AdminAuctionsSection() {
 
             {/* Inserção de Fotos da Carta com Upload Nativo */}
             <div className="admin-field">
-              <label>Fotos Reais da Carta * (Upload do PC / Celular ou URL)</label>
+              <label>Fotos Reais da Carta * (Upload do PC / Celular)</label>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {uploadingPhotos ? '⏳ Enviando foto(s)...' : '📁 Escolher fotos do PC / Celular'}
@@ -878,17 +901,7 @@ export default function AdminAuctionsSection() {
                     onChange={handleUploadAuctionPhotos}
                   />
                 </label>
-                <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 240 }}>
-                  <input
-                    type="url"
-                    placeholder="Ou cole uma URL direta da imagem..."
-                    value={photoUrl}
-                    onChange={(e) => setPhotoUrl(e.target.value)}
-                  />
-                  <button type="button" className="btn btn-outline" onClick={handleAddPhoto}>
-                    Adicionar
-                  </button>
-                </div>
+                <span className="muted small">Selecione fotos nítidas do seu dispositivo</span>
               </div>
               {photos.length > 0 && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4 }}>
@@ -1050,8 +1063,9 @@ export default function AdminAuctionsSection() {
             )}
 
             <div className="admin-field">
-              <label>Título do Lote *</label>
+              <label htmlFor="edit-auc-title">Título do Lote *</label>
               <input
+                id="edit-auc-title"
                 type="text"
                 required
                 value={editTitle}
@@ -1061,8 +1075,8 @@ export default function AdminAuctionsSection() {
 
             <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="admin-field">
-                <label>Jogo TCG *</label>
-                <select value={editGame} onChange={(e) => setEditGame(e.target.value)}>
+                <label htmlFor="edit-auc-game">Jogo TCG *</label>
+                <select id="edit-auc-game" value={editGame} onChange={(e) => setEditGame(e.target.value)}>
                   <optgroup label="Principais TCGs">
                     {TOP_GAMES.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -1080,8 +1094,8 @@ export default function AdminAuctionsSection() {
                 </select>
               </div>
               <div className="admin-field">
-                <label>Estado de Conservação *</label>
-                <select value={editCondition} onChange={(e) => setEditCondition(e.target.value)}>
+                <label htmlFor="edit-auc-condition">Estado de Conservação *</label>
+                <select id="edit-auc-condition" value={editCondition} onChange={(e) => setEditCondition(e.target.value)}>
                   <option value="NM">Near Mint (NM)</option>
                   <option value="LP">Lightly / Slightly Played (LP / SP)</option>
                   <option value="MP">Moderately Played (MP)</option>
@@ -1093,16 +1107,18 @@ export default function AdminAuctionsSection() {
 
             <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="admin-field">
-                <label>Coleção / Expansão</label>
+                <label htmlFor="edit-auc-setname">Coleção / Expansão</label>
                 <input
+                  id="edit-auc-setname"
                   type="text"
                   value={editSetName}
                   onChange={(e) => setEditSetName(e.target.value)}
                 />
               </div>
               <div className="admin-field">
-                <label>Raridade</label>
+                <label htmlFor="edit-auc-rarity">Raridade</label>
                 <input
+                  id="edit-auc-rarity"
                   type="text"
                   value={editRarity}
                   onChange={(e) => setEditRarity(e.target.value)}
@@ -1112,7 +1128,7 @@ export default function AdminAuctionsSection() {
 
             {/* Inserção de Fotos da Carta com Upload Nativo */}
             <div className="admin-field">
-              <label>Fotos Reais da Carta * (Upload do PC / Celular ou URL)</label>
+              <label>Fotos Reais da Carta * (Upload do PC / Celular)</label>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {editUploadingPhotos ? '⏳ Enviando foto(s)...' : '📁 Escolher fotos do PC / Celular'}
@@ -1125,17 +1141,7 @@ export default function AdminAuctionsSection() {
                     onChange={handleUploadEditAuctionPhotos}
                   />
                 </label>
-                <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 240 }}>
-                  <input
-                    type="url"
-                    placeholder="Ou cole uma URL direta da imagem..."
-                    value={editPhotoUrl}
-                    onChange={(e) => setEditPhotoUrl(e.target.value)}
-                  />
-                  <button type="button" className="btn btn-outline" onClick={handleAddEditPhoto}>
-                    Adicionar
-                  </button>
-                </div>
+                <span className="muted small">Envie fotos nítidas do seu dispositivo</span>
               </div>
               {editPhotos.length > 0 && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', paddingBottom: 4 }}>
@@ -1316,110 +1322,102 @@ export default function AdminAuctionsSection() {
       {/* Modal de Gestão/Edição de Spoiler */}
       {isSpoilersModalOpen && (
         <Modal labelledBy="spoilers-modal-title" onClose={() => setIsSpoilersModalOpen(false)} wide panelClassName="modal-tone-gold">
-          <div>
-            <ModalHero
-              titleId="spoilers-modal-title"
-              tone="gold"
-              title={editingSpoiler ? 'Editar Spoiler de Leilão' : 'Novo Spoiler de Leilão'}
-              subtitle="Cadastre ou atualize a imagem e a expansão da carta para exibir na vitrine como spoiler aos colecionadores."
-              icon={<TagIcon />}
-            />
+          <ModalHero
+            titleId="spoilers-modal-title"
+            tone="gold"
+            title={editingSpoiler ? 'Editar Spoiler de Leilão' : 'Novo Spoiler de Leilão'}
+            subtitle="Cadastre ou atualize a imagem e a expansão da carta para exibir na vitrine como spoiler aos colecionadores."
+            icon={<TagIcon />}
+          />
 
-            {/* Formulário de Criação / Edição de Spoiler */}
-            <form className="admin-form" onSubmit={handleCreateOrUpdateSpoiler} style={{ marginTop: 16 }}>
-              {spoilerError && (
-                <div
-                  style={{
-                    background: '#fdecea',
-                    color: '#b3261e',
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    marginBottom: 10,
-                  }}
-                >
-                  {spoilerError}
-                </div>
-              )}
-
-              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div className="admin-field">
-                  <label>Título da Carta / Lote *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Charizard Gold Star"
-                    value={spoilerTitle}
-                    onChange={(e) => setSpoilerTitle(e.target.value)}
-                  />
-                </div>
-                <div className="admin-field">
-                  <label>Expansão / Coleção *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Dragon Frontiers / Base Set 1999"
-                    value={spoilerSetName}
-                    onChange={(e) => setSpoilerSetName(e.target.value)}
-                  />
-                </div>
+          {/* Formulário de Criação / Edição de Spoiler */}
+          <form className="admin-form" onSubmit={handleCreateOrUpdateSpoiler} style={{ marginTop: 16 }}>
+            {spoilerError && (
+              <div
+                style={{
+                  background: '#fdecea',
+                  color: '#b3261e',
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  marginBottom: 10,
+                }}
+              >
+                {spoilerError}
               </div>
+            )}
 
-              <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div className="admin-field">
-                  <label>Jogo TCG *</label>
-                  <select value={spoilerGame} onChange={(e) => setSpoilerGame(e.target.value)}>
-                    <optgroup label="Principais TCGs">
-                      {TOP_GAMES.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.icon} {g.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Outros TCGs">
-                      {EXTENDED_GAMES.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
-                <div className="admin-field">
-                  <label>Previsão / Observação</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Sexta-feira 20h / Em breve"
-                    value={spoilerEstimatedDate}
-                    onChange={(e) => setSpoilerEstimatedDate(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Upload de Foto do Spoiler */}
+            <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="admin-field">
-                <label>Foto da Carta / Spoiler * (Upload do PC / Celular ou URL)</label>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    {uploadingSpoiler ? '⏳ Enviando foto...' : '📁 Escolher foto do PC / Celular'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      disabled={uploadingSpoiler}
-                      onChange={handleUploadSpoilerPhoto}
-                    />
-                  </label>
-                  <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 220 }}>
-                    <input
-                      type="url"
-                      placeholder="Ou cole uma URL direta da imagem..."
-                      value={spoilerImageUrl}
-                      onChange={(e) => setSpoilerImageUrl(e.target.value)}
-                    />
-                  </div>
-                </div>
+                <label>Título da Carta / Lote *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Charizard Gold Star"
+                  value={spoilerTitle}
+                  onChange={(e) => setSpoilerTitle(e.target.value)}
+                />
+              </div>
+              <div className="admin-field">
+                <label>Expansão / Coleção *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Dragon Frontiers / Base Set 1999"
+                  value={spoilerSetName}
+                  onChange={(e) => setSpoilerSetName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="admin-field-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="admin-field">
+                <label>Jogo TCG *</label>
+                <select value={spoilerGame} onChange={(e) => setSpoilerGame(e.target.value)}>
+                  <optgroup label="Principais TCGs">
+                    {TOP_GAMES.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.icon} {g.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Outros TCGs">
+                    {EXTENDED_GAMES.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+              <div className="admin-field">
+                <label>Previsão / Observação</label>
+                <input
+                  type="text"
+                  placeholder="Ex: Sexta-feira 20h / Em breve"
+                  value={spoilerEstimatedDate}
+                  onChange={(e) => setSpoilerEstimatedDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Upload de Foto do Spoiler */}
+            <div className="admin-field">
+              <label>Foto da Carta / Spoiler * (Upload do PC / Celular)</label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label className="btn btn-blue" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {uploadingSpoiler ? '⏳ Enviando foto...' : '📁 Escolher foto do PC / Celular'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    disabled={uploadingSpoiler}
+                    onChange={handleUploadSpoilerPhoto}
+                  />
+                </label>
+                <span className="muted small">Selecione uma imagem nítida da carta</span>
+              </div>
 
                 {/* Preview da Foto do Spoiler */}
                 {spoilerImageUrl && (
@@ -1453,7 +1451,6 @@ export default function AdminAuctionsSection() {
                 </button>
               </div>
             </form>
-          </div>
         </Modal>
       )}
     </div>

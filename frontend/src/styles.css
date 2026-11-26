@@ -1156,8 +1156,10 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .price-range input { width: 70px; padding: 8px 10px; }
 .btn-sm { padding: 8px 14px; font-size: 0.85rem; }
 .chip-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-.chip { background: #fff; border: 1px solid #e3d5b8; padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; cursor: pointer; color: var(--ink); }
-.chip:hover { background: #fdf3e0; }
+.chip { background: #ffffff; border: 1px solid #d5e3ee; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--ink); transition: background 0.15s, border-color 0.15s, color 0.15s; }
+.chip:hover { background: #f0f7ff; border-color: #bcd7f5; color: var(--blue); }
+.chip.on { background: var(--blue) !important; border-color: var(--blue) !important; color: #ffffff !important; }
+.chip.on:hover { background: var(--blue-dark) !important; border-color: var(--blue-dark) !important; color: #ffffff !important; }
 /* "N produtos": mesma pílula dos chips de filtro, só que sem ação — não reage a clique/hover. */
 .chip-static { cursor: default; color: var(--muted); }
 .chip-static:hover { background: #fff; }
@@ -2937,9 +2939,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .image-zoom { position: relative; display: block; border: 0; padding: 0; background: none; cursor: zoom-in; width: 100%; }
 .image-zoom img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
 .image-zoom-hint {
-  position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%;
-  display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); color: var(--blue-dark); font-size: 1rem;
-  box-shadow: 0 4px 12px rgba(0, 40, 80, 0.25); opacity: 0.85; transition: opacity 0.15s, transform 0.15s;
+  display: none !important;
 }
 .image-zoom:hover .image-zoom-hint { opacity: 1; transform: scale(1.08); }
 .image-zoom-panel { max-width: min(720px, 94vw); padding: 28px; }

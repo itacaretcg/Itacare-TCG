@@ -26,6 +26,8 @@ export default function Modal({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     openerRef.current = document.activeElement;
@@ -45,7 +47,7 @@ export default function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -71,7 +73,7 @@ export default function Modal({
       document.removeEventListener('keydown', onKey, true);
       if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div
