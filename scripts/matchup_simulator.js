@@ -17,20 +17,20 @@ export const ITACARE_ARCHETYPES = {
   surfistasTiririca: {
     name: "Surfistas de Tiririca (Aggro)",
     manaCurve: [1, 2, 2, 3, 3, 4],
-    avgDps: 28,
-    hp: 95,
+    avgDps: 24,
+    hp: 90,
   },
   guardioesMata: {
     name: "Guardiões da Mata Atlântica (Control)",
     manaCurve: [2, 3, 4, 5, 6, 7],
-    avgDps: 18,
-    hp: 130,
+    avgDps: 19,
+    hp: 115,
   },
   mestresCapoeira: {
     name: "Mestres de Capoeira (Midrange)",
     manaCurve: [2, 2, 3, 4, 4, 5],
-    avgDps: 23,
-    hp: 110,
+    avgDps: 21,
+    hp: 100,
   },
 };
 
