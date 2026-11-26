@@ -24,6 +24,7 @@ export interface PublicAuction {
   endTime: string;
   status: 'draft' | 'scheduled' | 'active' | 'ended' | 'cancelled';
   paymentStatus: 'none' | 'pending' | 'paid' | 'defaulted';
+  paymentWindowHours?: number;
   antiSnipingSeconds: number;
   lastExtendedAt?: string;
   createdAt: string;
@@ -124,10 +125,29 @@ export async function createAdminAuction(data: {
   startTime: string;
   endTime: string;
   antiSnipingSeconds?: number;
+  paymentWindowHours?: number;
   startImmediately?: boolean;
 }): Promise<{ auction: PublicAuction }> {
   return apiRequest<{ auction: PublicAuction }>('/admin/auctions', {
     method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAdminAuction(id: string, data: {
+  title?: string;
+  description?: string;
+  game?: string;
+  setName?: string;
+  rarity?: string;
+  condition?: string;
+  photos?: string[];
+  startingPrice?: number;
+  endTime?: string;
+  paymentWindowHours?: number;
+}): Promise<{ message: string; auction: PublicAuction }> {
+  return apiRequest<{ message: string; auction: PublicAuction }>(`/admin/auctions/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(data),
   });
 }
@@ -166,6 +186,20 @@ export async function createAdminAuctionSpoiler(data: {
 }): Promise<{ message: string; spoiler: PublicAuctionSpoiler }> {
   return apiRequest<{ message: string; spoiler: PublicAuctionSpoiler }>('/admin/auctions/spoilers', {
     method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAdminAuctionSpoiler(id: string, data: {
+  title?: string;
+  imageUrl?: string;
+  setName?: string;
+  game?: string;
+  description?: string;
+  estimatedDate?: string;
+}): Promise<{ message: string; spoiler: PublicAuctionSpoiler }> {
+  return apiRequest<{ message: string; spoiler: PublicAuctionSpoiler }>(`/admin/auctions/spoilers/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(data),
   });
 }

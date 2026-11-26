@@ -3183,7 +3183,7 @@ function AdminPanel() {
               </div>
             )}
 
-            {loaded && tab === 'leiloes' && (
+            {tab === 'leiloes' && (
               <AdminAuctionsSection />
             )}
           </div>

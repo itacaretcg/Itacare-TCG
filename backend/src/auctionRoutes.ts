@@ -60,6 +60,7 @@ export function sanitizePublicAuction(auction: any) {
     endTime: auction.endTime,
     status: auction.status,
     paymentStatus: auction.paymentStatus,
+    paymentWindowHours: auction.paymentWindowHours || 48,
     antiSnipingSeconds: auction.antiSnipingSeconds || 120,
     lastExtendedAt: auction.lastExtendedAt,
     createdAt: auction.createdAt,
@@ -420,6 +421,31 @@ adminAuctionRouter.delete('/spoilers/:id', requireAdmin, async (req: Request, re
 });
 
 /**
+ * Edição de spoiler pelo admin
+ */
+adminAuctionRouter.put('/spoilers/:id', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const spoiler = await AuctionSpoiler.findById(req.params.id);
+    if (!spoiler) {
+      return res.status(404).json({ message: 'Spoiler não encontrado' });
+    }
+
+    const { title, imageUrl, setName, game, description, estimatedDate } = req.body;
+    if (title) spoiler.title = title.trim();
+    if (imageUrl) spoiler.imageUrl = imageUrl.trim();
+    if (setName) spoiler.setName = setName.trim();
+    if (game) spoiler.game = game;
+    if (description !== undefined) spoiler.description = description;
+    if (estimatedDate !== undefined) spoiler.estimatedDate = estimatedDate.trim();
+
+    await spoiler.save();
+    res.json({ message: 'Spoiler atualizado com sucesso', spoiler });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao atualizar spoiler', error: err.message });
+  }
+});
+
+/**
  * Criação de lote de leilão
  */
 adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) => {
@@ -432,12 +458,16 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
       game: z.string().min(1, 'Jogo obrigatório').default('pokemon'),
       setName: z.string().optional(),
       rarity: z.string().optional(),
-      condition: z.enum(['NM', 'SP', 'MP', 'HP', 'DMG']).default('NM'),
+      condition: z
+        .enum(['NM', 'LP', 'SP', 'MP', 'HP', 'DMG'])
+        .default('NM')
+        .transform((v) => (v === 'SP' ? 'LP' : v) as 'NM' | 'LP' | 'MP' | 'HP' | 'DMG'),
       photos: z.array(z.string()).min(1, 'Envie pelo menos uma foto real da carta'),
       startingPrice: z.number().positive('Preço inicial deve ser positivo'),
       startTime: z.string().transform((v) => new Date(v)),
       endTime: z.string().transform((v) => new Date(v)),
       antiSnipingSeconds: z.number().default(120),
+      paymentWindowHours: z.number().min(1).default(48),
       startImmediately: z.boolean().optional().default(true),
     });
 
@@ -469,6 +499,7 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
       startTime,
       currentPrice: data.startingPrice,
       status,
+      paymentWindowHours: data.paymentWindowHours || 48,
       createdBy: admin._id,
     });
 
@@ -476,6 +507,72 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
     res.status(201).json({ auction: sanitizePublicAuction(auction) });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao criar leilão', error: err.message });
+  }
+});
+
+/**
+ * Edição de lote de leilão pelo admin
+ */
+adminAuctionRouter.put('/:id', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const auction = await Auction.findById(req.params.id);
+    if (!auction) {
+      return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    const editSchema = z.object({
+      title: z.string().min(3).optional(),
+      description: z.string().optional(),
+      game: z.string().optional(),
+      setName: z.string().optional(),
+      rarity: z.string().optional(),
+      condition: z
+        .enum(['NM', 'LP', 'SP', 'MP', 'HP', 'DMG'])
+        .transform((v) => (v === 'SP' ? 'LP' : v) as 'NM' | 'LP' | 'MP' | 'HP' | 'DMG')
+        .optional(),
+      photos: z.array(z.string()).min(1).optional(),
+      startingPrice: z.number().positive().optional(),
+      endTime: z.string().transform((v) => new Date(v)).optional(),
+      paymentWindowHours: z.number().min(1).optional(),
+    });
+
+    const parsed = editSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message || 'Dados inválidos' });
+    }
+
+    const data = parsed.data;
+
+    if (data.startingPrice !== undefined && auction.totalBids > 0) {
+      if (data.startingPrice > auction.currentPrice) {
+        return res.status(400).json({ message: 'Não é possível aumentar o lance inicial acima do preço atual em leilão com lances.' });
+      }
+    }
+
+    if (data.title !== undefined) auction.title = data.title;
+    if (data.description !== undefined) auction.description = data.description;
+    if (data.game !== undefined) auction.game = data.game as any;
+    if (data.setName !== undefined) auction.setName = data.setName;
+    if (data.rarity !== undefined) auction.rarity = data.rarity;
+    if (data.condition !== undefined) auction.condition = data.condition;
+    if (data.photos !== undefined) auction.photos = data.photos;
+    if (data.startingPrice !== undefined && auction.totalBids === 0) {
+      auction.startingPrice = data.startingPrice;
+      auction.currentPrice = data.startingPrice;
+    }
+    if (data.endTime !== undefined) auction.endTime = data.endTime;
+    if (data.paymentWindowHours !== undefined) auction.paymentWindowHours = data.paymentWindowHours;
+
+    await auction.save();
+
+    auctionEvents.emitAuctionUpdate(auction._id.toString(), {
+      event: 'AUCTION_UPDATED',
+      auction: sanitizePublicAuction(auction),
+    });
+
+    res.json({ message: 'Leilão atualizado com sucesso!', auction: sanitizePublicAuction(auction) });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao atualizar leilão', error: err.message });
   }
 });
 

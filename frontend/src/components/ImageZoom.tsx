@@ -7,12 +7,14 @@ export default function ImageZoom({
   zoomSrc,
   alt,
   className = '',
+  style,
   children,
 }: {
   src: string;
   zoomSrc?: string;
   alt: string;
   className?: string;
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -23,6 +25,7 @@ export default function ImageZoom({
       <button
         type="button"
         className={`image-zoom ${className}`}
+        style={style}
         onClick={(e) => {
           // Previne a navegação quando isso está dentro de um <Link> (ex.: card de produto) —
           // sem isso, o clique abriria o zoom E navegaria pra ficha do produto ao mesmo tempo.

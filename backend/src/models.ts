@@ -505,6 +505,7 @@ const auctionSchema = new Schema(
     finalWinner: { type: Schema.Types.ObjectId, ref: 'User' },
     orderId: { type: Schema.Types.ObjectId, ref: 'Order' },
     paymentDeadline: { type: Date },
+    paymentWindowHours: { type: Number, default: 48, min: 1 },
 
     secondPlace: {
       user: { type: Schema.Types.ObjectId, ref: 'User' },

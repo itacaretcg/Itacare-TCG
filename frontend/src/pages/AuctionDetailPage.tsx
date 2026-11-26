@@ -5,6 +5,7 @@ import { placeBid } from '../services/auctionService';
 import { useAuth } from '../lib/auth';
 import { brl, TOP_GAMES, EXTENDED_GAMES } from '../lib/api';
 import { ArrowLeftIcon } from '../components/Icons';
+import ImageZoom from '../components/ImageZoom';
 
 function getGameLabel(gameId?: string) {
   const allGames = [...TOP_GAMES, ...EXTENDED_GAMES];
@@ -27,6 +28,32 @@ export default function AuctionDetailPage() {
     return (
       <section className="section" style={{ textAlign: 'center', padding: '60px 20px' }}>
         <p className="empty">Carregando sala de leilão ao vivo...</p>
+      </section>
+    );
+  }
+
+  // Trava de Manutenção para usuários comuns
+  if (user?.role !== 'admin') {
+    return (
+      <section className="section" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="card" style={{ maxWidth: 560, padding: '40px 28px', textAlign: 'center', margin: '40px auto', borderRadius: 20, boxShadow: '0 8px 32px rgba(10,50,90,0.08)' }}>
+          <div style={{ fontSize: '3.5rem', marginBottom: 12 }}>🔨✨</div>
+          <span className="cond-tag" style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700, padding: '4px 12px', fontSize: '0.8rem', borderRadius: 8 }}>
+            🛠️ EM MANUTENÇÃO & DESENVOLVIMENTO
+          </span>
+          <h2 style={{ margin: '14px 0 8px', color: 'var(--ink)' }}>Sala de Leilão Itacaré TCG</h2>
+          <p className="muted" style={{ lineHeight: 1.6, fontSize: '0.95rem' }}>
+            A arena de leilões ao vivo está passando por ajustes de transmissão e novidades em proxy bidding. O acesso aos lotes está temporariamente reservado para testes da administração.
+          </p>
+          <div style={{ marginTop: 20, padding: '12px 16px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', fontSize: '0.84rem', color: 'var(--muted)' }}>
+            🔒 <strong>Acesso Restrito:</strong> Em breve a sala estará liberada para disputa pública de lances.
+          </div>
+          <div style={{ marginTop: 24 }}>
+            <Link to="/produtos" className="btn btn-blue" style={{ padding: '10px 22px' }}>
+              Voltar ao Catálogo de Cartas
+            </Link>
+          </div>
+        </div>
       </section>
     );
   }
@@ -94,19 +121,13 @@ export default function AuctionDetailPage() {
         <span className="muted small">
           Leilões &gt; <strong>{auction.title}</strong>
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem' }}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: isConnected ? '#10b981' : '#ef4444',
-              display: 'inline-block',
-            }}
-          />
-          <span className="muted small">
-            {isConnected ? 'Transmissão Ao Vivo Conectada' : 'Reconectando...'}
-          </span>
+        <div
+          className={`auction-live-badge-btn ${isConnected ? 'online' : 'offline'}`}
+          title={isConnected ? 'Transmissão em tempo real ativa com o servidor via SSE' : 'Tentando reconectar...'}
+        >
+          <span className="auction-status-dot" />
+          <span style={{ fontWeight: 600 }}>{isConnected ? 'Transmissão Ao Vivo Conectada' : 'Reconectando...'}</span>
+          <span className="auction-live-chip">SSE ⚡</span>
         </div>
       </div>
 
@@ -132,22 +153,22 @@ export default function AuctionDetailPage() {
             }}
           >
             {auction.photos[selectedPhotoIndex] ? (
-              <img
-                src={auction.photos[selectedPhotoIndex]}
-                alt={auction.title}
-                style={{
-                  width: '100%',
-                  maxHeight: 460,
-                  objectFit: 'contain',
-                  borderRadius: 12,
-                }}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <ImageZoom
+                  src={auction.photos[selectedPhotoIndex]}
+                  alt={auction.title}
+                  className="auction-detail-zoom-btn"
+                />
+                <span className="muted small" style={{ display: 'block', marginTop: 8, fontSize: '0.78rem' }}>
+                  🔍 Clique na imagem para expandir em tela cheia
+                </span>
+              </div>
             ) : (
               <div style={{ padding: '80px 0', fontSize: '4rem' }}>🃏</div>
             )}
 
             {/* Badges Flutuantes sobre a foto */}
-            <div style={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 6 }}>
+            <div style={{ position: 'absolute', top: 24, left: 24, display: 'flex', gap: 6, pointerEvents: 'none' }}>
               <span className="product-card-game-badge" style={{ position: 'static' }}>
                 {getGameLabel(auction.game)}
               </span>
@@ -207,7 +228,7 @@ export default function AuctionDetailPage() {
             <ul>
               <li>Carta inspecionada por especialistas antes da publicação do lote.</li>
               <li>Envio super seguro com Sleeve Protetor + Toploader Rígido.</li>
-              <li>O vencedor terá 24 horas para concluir o pagamento via Pix ou Cartão.</li>
+              <li>O vencedor terá {auction.paymentWindowHours || 48} horas para concluir o pagamento via Pix ou Cartão.</li>
             </ul>
           </div>
         </div>

@@ -70,7 +70,8 @@ export async function processExpiredAuctions(now: Date = new Date()): Promise<nu
     if (auction.totalBids > 0 && auction.currentWinner) {
       auction.paymentStatus = 'pending';
       auction.finalWinner = auction.currentWinner;
-      auction.paymentDeadline = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 horas
+      const windowHours = (auction as any).paymentWindowHours || 48;
+      auction.paymentDeadline = new Date(now.getTime() + windowHours * 60 * 60 * 1000);
 
       // Busca a loja oficial ou admin criador para associar ao pedido
       const officialSeller = await Seller.findOne({ isOfficial: true }) || await Seller.findOne();
@@ -191,16 +192,17 @@ export async function processUnpaidDefaults(now: Date = new Date()): Promise<num
 
       await newOrder.save();
 
+      const secondChanceHours = (auction as any).paymentWindowHours || 48;
       auction.secondPlace = {
         user: secondPlaceBid.userId,
         bid: secondPlaceBid._id,
         amount: secondPlaceBid.maxBid,
         offeredAt: now,
-        deadline: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        deadline: new Date(now.getTime() + secondChanceHours * 60 * 60 * 1000),
       };
       auction.finalWinner = secondPlaceBid.userId;
       auction.orderId = newOrder._id;
-      auction.paymentDeadline = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      auction.paymentDeadline = new Date(now.getTime() + secondChanceHours * 60 * 60 * 1000);
       await auction.save();
 
       auctionEvents.emitAuctionUpdate(auction._id.toString(), {

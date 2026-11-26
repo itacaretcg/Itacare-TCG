@@ -166,7 +166,10 @@ export default function Scene({ onCollapse }: { onCollapse: () => void }) {
           <SearchBar />
           <nav className="menu">
             {MENU.map((m) => (
-              <NavLink key={m.to} to={m.to} end={m.end}>{m.icon}{m.label}</NavLink>
+              <NavLink key={m.to} to={m.to} end={m.end}>
+                {m.icon}{m.label}
+                {m.badge && <span className="menu-badge">{m.badge}</span>}
+              </NavLink>
             ))}
           </nav>
         </div>

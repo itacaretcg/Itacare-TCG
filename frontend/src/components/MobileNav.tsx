@@ -22,6 +22,7 @@ export default function MobileNav() {
           <NavLink key={m.to} to={m.to} end={m.end} role="menuitem" onClick={() => setOpen(false)}>
             {m.icon}
             {m.label}
+            {m.badge && <span className="menu-badge">{m.badge}</span>}
           </NavLink>
         ))}
       </DropdownPortal>
