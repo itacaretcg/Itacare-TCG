@@ -4,13 +4,16 @@
  * 
  * Simula centenas de duelos em microssegundos para calibrar custos de mana,
  * curvas de dano e garantir que nenhum arquétipo de Itacaré quebre o meta.
+ * Inclui Pacing de Pressão, Sentinela de Regressão e Perlin Trauma Shake.
  * Zero dependências externas (Pure Node.js ESM).
  */
 
 import {
   GameEconomyBalanceEngine,
   GameFeelJuiceEngine,
-  ChipsetTaxonomyRegistry,
+  PressurePacingCurveEngine,
+  SeededRegressionSentinel,
+  PerlinTraumaShakeEngine,
 } from "../../alphalabs-core/ts/dist/gameStudioEngine.js";
 
 export const ITACARE_ARCHETYPES = {
@@ -85,4 +88,37 @@ export function calculateCriticalCardJuice(damage, isFinisher = false) {
     shakeAngleDeg: shake.angleDeg,
     cardDeformation: [squash.scaleX, squash.scaleY],
   };
+}
+
+/**
+ * Visão Estratégica 1: Avalia Pacing de Pressão em Duelos do Torneio
+ */
+export function auditDuelPacing(marginHistory) {
+  return PressurePacingCurveEngine.analyzePacing(marginHistory);
+}
+
+export function computeDuelDDA(currentMargin, consecutiveHitsTaken = 0, consecutiveHitsDealt = 0) {
+  return PressurePacingCurveEngine.calculateDda(currentMargin, consecutiveHitsTaken, consecutiveHitsDealt);
+}
+
+/**
+ * Visão Estratégica 2: Sentinela de Regressão Determinística de Gameplay
+ */
+export function verifyDuelDeterminism(runA, runB) {
+  return SeededRegressionSentinel.compareRuns(runA, runB);
+}
+
+export function hashDuelState(state) {
+  return SeededRegressionSentinel.hashState(state);
+}
+
+/**
+ * Visão Estratégica 3: Perlin Trauma Shake para impactos de cartas míticas
+ */
+export function calculateLegendaryCardPerlinShake(trauma, timeSec = 0.5) {
+  return PerlinTraumaShakeEngine.calculateShake(trauma, timeSec, {
+    maxTranslationPx: 20.0,
+    maxAngleDeg: 8.0,
+    maxFovKickDeg: 4.0,
+  });
 }
