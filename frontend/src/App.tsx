@@ -43,6 +43,7 @@ import AuctionDetailPage from './pages/AuctionDetailPage';
 // bundle de qualquer visitante anônimo atrasa a primeira tela de todo mundo à toa.
 const Admin = lazy(() => import('./pages/Admin'));
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
+const AuctionManagerPage = lazy(() => import('./pages/AuctionManagerPage'));
 
 /** Precisa do :id da rota antes de montar o guard, por isso é um componente à parte. */
 function OrderDetailRoute() {
@@ -132,6 +133,18 @@ export default function App() {
                 <ChunkErrorBoundary>
                   <Suspense fallback={<p className="empty">Carregando...</p>}>
                     <SellerDashboard />
+                  </Suspense>
+                </ChunkErrorBoundary>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/painel/leiloes"
+            element={
+              <RequireAuth next="/painel/leiloes">
+                <ChunkErrorBoundary>
+                  <Suspense fallback={<p className="empty">Carregando painel de leilões...</p>}>
+                    <AuctionManagerPage />
                   </Suspense>
                 </ChunkErrorBoundary>
               </RequireAuth>

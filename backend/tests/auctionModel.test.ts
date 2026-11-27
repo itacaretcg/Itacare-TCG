@@ -19,6 +19,7 @@ describe('Auction & Bid Mongoose Schemas', () => {
     assert.equal(auction.status, 'scheduled');
     assert.equal(auction.paymentStatus, 'none');
     assert.equal(auction.totalBids, 0);
+    assert.equal(auction.commissionRatePercent, 5);
   });
 
   it('deve instanciar um modelo de Bid com status inicial active', () => {

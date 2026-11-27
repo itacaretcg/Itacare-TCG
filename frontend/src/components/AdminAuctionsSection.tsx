@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   fetchAuctions,
+  fetchAdminAuctions,
   createAdminAuction,
   updateAdminAuction,
   activateAdminAuction,
   cancelAdminAuction,
+  deleteAdminAuction,
   fetchAdminAuctionAudit,
   fetchAdminAuctionSpoilers,
   createAdminAuctionSpoiler,
@@ -115,10 +117,10 @@ export default function AdminAuctionsSection() {
   const loadList = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchAuctions({ status: filter === 'all' ? 'any' : filter, limit: 50 });
+      const res = await fetchAdminAuctions({ status: filter === 'all' ? 'any' : filter, limit: 50 });
       setAuctions(res.auctions);
     } catch (err) {
-      console.error('Falha ao listar leilões no admin:', err);
+      console.error('Falha ao listar leilões no painel:', err);
     } finally {
       setLoading(false);
     }
@@ -132,7 +134,7 @@ export default function AdminAuctionsSection() {
   useEffect(() => {
     if (adminTab !== 'auctions') return;
     const interval = setInterval(() => {
-      fetchAuctions({ status: filter === 'all' ? 'any' : filter, limit: 50 })
+      fetchAdminAuctions({ status: filter === 'all' ? 'any' : filter, limit: 50 })
         .then((res) => setAuctions(res.auctions))
         .catch(() => {});
     }, 6000);
@@ -437,8 +439,8 @@ export default function AdminAuctionsSection() {
   const handleCancelAuction = (id: string) => {
     setConfirmModal({
       isOpen: true,
-      title: 'Cancelar Leilão',
-      message: 'Tem certeza de que deseja cancelar este leilão? Esta ação encerrará a disputa e não poderá ser desfeita.',
+      title: 'Cancelar Disputa do Leilão',
+      message: 'Tem certeza de que deseja cancelar este leilão? Esta ação encerrará a disputa e marcará o lote como cancelado.',
       confirmText: 'Sim, Cancelar Leilão',
       confirmTone: 'danger',
       onConfirm: async () => {
@@ -448,6 +450,25 @@ export default function AdminAuctionsSection() {
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         } catch (err: any) {
           alert(err.message || 'Erro ao cancelar leilão');
+        }
+      },
+    });
+  };
+
+  const handleDeleteAuction = (id: string, title?: string) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Excluir Leilão Definitivamente',
+      message: `Tem certeza de que deseja excluir permanentemente o leilão "${title || 'selecionado'}" e todos os seus lances? Esta ação apagará o lote do sistema e não poderá ser desfeita.`,
+      confirmText: 'Sim, Excluir Definitivamente',
+      confirmTone: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteAdminAuction(id);
+          loadList();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        } catch (err: any) {
+          alert(err.message || 'Erro ao excluir leilão');
         }
       },
     });
@@ -740,14 +761,24 @@ export default function AdminAuctionsSection() {
                           <button
                             type="button"
                             onClick={() => handleCancelAuction(auc.id)}
-                            className="table-btn danger"
-                            title="Excluir / Cancelar leilão"
-                            aria-label="Excluir / Cancelar leilão"
-                            style={{ padding: '3px 8px' }}
+                            className="table-btn warning"
+                            title="Cancelar disputa do leilão"
+                            aria-label="Cancelar disputa"
+                            style={{ marginRight: 4, padding: '3px 8px' }}
                           >
-                            🗑️
+                            🚫
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAuction(auc.id, auc.title)}
+                          className="table-btn danger"
+                          title="Excluir leilão definitivamente"
+                          aria-label="Excluir leilão definitivamente"
+                          style={{ padding: '3px 8px' }}
+                        >
+                          🗑️
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1004,6 +1035,26 @@ export default function AdminAuctionsSection() {
               subtitle="Cadastre um lote exclusivo de cartas raras para ser disputado ao vivo pelos clientes no site."
               icon={<PackagePlusIcon />}
             />
+
+            <div
+              style={{
+                background: 'rgba(59, 130, 246, 0.08)',
+                border: '1px solid rgba(59, 130, 246, 0.25)',
+                borderRadius: 8,
+                padding: '10px 14px',
+                fontSize: '0.85rem',
+                color: 'var(--text-color, #1e293b)',
+                marginBottom: 16,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <span style={{ fontSize: '1.1rem' }}>⚖️</span>
+              <span>
+                <strong>Taxa da Plataforma:</strong> 5% sobre o valor final arrematado. Você recebe 95% do valor líquido após a conclusão e entrega do pedido.
+              </span>
+            </div>
 
             {errorMsg && (
               <div

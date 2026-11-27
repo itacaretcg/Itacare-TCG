@@ -215,6 +215,9 @@ export interface User {
   cnpj: string;
   companyName: string;
   address: Address;
+  isAuctioneer?: boolean;
+  isSeller?: boolean;
+  sellerProductCount?: number;
   createdAt: string;
 }
 

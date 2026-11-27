@@ -164,6 +164,26 @@ export async function cancelAdminAuction(id: string): Promise<{ message: string 
   });
 }
 
+export async function deleteAdminAuction(id: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/admin/auctions/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function fetchAdminAuctions(params?: {
+  status?: string;
+  page?: number;
+  limit?: number;
+}): Promise<AuctionListResponse> {
+  const usp = new URLSearchParams();
+  if (params?.status && params.status !== 'all') usp.set('status', params.status);
+  if (params?.page) usp.set('page', String(params.page));
+  if (params?.limit) usp.set('limit', String(params.limit));
+
+  const query = usp.toString() ? `?${usp.toString()}` : '';
+  return apiRequest<AuctionListResponse>(`/admin/auctions${query}`);
+}
+
 export async function fetchAdminAuctionAudit(id: string): Promise<{ auction: any; bids: any[] }> {
   return apiRequest<{ auction: any; bids: any[] }>(`/admin/auctions/${id}/audit`);
 }

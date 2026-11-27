@@ -79,6 +79,9 @@ export default function UserMenu() {
             <Link to="/pedidos" role="menuitem" onClick={() => setOpen(false)}><PackageIcon /> Meus pedidos</Link>
             <Link to="/favoritos" role="menuitem" onClick={() => setOpen(false)}><HeartIcon /> Favoritos</Link>
             <Link to="/vender/painel" role="menuitem" onClick={() => setOpen(false)}><ShopIcon /> Minha loja</Link>
+            {(user.role === 'admin' || user.isAuctioneer) && (
+              <Link to="/painel/leiloes" role="menuitem" onClick={() => setOpen(false)}><span>🔨</span> Painel de Leilões</Link>
+            )}
             {user.role === 'admin' && (
               <Link to="/admin" role="menuitem" onClick={() => setOpen(false)}><ShieldIcon /> Painel admin</Link>
             )}

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { maskUsername, sanitizePublicAuction, sanitizePublicBid } from '../src/auctionRoutes.js';
+import { getAuctioneerQualification } from '../src/auth.js';
 
 describe('Auction Routes & Privacy Obfuscation', () => {
   it('deve ofuscar o nome de usuario corretamente para privacidade publica', () => {
@@ -40,5 +41,11 @@ describe('Auction Routes & Privacy Obfuscation', () => {
     assert.equal(publicAuction.title, 'Charizard Base Set');
     assert.equal(publicAuction.currentPrice, 150);
     assert.equal(publicAuction.currentWinnerMasked, 'A***m');
+  });
+
+  it('deve qualificar admin como leiloeiro oficial automaticamente', async () => {
+    const qual = await getAuctioneerQualification('admin123', 'admin');
+    assert.equal(qual.isAuctioneer, true);
+    assert.equal(qual.isSeller, true);
   });
 });
