@@ -1137,25 +1137,25 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .row-info .offers-link { margin: 2px 0; }
 
 /* ---------- Catálogo: barra de controles, filtros ativos, paginação ---------- */
-/* A busca do header some de vista assim que a página rola — essa aqui fica na mesma barra dos
-   outros filtros, sempre à mão enquanto o usuário já está navegando a lista. */
-.catalog-search { flex: 1 1 240px; max-width: 420px; }
-.catalog-bar + .catalog-bar { margin-top: 4px; }
-.catalog-bar + .catalog-bar .chip-row { margin: 0; }
+/* A busca do header some de vista assim que a página rola — essa aqui fica centralizada
+   com os outros filtros centralizados logo abaixo, organizados e visualmente equilibrados. */
+.catalog-search { width: 100%; max-width: 580px; margin: 0 auto; }
 .tab-count { margin-left: 4px; opacity: 0.7; font-size: 0.82em; }
 .view-toggle { display: flex; gap: 2px; border: 1px solid #dfe6ec; border-radius: 10px; padding: 2px; flex: none; }
 .view-toggle button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--muted); }
 .view-toggle button.on { background: var(--blue); color: #fff; }
-.catalog-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.catalog-bar { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin-top: 24px; width: 100%; }
 .result-count { margin: 0; }
-.catalog-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.catalog-controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; margin: 0 auto; }
+.catalog-bar + .catalog-bar { margin-top: 10px; flex-direction: row; justify-content: center; text-align: center; }
+.catalog-bar + .catalog-bar .chip-row { margin: 0; justify-content: center; }
 .select-wrap { position: relative; display: inline-flex; align-items: center; }
 .select-wrap select { appearance: none; padding-right: 30px; }
 .select-wrap svg { position: absolute; right: 10px; pointer-events: none; color: var(--muted); font-size: 0.85rem; }
 .price-range { display: flex; align-items: center; gap: 6px; }
 .price-range input { width: 70px; padding: 8px 10px; }
 .btn-sm { padding: 8px 14px; font-size: 0.85rem; }
-.chip-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.chip-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .chip { background: #ffffff; border: 1px solid #d5e3ee; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--ink); transition: background 0.15s, border-color 0.15s, color 0.15s; }
 .chip:hover { background: #f0f7ff; border-color: #bcd7f5; color: var(--blue); }
 .chip.on { background: var(--blue) !important; border-color: var(--blue) !important; color: #ffffff !important; }
