@@ -4,7 +4,7 @@ import { buildProductStructuredData } from '../src/data.js';
 
 test('Sitemap XML format conforms to sitemaps.org schema', () => {
   const baseUrl = 'https://itacaretcg.com.br';
-  const routes = ['/', '/produtos', '/busca', '/vender', '/entrega', '/sobre', '/termos', '/privacidade', '/cookies'];
+  const routes = ['/', '/produtos', '/busca', '/leiloes', '/colecoes', '/vender', '/entrega', '/sobre', '/termos', '/privacidade', '/cookies'];
   
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
   xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
@@ -16,6 +16,8 @@ test('Sitemap XML format conforms to sitemaps.org schema', () => {
   assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
   assert.ok(xml.includes('<loc>https://itacaretcg.com.br/produtos</loc>'));
+  assert.ok(xml.includes('<loc>https://itacaretcg.com.br/leiloes</loc>'));
+  assert.ok(xml.includes('<loc>https://itacaretcg.com.br/colecoes</loc>'));
   assert.ok(xml.endsWith('</urlset>'));
 });
 

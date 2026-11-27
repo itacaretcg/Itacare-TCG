@@ -177,6 +177,8 @@ const orderItemSchema = new Schema(
     // Snapshot da categoria no momento da compra — decide se o item entra na conta de comissão
     // (ver commission.ts); pedidos antigos sem esse campo são tratados como 'single' (sem taxa).
     category: { type: String, enum: CATEGORIES, default: 'single' },
+    isAuction: { type: Boolean, default: false },
+    auctionFeeRate: { type: Number, default: 0.05 },
     cardNumber: { type: String, default: '', trim: true },
     setName: { type: String, default: '', trim: true },
     imageUrl: { type: String, default: '' },
@@ -293,7 +295,7 @@ const commissionLedgerEntrySchema = new Schema(
     order: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
     product: { type: Schema.Types.ObjectId, ref: 'Product' },
     productName: { type: String, required: true },
-    category: { type: String, enum: CATEGORIES, required: true },
+    category: { type: String, enum: [...CATEGORIES, 'leilao'], required: true },
     qty: { type: Number, required: true, min: 1 },
     grossAmount: { type: Number, required: true, min: 0 },
     ratePercent: { type: Number, required: true, min: 0 },
@@ -515,6 +517,10 @@ const auctionSchema = new Schema(
       deadline: { type: Date },
     },
 
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller' },
+    sellerName: { type: String, default: '', trim: true },
+    commissionRatePercent: { type: Number, default: 5 },
+
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true, toJSON }
@@ -553,6 +559,8 @@ const auctionSpoilerSchema = new Schema(
     description: { type: String, default: '', trim: true },
     estimatedDate: { type: String, default: '', trim: true },
     active: { type: Boolean, default: true, index: true },
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller' },
+    sellerName: { type: String, default: '', trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true, toJSON }

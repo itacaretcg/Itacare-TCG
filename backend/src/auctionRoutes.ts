@@ -5,8 +5,8 @@
 
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { Auction, Bid, User, AuctionSpoiler } from './models.js';
-import { requireAuth, requireAdmin } from './auth.js';
+import { Auction, Bid, User, AuctionSpoiler, Order, Seller } from './models.js';
+import { requireAuth, requireAdmin, requireAuctioneer, getAuctioneerQualification } from './auth.js';
 import { evaluateProxyBid, calculateAntiSniping, getMinIncrement } from './biddingEngine.js';
 import { auctionEvents } from './auctionEvents.js';
 
@@ -357,27 +357,76 @@ auctionRouter.post('/:id/bid', requireAuth, async (req: Request, res: Response) 
 });
 
 // ==========================================
-// ROTAS ADMINISTRATIVAS (/api/admin/auctions)
+// ROTAS DO PAINEL DE LEILÕES (/api/admin/auctions)
 // ==========================================
 
 /**
- * Listagem de spoilers para o admin
+ * Listagem de leilões para o painel (Admin e Leiloeiros Oficiais)
  */
-adminAuctionRouter.get('/spoilers', requireAdmin, async (_req: Request, res: Response) => {
+adminAuctionRouter.get('/', requireAuctioneer, async (req: Request, res: Response) => {
   try {
-    const spoilers = await AuctionSpoiler.find().sort({ createdAt: -1 }).lean();
-    res.json({ spoilers });
+    const { status = 'all', page = '1', limit = '50' } = req.query;
+    const user = req.currentUser!;
+    const filter: Record<string, unknown> = {};
+
+    // Se não for admin, restringe aos leilões criados pelo próprio leiloeiro
+    if (user.role !== 'admin') {
+      filter.createdBy = user._id;
+    }
+
+    if (status !== 'all' && status !== 'any') {
+      filter.status = status;
+    }
+
+    const p = Math.max(1, parseInt(String(page), 10) || 1);
+    const l = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 50));
+
+    const [auctions, total] = await Promise.all([
+      Auction.find(filter)
+        .populate('currentWinner', 'name nickname email')
+        .sort({ createdAt: -1 })
+        .skip((p - 1) * l)
+        .limit(l)
+        .lean(),
+      Auction.countDocuments(filter),
+    ]);
+
+    res.json({
+      auctions: auctions.map(sanitizePublicAuction),
+      total,
+      page: p,
+      pages: Math.ceil(total / l),
+    });
   } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao listar spoilers no admin', error: err.message });
+    res.status(500).json({ message: 'Erro ao listar leilões no painel', error: err.message });
   }
 });
 
 /**
- * Criação de spoiler pelo admin
+ * Listagem de spoilers para o painel (Admin ou Leiloeiro Oficial)
  */
-adminAuctionRouter.post('/spoilers', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.get('/spoilers', requireAuctioneer, async (req: Request, res: Response) => {
   try {
-    const admin = req.currentUser!;
+    const user = req.currentUser!;
+    const filter: Record<string, unknown> = {};
+    if (user.role !== 'admin') {
+      filter.createdBy = user._id;
+    }
+    const spoilers = await AuctionSpoiler.find(filter).sort({ createdAt: -1 }).lean();
+    res.json({ spoilers });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao listar spoilers no painel', error: err.message });
+  }
+});
+
+/**
+ * Criação de spoiler pelo leiloeiro oficial ou admin
+ */
+adminAuctionRouter.post('/spoilers', requireAuctioneer, async (req: Request, res: Response) => {
+  try {
+    const user = req.currentUser!;
+    const qual = await getAuctioneerQualification(user._id, user.role);
+
     const schema = z.object({
       title: z.string().min(2, 'Título muito curto'),
       imageUrl: z.string().min(5, 'URL da imagem é obrigatória'),
@@ -395,7 +444,9 @@ adminAuctionRouter.post('/spoilers', requireAdmin, async (req: Request, res: Res
     const spoiler = await AuctionSpoiler.create({
       ...parsed.data,
       game: parsed.data.game as any,
-      createdBy: admin._id,
+      seller: qual.sellerId,
+      sellerName: qual.sellerName,
+      createdBy: user._id,
     });
 
     res.status(201).json({ message: 'Spoiler publicado com sucesso', spoiler });
@@ -405,14 +456,21 @@ adminAuctionRouter.post('/spoilers', requireAdmin, async (req: Request, res: Res
 });
 
 /**
- * Exclusão de spoiler pelo admin
+ * Exclusão de spoiler pelo leiloeiro ou admin
  */
-adminAuctionRouter.delete('/spoilers/:id', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.delete('/spoilers/:id', requireAuctioneer, async (req: Request, res: Response) => {
   try {
-    const spoiler = await AuctionSpoiler.findByIdAndDelete(req.params.id);
+    const user = req.currentUser!;
+    const spoiler = await AuctionSpoiler.findById(req.params.id);
     if (!spoiler) {
       return res.status(404).json({ message: 'Spoiler não encontrado' });
     }
+
+    if (user.role !== 'admin' && spoiler.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode excluir spoilers criados por você.' });
+    }
+
+    await AuctionSpoiler.findByIdAndDelete(req.params.id);
     res.json({ message: 'Spoiler excluído com sucesso' });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao excluir spoiler', error: err.message });
@@ -420,13 +478,18 @@ adminAuctionRouter.delete('/spoilers/:id', requireAdmin, async (req: Request, re
 });
 
 /**
- * Edição de spoiler pelo admin
+ * Edição de spoiler pelo leiloeiro ou admin
  */
-adminAuctionRouter.put('/spoilers/:id', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.put('/spoilers/:id', requireAuctioneer, async (req: Request, res: Response) => {
   try {
+    const user = req.currentUser!;
     const spoiler = await AuctionSpoiler.findById(req.params.id);
     if (!spoiler) {
       return res.status(404).json({ message: 'Spoiler não encontrado' });
+    }
+
+    if (user.role !== 'admin' && spoiler.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode editar spoilers criados por você.' });
     }
 
     const { title, imageUrl, setName, game, description, estimatedDate } = req.body;
@@ -447,9 +510,11 @@ adminAuctionRouter.put('/spoilers/:id', requireAdmin, async (req: Request, res: 
 /**
  * Criação de lote de leilão
  */
-adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.post('/', requireAuctioneer, async (req: Request, res: Response) => {
   try {
-    const admin = req.currentUser!;
+    const user = req.currentUser!;
+    const qual = await getAuctioneerQualification(user._id, user.role);
+
     const schema = z.object({
       title: z.string().min(3, 'Título muito curto'),
       description: z.string().optional(),
@@ -484,7 +549,7 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
     let startTime = data.startTime;
     let status: 'active' | 'scheduled' = 'scheduled';
 
-    // Se o admin marcou para iniciar imediatamente, ou se o horário estiver em até 4h no futuro
+    // Se marcou para iniciar imediatamente, ou se o horário estiver em até 4h no futuro
     // (decorrente de timezone UTC-3 na máquina do cliente), ativa o lote de imediato!
     if (data.startImmediately || data.startTime <= new Date(now.getTime() + 4 * 60 * 60 * 1000)) {
       status = 'active';
@@ -499,7 +564,10 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
       currentPrice: data.startingPrice,
       status,
       paymentWindowHours: data.paymentWindowHours || 48,
-      createdBy: admin._id,
+      seller: qual.sellerId,
+      sellerName: qual.sellerName,
+      commissionRatePercent: 5, // Taxa de 5% sobre todos os leilões
+      createdBy: user._id,
     });
 
     await auction.save();
@@ -510,13 +578,18 @@ adminAuctionRouter.post('/', requireAdmin, async (req: Request, res: Response) =
 });
 
 /**
- * Edição de lote de leilão pelo admin
+ * Edição de lote de leilão pelo leiloeiro ou admin
  */
-adminAuctionRouter.put('/:id', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.put('/:id', requireAuctioneer, async (req: Request, res: Response) => {
   try {
+    const user = req.currentUser!;
     const auction = await Auction.findById(req.params.id);
     if (!auction) {
       return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode editar leilões criados por você.' });
     }
 
     const editSchema = z.object({
@@ -578,11 +651,16 @@ adminAuctionRouter.put('/:id', requireAdmin, async (req: Request, res: Response)
 /**
  * Ativar leilão agendado imediatamente (Ao Vivo)
  */
-adminAuctionRouter.post('/:id/activate', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.post('/:id/activate', requireAuctioneer, async (req: Request, res: Response) => {
   try {
+    const user = req.currentUser!;
     const auction = await Auction.findById(req.params.id);
     if (!auction) {
       return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode ativar leilões criados por você.' });
     }
 
     const now = new Date();
@@ -609,11 +687,16 @@ adminAuctionRouter.post('/:id/activate', requireAdmin, async (req: Request, res:
 /**
  * Cancelamento de leilão
  */
-adminAuctionRouter.post('/:id/cancel', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.post('/:id/cancel', requireAuctioneer, async (req: Request, res: Response) => {
   try {
+    const user = req.currentUser!;
     const auction = await Auction.findById(req.params.id);
     if (!auction) {
       return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode cancelar leilões criados por você.' });
     }
 
     auction.status = 'cancelled';
@@ -631,13 +714,55 @@ adminAuctionRouter.post('/:id/cancel', requireAdmin, async (req: Request, res: R
 });
 
 /**
+ * Exclusão definitiva de leilão (remove lote e lances associados)
+ */
+adminAuctionRouter.delete('/:id', requireAuctioneer, async (req: Request, res: Response) => {
+  try {
+    const user = req.currentUser!;
+    const auction = await Auction.findById(req.params.id);
+    if (!auction) {
+      return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode excluir leilões criados por você.' });
+    }
+
+    // Exclui todos os lances feitos neste leilão
+    await Bid.deleteMany({ auctionId: auction._id });
+
+    // Se havia gerado pedido não pago, cancela
+    if (auction.orderId) {
+      await Order.updateOne({ _id: auction.orderId, status: 'pendente' }, { status: 'cancelado' }).catch(() => {});
+    }
+
+    // Remove o documento do leilão
+    await Auction.findByIdAndDelete(auction._id);
+
+    auctionEvents.emitAuctionUpdate(auction._id.toString(), {
+      event: 'AUCTION_DELETED',
+      id: auction._id.toString(),
+    });
+
+    res.json({ message: 'Leilão e lances excluídos definitivamente com sucesso!' });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Erro ao excluir leilão', error: err.message });
+  }
+});
+
+/**
  * Auditoria completa de lances (valores reais de maxBid, IPs e UAs)
  */
-adminAuctionRouter.get('/:id/audit', requireAdmin, async (req: Request, res: Response) => {
+adminAuctionRouter.get('/:id/audit', requireAuctioneer, async (req: Request, res: Response) => {
   try {
+    const user = req.currentUser!;
     const auction = await Auction.findById(req.params.id).lean();
     if (!auction) {
       return res.status(404).json({ message: 'Leilão não encontrado' });
+    }
+
+    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
+      return res.status(403).json({ message: 'Você só pode auditar leilões criados por você.' });
     }
 
     const bids = await Bid.find({ auctionId: auction._id })

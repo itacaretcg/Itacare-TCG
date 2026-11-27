@@ -73,8 +73,18 @@ export async function processExpiredAuctions(now: Date = new Date()): Promise<nu
       const windowHours = (auction as any).paymentWindowHours || 48;
       auction.paymentDeadline = new Date(now.getTime() + windowHours * 60 * 60 * 1000);
 
-      // Busca a loja oficial ou admin criador para associar ao pedido
-      const officialSeller = await Seller.findOne({ isOfficial: true }) || await Seller.findOne();
+      // Busca a loja do leilão ou a loja oficial
+      let lotSeller: any = null;
+      if (auction.seller) {
+        lotSeller = await Seller.findById(auction.seller);
+      }
+      if (!lotSeller) {
+        lotSeller = (await Seller.findOne({ isOfficial: true })) || (await Seller.findOne());
+      }
+
+      const sellerId = lotSeller?._id || auction.createdBy;
+      const sellerName = lotSeller?.name || auction.sellerName || 'Itacaré TCG Oficial';
+      const auctionFeeRate = (auction as any).commissionRatePercent ? (auction as any).commissionRatePercent / 100 : 0.05;
 
       // Cria pedido automático no marketplace
       const order = new Order({
@@ -93,12 +103,25 @@ export async function processExpiredAuctions(now: Date = new Date()): Promise<nu
             name: `[Leilão Vencedor] ${auction.title}`,
             price: auction.currentPrice,
             qty: 1,
-            seller: officialSeller?._id || auction.createdBy,
-            sellerName: officialSeller?.name || 'Itacaré TCG Oficial',
+            seller: sellerId,
+            sellerName,
             category: 'single',
+            isAuction: true,
+            auctionFeeRate,
             game: auction.game,
             condition: auction.condition,
             imageUrl: auction.photos[0] || '',
+          },
+        ],
+        paymentGroups: [
+          {
+            seller: sellerId,
+            sellerName,
+            subtotal: auction.currentPrice,
+            deliveryShare: 0,
+            amount: auction.currentPrice,
+            method: 'mercadopago',
+            status: 'pendente',
           },
         ],
       });
@@ -163,7 +186,17 @@ export async function processUnpaidDefaults(now: Date = new Date()): Promise<num
 
     if (secondPlaceBid) {
       // Cria nova Order para o 2º colocado
-      const officialSeller = await Seller.findOne({ isOfficial: true }) || await Seller.findOne();
+      let lotSeller: any = null;
+      if (auction.seller) {
+        lotSeller = await Seller.findById(auction.seller);
+      }
+      if (!lotSeller) {
+        lotSeller = (await Seller.findOne({ isOfficial: true })) || (await Seller.findOne());
+      }
+      const sellerId = lotSeller?._id || auction.createdBy;
+      const sellerName = lotSeller?.name || auction.sellerName || 'Itacaré TCG Oficial';
+      const auctionFeeRate = (auction as any).commissionRatePercent ? (auction as any).commissionRatePercent / 100 : 0.05;
+
       const newOrder = new Order({
         channel: 'online',
         buyer: secondPlaceBid.userId,
@@ -180,12 +213,25 @@ export async function processUnpaidDefaults(now: Date = new Date()): Promise<num
             name: `[Segunda Chance - Leilão] ${auction.title}`,
             price: secondPlaceBid.maxBid,
             qty: 1,
-            seller: officialSeller?._id || auction.createdBy,
-            sellerName: officialSeller?.name || 'Itacaré TCG Oficial',
+            seller: sellerId,
+            sellerName,
             category: 'single',
+            isAuction: true,
+            auctionFeeRate,
             game: auction.game,
             condition: auction.condition,
             imageUrl: auction.photos[0] || '',
+          },
+        ],
+        paymentGroups: [
+          {
+            seller: sellerId,
+            sellerName,
+            subtotal: secondPlaceBid.maxBid,
+            deliveryShare: 0,
+            amount: secondPlaceBid.maxBid,
+            method: 'mercadopago',
+            status: 'pendente',
           },
         ],
       });

@@ -52,23 +52,27 @@ export async function releasePaymentGroupCommission(order: OrderDoc, group: Orde
     return;
   }
 
-  const feeItems = order.items.filter((it) => String(it.seller) === String(group.seller) && isFeeCategory(it.category as Category));
+  const feeItems = order.items.filter(
+    (it) => String(it.seller) === String(group.seller) && (isFeeCategory(it.category as Category) || Boolean((it as any).isAuction)),
+  );
   const tier = commissionTierForUnits(seller.feeUnitsSold);
 
   let totalCommission = 0;
   for (const it of feeItems) {
+    const isAuction = Boolean((it as any).isAuction);
+    const rate = isAuction ? Number((it as any).auctionFeeRate ?? 0.05) : tier.rate;
     const grossAmount = round2(it.price * it.qty);
-    const commissionAmount = round2(grossAmount * tier.rate);
+    const commissionAmount = round2(grossAmount * rate);
     totalCommission = round2(totalCommission + commissionAmount);
     await CommissionLedgerEntry.create({
       seller: group.seller,
       order: order._id,
       product: it.product,
       productName: it.name,
-      category: it.category,
+      category: isAuction ? 'leilao' : it.category,
       qty: it.qty,
       grossAmount,
-      ratePercent: tier.rate,
+      ratePercent: rate,
       commissionAmount,
     });
   }

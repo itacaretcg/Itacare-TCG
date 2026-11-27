@@ -16,6 +16,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://itacaretcg.com.br/leiloes</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://itacaretcg.com.br/colecoes</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://itacaretcg.com.br/vender</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

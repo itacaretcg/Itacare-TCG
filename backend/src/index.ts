@@ -1419,7 +1419,7 @@ app.post(
       const deliveryShare = shares[idx]!;
       const amount = round2(g.groupSubtotal + deliveryShare);
       const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, amount };
-      const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category));
+      const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category) || (i as any).isAuction);
       if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
       const pixPayload = g.info.pixKey
         ? buildPixPayload({ pixKey: g.info.pixKey, merchantName: g.info.name, merchantCity: g.info.city, amount })
@@ -2813,6 +2813,8 @@ app.get('/sitemap.xml', async (_req, res) => {
       { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily' },
       { loc: `${baseUrl}/produtos`, priority: '0.9', changefreq: 'daily' },
       { loc: `${baseUrl}/busca`, priority: '0.8', changefreq: 'daily' },
+      { loc: `${baseUrl}/leiloes`, priority: '0.8', changefreq: 'daily' },
+      { loc: `${baseUrl}/colecoes`, priority: '0.8', changefreq: 'weekly' },
       { loc: `${baseUrl}/vender`, priority: '0.8', changefreq: 'weekly' },
       { loc: `${baseUrl}/entrega`, priority: '0.7', changefreq: 'monthly' },
       { loc: `${baseUrl}/sobre`, priority: '0.6', changefreq: 'monthly' },
@@ -2821,9 +2823,33 @@ app.get('/sitemap.xml', async (_req, res) => {
       { loc: `${baseUrl}/cookies`, priority: '0.4', changefreq: 'monthly' },
     ];
 
+    const gameCollections = [
+      'pokemon',
+      'onepiece',
+      'magic',
+      'lorcana',
+      'yugioh',
+      'digimon',
+      'starwars',
+      'dbsfusion',
+      'gundam',
+    ].map((game) => ({
+      loc: `${baseUrl}/colecoes/${game}`,
+      priority: '0.7',
+      changefreq: 'weekly',
+    }));
+
     const [products, sellers] = await Promise.all([
-      Product.find({ status: 'ativo' }).select('_id updatedAt createdAt').sort({ updatedAt: -1 }).limit(5000).lean(),
-      Seller.find().select('_id updatedAt createdAt').sort({ updatedAt: -1 }).limit(500).lean(),
+      Product.find({ status: 'ativo', stock: { $gt: 0 } })
+        .select('_id updatedAt createdAt')
+        .sort({ updatedAt: -1 })
+        .limit(5000)
+        .lean(),
+      Seller.find()
+        .select('_id updatedAt createdAt')
+        .sort({ updatedAt: -1 })
+        .limit(500)
+        .lean(),
     ]);
 
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -2835,6 +2861,15 @@ app.get('/sitemap.xml', async (_req, res) => {
       xml += `    <lastmod>${now}</lastmod>\n`;
       xml += `    <changefreq>${p.changefreq}</changefreq>\n`;
       xml += `    <priority>${p.priority}</priority>\n`;
+      xml += '  </url>\n';
+    }
+
+    for (const g of gameCollections) {
+      xml += '  <url>\n';
+      xml += `    <loc>${g.loc}</loc>\n`;
+      xml += `    <lastmod>${now}</lastmod>\n`;
+      xml += `    <changefreq>${g.changefreq}</changefreq>\n`;
+      xml += `    <priority>${g.priority}</priority>\n`;
       xml += '  </url>\n';
     }
 
@@ -2885,6 +2920,74 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');
 
+const STATIC_ROUTES_SEO: Record<string, { title: string; desc: string }> = {
+  '/': {
+    title: 'Itacaré TCG | Marketplace de Cartas Pokémon e TCGs na Bahia',
+    desc: 'Marketplace oficial de Trading Card Games em Itacaré e Costa do Cacau - Bahia. Compre e venda cartas avulsas, boosters e boxes de Pokémon, One Piece e Magic com segurança e envio para todo o Brasil.',
+  },
+  '/produtos': {
+    title: 'Catálogo de Cartas e Produtos Pokémon TCG | Itacaré TCG',
+    desc: 'Encontre cartas avulsas, boosters, boxes e acessórios de Pokémon, One Piece, Magic e outros TCGs com os melhores preços no Itacaré TCG.',
+  },
+  '/busca': {
+    title: 'Busca de Cartas e Coleções TCG | Itacaré TCG',
+    desc: 'Pesquise cartas avulsas, sets e produtos colecionáveis de Pokémon, One Piece e Magic no marketplace Itacaré TCG.',
+  },
+  '/leiloes': {
+    title: 'Leilões de Cartas Raras Pokémon e TCG | Itacaré TCG',
+    desc: 'Participe dos leilões de cartas raras, coleções e itens exclusivos de Pokémon e TCGs com lances em tempo real no Itacaré TCG.',
+  },
+  '/colecoes': {
+    title: 'Coleções e Sets de Pokémon e Card Games | Itacaré TCG',
+    desc: 'Navegue por todas as coleções e expansões de Pokémon TCG, One Piece, Magic, Lorcana e outros card games.',
+  },
+  '/vender': {
+    title: 'Venda suas Cartas Pokémon e TCGs | Itacaré TCG',
+    desc: 'Crie sua loja no Itacaré TCG e comece a vender suas cartas avulsas, coleções e produtos lacrados para colecionadores de todo o Brasil.',
+  },
+  '/entrega': {
+    title: 'Prazos e Opções de Envio | Itacaré TCG',
+    desc: 'Informações completas sobre prazos de entrega, frete e envio seguro para Itacaré, Bahia e todo o Brasil.',
+  },
+  '/sobre': {
+    title: 'Sobre o Itacaré TCG | Marketplace de Card Games na Bahia',
+    desc: 'Conheça a história e a missão do Itacaré TCG, conectando jogadores e colecionadores de card games na Bahia e no Brasil.',
+  },
+  '/termos': {
+    title: 'Termos de Uso | Itacaré TCG',
+    desc: 'Termos e condições gerais de uso da plataforma e marketplace Itacaré TCG.',
+  },
+  '/privacidade': {
+    title: 'Política de Privacidade | Itacaré TCG',
+    desc: 'Saiba como seus dados pessoais são protegidos e tratados no Itacaré TCG conforme a LGPD.',
+  },
+  '/cookies': {
+    title: 'Política de Cookies | Itacaré TCG',
+    desc: 'Informações sobre o uso de cookies e tecnologias de rastreamento estritamente necessárias no Itacaré TCG.',
+  },
+  '/roadmap': {
+    title: 'Roadmap de Desenvolvimento | Itacaré TCG',
+    desc: 'Acompanhe as próximas funcionalidades e novidades da plataforma Itacaré TCG.',
+  },
+};
+
+const NOINDEX_PREFIXES = [
+  '/admin',
+  '/perfil',
+  '/meu-perfil',
+  '/carrinho',
+  '/pedidos',
+  '/pedido/',
+  '/vender/painel',
+  '/painel-vendedor',
+  '/notificacoes',
+  '/favoritos',
+  '/entrar',
+  '/cadastro',
+  '/esqueci-senha',
+  '/redefinir-senha',
+];
+
 if (fs.existsSync(frontendDist)) {
   app.use(
     express.static(frontendDist, {
@@ -2898,10 +3001,7 @@ if (fs.existsSync(frontendDist)) {
   );
   app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
-    // Chunk de uma build antiga (ex.: aba aberta de antes do último deploy, pedindo um arquivo
-    // que já não existe mais) não pode cair no index.html — isso faz o import() do lazy() React
-    // "funcionar" (200 OK) devolvendo HTML em vez do JS esperado, e quebra na tela toda. 404 de
-    // verdade deixa o ErrorBoundary do frontend decidir (recarregar a página).
+    // Chunk de uma build antiga não pode cair no index.html
     if (req.path.startsWith('/assets/')) return res.status(404).end();
     const indexPath = path.join(frontendDist, 'index.html');
     if (!fs.existsSync(indexPath)) return next();
@@ -2918,79 +3018,164 @@ if (fs.existsSync(frontendDist)) {
         );
       }
 
-      // Injeção dinâmica de SEO para Produtos (/produtos/:id)
-      if (req.path.startsWith('/produtos/')) {
-        const prodId = req.path.replace('/produtos/', '').split('/')[0]?.split('?')[0];
-        if (mongoose.isValidObjectId(prodId)) {
-          const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
-          if (prod) {
-            const seller = prod.seller as { name?: string; ratingAvg?: number; ratingCount?: number } | null;
-            const sellerName = seller?.name || 'Itacaré TCG';
-            const pageTitle = `${prod.name} | Itacaré TCG`;
-            const pageDesc = `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
-            const pageImg = prod.imageUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
-            const pageUrl = `https://itacaretcg.com.br/produtos/${prod._id}`;
+      const cleanPath = (req.path.replace(/\/+$/, '') || '/').toLowerCase();
+      const pageUrl = `https://itacaretcg.com.br${cleanPath === '/' ? '' : cleanPath}`;
+      const isNoIndex = NOINDEX_PREFIXES.some((p) => cleanPath.startsWith(p));
 
-            html = html
-              .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
-              .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
-              .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
-              .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
-              .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
-              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`)
-              .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}" />`)
-              .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${escapeHtml(pageImg)}" />`);
+      // Bloqueia indexação de páginas de autenticação, conta, pedidos e painéis privados
+      if (isNoIndex) {
+        html = html
+          .replace(/<link rel="canonical" href=".*?" \/>/, '')
+          .replace('</head>', '    <meta name="robots" content="noindex, nofollow" />\n  </head>');
+        res.setHeader('Cache-Control', 'no-store, max-age=0');
+        res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+        return res.send(html);
+      }
 
-            const schemaProduct = buildProductStructuredData(prod, 'https://itacaretcg.com.br');
-            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${safeJsonLd(schemaProduct)}</script>\n  </head>`);
-          }
+      // Injeção dinâmica de SEO e pré-renderização semântica para Produtos (/produtos/:id)
+      if (cleanPath.startsWith('/produtos/')) {
+        const prodId = cleanPath.replace('/produtos/', '').split('/')[0]?.split('?')[0];
+        if (!mongoose.isValidObjectId(prodId)) {
+          html = html
+            .replace(/<title>.*?<\/title>/, '<title>Produto não encontrado | Itacaré TCG</title>')
+            .replace('</head>', '    <meta name="robots" content="noindex, follow" />\n  </head>');
+          res.status(404).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+          return res.send(html);
         }
+
+        const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
+        if (!prod || prod.status !== 'ativo') {
+          html = html
+            .replace(/<title>.*?<\/title>/, '<title>Produto não encontrado | Itacaré TCG</title>')
+            .replace('</head>', '    <meta name="robots" content="noindex, follow" />\n  </head>');
+          res.status(404).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+          return res.send(html);
+        }
+
+        const seller = prod.seller as { name?: string; ratingAvg?: number; ratingCount?: number } | null;
+        const sellerName = seller?.name || 'Itacaré TCG';
+        const pageTitle = `${prod.name} | Itacaré TCG`;
+        const pageDesc = `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
+        const pageImg = prod.imageUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
+
+        html = html
+          .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
+          .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
+          .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
+          .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
+          .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
+          .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
+          .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
+          .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`)
+          .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}" />`)
+          .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}" />`)
+          .replace(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${escapeHtml(pageImg)}" />`);
+
+        const schemaProduct = buildProductStructuredData(prod, 'https://itacaretcg.com.br');
+        html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${safeJsonLd(schemaProduct)}</script>\n  </head>`);
+
+        // Pré-renderização semântica do produto dentro de #root para indexação imediata do Googlebot
+        const prerenderBody = `
+      <div id="root">
+        <article class="seo-prerender">
+          <nav aria-label="breadcrumb">
+            <a href="https://itacaretcg.com.br/">Início</a> &gt; 
+            <a href="https://itacaretcg.com.br/produtos">Produtos</a> &gt; 
+            <span>${escapeHtml(prod.name)}</span>
+          </nav>
+          <h1>${escapeHtml(prod.name)}</h1>
+          <p><strong>Preço:</strong> R$ ${prod.price.toFixed(2).replace('.', ',')}</p>
+          ${prod.setName ? `<p><strong>Coleção:</strong> ${escapeHtml(prod.setName)}${prod.cardNumber ? ` - ${escapeHtml(prod.cardNumber)}` : ''}</p>` : ''}
+          ${prod.condition ? `<p><strong>Estado:</strong> ${escapeHtml(prod.condition)}</p>` : ''}
+          ${prod.game ? `<p><strong>Jogo:</strong> ${escapeHtml(prod.game)}</p>` : ''}
+          <p><strong>Vendedor:</strong> ${escapeHtml(sellerName)}</p>
+          ${prod.description ? `<p>${escapeHtml(prod.description)}</p>` : ''}
+          ${prod.imageUrl ? `<img src="${escapeHtml(prod.imageUrl)}" alt="${escapeHtml(prod.name)}" width="300" height="420" />` : ''}
+        </article>
+      </div>`;
+        html = html.replace(/<div id="root">[\s\S]*?<\/div>/, prerenderBody.trim());
+
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+        return res.send(html);
       }
 
       // Injeção dinâmica de SEO para Lojas (/loja/:id)
-      if (req.path.startsWith('/loja/')) {
-        const sellerId = req.path.replace('/loja/', '').split('/')[0]?.split('?')[0];
-        if (mongoose.isValidObjectId(sellerId)) {
-          const s = await Seller.findById(sellerId).lean();
-          if (s) {
-            const pageTitle = `Loja ${s.name} | Itacaré TCG`;
-            const pageDesc = s.bio || `Confira todos os cards e produtos da loja ${s.name} (${s.city}) no Itacaré TCG.`;
-            const pageUrl = `https://itacaretcg.com.br/loja/${s._id}`;
-            const pageImg = s.logoUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
-
-            html = html
-              .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
-              .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
-              .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
-              .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
-              .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
-              .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
-              .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`);
-
-            const schemaStore = {
-              '@context': 'https://schema.org',
-              '@type': 'OnlineStore',
-              name: s.name,
-              url: pageUrl,
-              image: pageImg,
-              description: pageDesc,
-              currenciesAccepted: 'BRL',
-              paymentAccepted: 'Pix, Cartão de Crédito',
-              priceRange: '$$',
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: s.city || 'Itacaré',
-                addressCountry: 'BR',
-              },
-            };
-            html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${safeJsonLd(schemaStore)}</script>\n  </head>`);
-          }
+      if (cleanPath.startsWith('/loja/')) {
+        const sellerId = cleanPath.replace('/loja/', '').split('/')[0]?.split('?')[0];
+        if (!mongoose.isValidObjectId(sellerId)) {
+          html = html
+            .replace(/<title>.*?<\/title>/, '<title>Loja não encontrada | Itacaré TCG</title>')
+            .replace('</head>', '    <meta name="robots" content="noindex, follow" />\n  </head>');
+          res.status(404).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+          return res.send(html);
         }
+
+        const s = await Seller.findById(sellerId).lean();
+        if (!s) {
+          html = html
+            .replace(/<title>.*?<\/title>/, '<title>Loja não encontrada | Itacaré TCG</title>')
+            .replace('</head>', '    <meta name="robots" content="noindex, follow" />\n  </head>');
+          res.status(404).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+          return res.send(html);
+        }
+
+        const pageTitle = `Loja ${s.name} | Itacaré TCG`;
+        const pageDesc = s.bio || `Confira todos os cards e produtos da loja ${s.name} (${s.city}) no Itacaré TCG.`;
+        const pageImg = s.logoUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
+
+        html = html
+          .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
+          .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(pageTitle)}" />`)
+          .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(pageDesc)}" />`)
+          .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
+          .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(pageTitle)}" />`)
+          .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(pageDesc)}" />`)
+          .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`)
+          .replace(/<meta property="og:image" content=".*?" \/>/g, `<meta property="og:image" content="${escapeHtml(pageImg)}" />`);
+
+        const schemaStore = {
+          '@context': 'https://schema.org',
+          '@type': 'OnlineStore',
+          name: s.name,
+          url: pageUrl,
+          image: pageImg,
+          description: pageDesc,
+          currenciesAccepted: 'BRL',
+          paymentAccepted: 'Pix, Cartão de Crédito',
+          priceRange: '$$',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: s.city || 'Itacaré',
+            addressCountry: 'BR',
+          },
+        };
+        html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${safeJsonLd(schemaStore)}</script>\n  </head>`);
+
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+        return res.send(html);
       }
+
+      // Injeção de metadados específicos para páginas institucionais e catálogo
+      const staticMeta = STATIC_ROUTES_SEO[cleanPath];
+      if (staticMeta) {
+        html = html
+          .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(staticMeta.title)}</title>`)
+          .replace(/<meta name="title" content=".*?" \/>/, `<meta name="title" content="${escapeHtml(staticMeta.title)}" />`)
+          .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${escapeHtml(staticMeta.desc)}" />`)
+          .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${escapeHtml(staticMeta.title)}" />`)
+          .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${escapeHtml(staticMeta.desc)}" />`);
+      }
+
+      // Garante que a URL canônica e og:url SEMPRE correspondam à rota atual
+      html = html
+        .replace(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${pageUrl}" />`)
+        .replace(/<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${pageUrl}" />`);
 
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader('Content-Type', 'text/html; charset=UTF-8');

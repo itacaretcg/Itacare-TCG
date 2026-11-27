@@ -3,6 +3,8 @@ User-agent: *
 Allow: /
 Allow: /produtos
 Allow: /busca
+Allow: /leiloes
+Allow: /colecoes
 Allow: /loja/
 Allow: /sobre
 Allow: /entrega
@@ -16,6 +18,10 @@ Disallow: /vender/painel
 Disallow: /painel-vendedor
 Disallow: /notificacoes
 Disallow: /favoritos
+Disallow: /entrar
+Disallow: /cadastro
+Disallow: /esqueci-senha
+Disallow: /redefinir-senha/
 
 # Permitir indexadores de Busca com IA Generativa (ChatGPT, Perplexity)
 User-agent: OAI-SearchBot

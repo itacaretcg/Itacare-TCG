@@ -26,6 +26,13 @@ export default function PageTracker() {
 
     const vid = visitorId();
     api.analyticsHit(pathname, vid ?? undefined);
+
+    // Mantém a tag canônica no DOM sincronizada com a rota navegada no SPA
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical && typeof window !== 'undefined') {
+      const cleanPath = pathname === '/' ? '' : pathname;
+      canonical.href = `${window.location.origin}${cleanPath}`;
+    }
   }, [pathname]);
 
   return null;

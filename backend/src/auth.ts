@@ -8,7 +8,7 @@ import { recordRegistration } from './securitySentinel.js';
 import { config } from './config.js';
 import { isValidCnpj, isValidCpf, onlyDigits } from './cpf.js';
 import { mails } from './mail.js';
-import { User, type UserDoc } from './models.js';
+import { User, Seller, Product, type UserDoc } from './models.js';
 import { notify } from './notify.js';
 
 declare global {
@@ -91,6 +91,56 @@ export const requireAuth: RequestHandler = (req, res, next) => {
 export const requireAdmin: RequestHandler = (req, res, next) => {
   if (!req.currentUser) return res.status(401).json({ message: 'Faça login para continuar' });
   if (req.currentUser.role !== 'admin') return res.status(403).json({ message: 'Acesso restrito a administradores' });
+  next();
+};
+
+export async function getAuctioneerQualification(userId: unknown, role?: string) {
+  if (role === 'admin') {
+    return { isAuctioneer: true, isSeller: true, sellerProductCount: 25, sellerId: null, sellerName: 'Itacaré TCG Oficial' };
+  }
+  const seller = await Seller.findOne({ user: userId });
+  if (!seller) {
+    return { isAuctioneer: false, isSeller: false, sellerProductCount: 0, sellerId: null, sellerName: '' };
+  }
+  const count = await Product.countDocuments({ seller: seller._id, status: 'ativo' });
+  return {
+    isAuctioneer: count >= 25,
+    isSeller: true,
+    sellerProductCount: count,
+    sellerId: seller._id,
+    sellerName: seller.name,
+  };
+}
+
+export async function presentUser(user: UserDoc | null) {
+  if (!user) return null;
+  const qual = await getAuctioneerQualification(user._id, user.role);
+  const json = user.toJSON();
+  return {
+    ...json,
+    isAuctioneer: qual.isAuctioneer,
+    isSeller: qual.isSeller,
+    sellerProductCount: qual.sellerProductCount,
+  };
+}
+
+export const requireAuctioneer: RequestHandler = async (req, res, next) => {
+  if (!req.currentUser) return res.status(401).json({ message: 'Faça login para continuar' });
+  if (req.currentUser.role === 'admin') return next();
+
+  const seller = await Seller.findOne({ user: req.currentUser._id });
+  if (!seller) {
+    return res.status(403).json({ message: 'Apenas lojistas com loja ativa podem gerenciar leilões.' });
+  }
+  const activeCount = await Product.countDocuments({ seller: seller._id, status: 'ativo' });
+  if (activeCount < 25) {
+    return res.status(403).json({
+      message: `Para se tornar um Leiloeiro Oficial, você precisa ter no mínimo 25 produtos ativos cadastrados na sua loja (atualmente você possui ${activeCount}/25).`,
+      sellerProductCount: activeCount,
+      minRequired: 25,
+    });
+  }
+  (req as any).seller = seller;
   next();
 };
 
@@ -214,7 +264,7 @@ authRouter.post(
     startSession(res, user);
     void mails.userWelcome(user.name, user.email);
     void notify(user._id, { icon: '🎴', title: 'Bem-vindo ao Itacaré TCG!', body: 'Explore o catálogo e monte sua lista de desejos.', link: '/produtos' });
-    res.status(201).json({ user });
+    res.status(201).json({ user: await presentUser(user) });
   }),
 );
 
@@ -229,7 +279,7 @@ authRouter.post(
     if (!user || !ok) return res.status(401).json({ message: 'E-mail ou senha inválidos' });
     if (!user.active) return res.status(403).json({ message: 'Esta conta foi desativada.' });
     startSession(res, user);
-    res.json({ user });
+    res.json({ user: await presentUser(user) });
   }),
 );
 
@@ -238,8 +288,8 @@ authRouter.post('/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
-authRouter.get('/me', (req, res) => {
-  res.json({ user: req.currentUser ?? null });
+authRouter.get('/me', async (req, res) => {
+  res.json({ user: await presentUser(req.currentUser ?? null) });
 });
 
 authRouter.patch(
