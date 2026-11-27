@@ -141,11 +141,14 @@ function hashKey(text: string) {
 }
 
 export function notifyBackendError(message: string) {
-  // Ignora erros conhecidos que não indicam falha estrutural
+  // Ignora erros conhecidos que não indicam falha estrutural e warnings de runtime
   if (
     message.includes('ERR_HTTP_HEADERS_SENT') ||
     message.includes('ECONNRESET') ||
-    message.includes('client disconnected')
+    message.includes('client disconnected') ||
+    message.includes('[MONGOOSE] Warning') ||
+    message.includes('DeprecationWarning') ||
+    message.includes('ExperimentalWarning')
   ) {
     return;
   }

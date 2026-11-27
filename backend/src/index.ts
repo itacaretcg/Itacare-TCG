@@ -785,7 +785,7 @@ app.post(
     const updatedSeller = await Seller.findOneAndUpdate(
       { _id: seller._id, balanceAvailable: { $gte: amount } },
       { $inc: { balanceAvailable: -amount } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updatedSeller) {
       return res.status(400).json({ message: 'Saldo disponível insuficiente para este saque' });
@@ -1402,7 +1402,7 @@ app.post(
       const updated = await Product.findOneAndUpdate(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         stockSalePipeline(qty),
-        { new: true, updatePipeline: true },
+        { returnDocument: 'after', updatePipeline: true },
       ).populate('seller', 'name email userId city isOfficial pixKey');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
