@@ -32,32 +32,6 @@ export default function AuctionDetailPage() {
     );
   }
 
-  // Trava de Manutenção para usuários comuns
-  if (user?.role !== 'admin') {
-    return (
-      <section className="section" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="card" style={{ maxWidth: 560, padding: '40px 28px', textAlign: 'center', margin: '40px auto', borderRadius: 20, boxShadow: '0 8px 32px rgba(10,50,90,0.08)' }}>
-          <div style={{ fontSize: '3.5rem', marginBottom: 12 }}>🔨✨</div>
-          <span className="cond-tag" style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700, padding: '4px 12px', fontSize: '0.8rem', borderRadius: 8 }}>
-            🛠️ EM MANUTENÇÃO & DESENVOLVIMENTO
-          </span>
-          <h2 style={{ margin: '14px 0 8px', color: 'var(--ink)' }}>Sala de Leilão Itacaré TCG</h2>
-          <p className="muted" style={{ lineHeight: 1.6, fontSize: '0.95rem' }}>
-            A arena de leilões ao vivo está passando por ajustes de transmissão e novidades em proxy bidding. O acesso aos lotes está temporariamente reservado para testes da administração.
-          </p>
-          <div style={{ marginTop: 20, padding: '12px 16px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', fontSize: '0.84rem', color: 'var(--muted)' }}>
-            🔒 <strong>Acesso Restrito:</strong> Em breve a sala estará liberada para disputa pública de lances.
-          </div>
-          <div style={{ marginTop: 24 }}>
-            <Link to="/produtos" className="btn btn-blue" style={{ padding: '10px 22px' }}>
-              Voltar ao Catálogo de Cartas
-            </Link>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   const minNextBid = auction.minNextBid || auction.currentPrice + 2;
 
   const handleQuickAdd = (inc: number) => {
@@ -242,7 +216,7 @@ export default function AuctionDetailPage() {
                   <span className="auction-live-dot" /> AO VIVO
                 </span>
               ) : (
-                <span className="cond-tag">{auction.status === 'scheduled' ? '📅 Em Breve' : 'Encerrado'}</span>
+                <span className="cond-tag">{auction.status === 'scheduled' ? '📅 Agendado' : 'Encerrado'}</span>
               )}
               <span className="muted small">
                 {auction.totalBids} {auction.totalBids === 1 ? 'lance registrado' : 'lances registrados'}

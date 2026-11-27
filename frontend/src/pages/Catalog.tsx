@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, type CardType, type Condition, type Product, type ProductPage } from '../lib/api';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, CONDITION_LABEL, TOP_GAMES, EXTENDED_GAMES, type CardType, type Condition, type Product, type ProductPage, type PublicSeller } from '../lib/api';
 import ProductCard, { ProductRow } from '../components/ProductCard';
 import { ChevronDown, GridIcon, MenuIcon, SearchIcon, TagIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
@@ -37,6 +37,7 @@ export default function Catalog() {
   const [priceDraft, setPriceDraft] = useState({ min: '', max: '' });
   const [searchDraft, setSearchDraft] = useState('');
   const [facets, setFacets] = useState(EMPTY_FACETS);
+  const [sellers, setSellers] = useState<PublicSeller[]>([]);
   const [view, setView] = useState<View>('grid');
 
   const tcgScrollRef = useRef<HTMLDivElement>(null);
@@ -62,6 +63,7 @@ export default function Catalog() {
   const category = params.get('category') ?? '';
   const type = params.get('type') ?? '';
   const condition = params.get('condition') ?? '';
+  const seller = params.get('seller') ?? params.get('sellerId') ?? '';
   const sort = params.get('sort') ?? 'newest';
   const minPrice = params.get('minPrice') ?? '';
   const maxPrice = params.get('maxPrice') ?? '';
@@ -81,9 +83,15 @@ export default function Catalog() {
   }, [searchDraft]);
 
   useEffect(() => {
+    api.sellers()
+      .then((data) => setSellers(data || []))
+      .catch((err) => console.error('Erro ao buscar lojas:', err));
+  }, []);
+
+  useEffect(() => {
     setLoading(true);
     api
-      .products({ q, game, category, type, condition, sort, minPrice, maxPrice, page, limit: 24 })
+      .products({ q, game, category, type, condition, sellerId: seller, sort, minPrice, maxPrice, page, limit: 24 })
       .then((r) => {
         setProducts(r.items);
         setTotal(r.total);
@@ -93,7 +101,7 @@ export default function Catalog() {
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [q, game, category, type, condition, sort, minPrice, maxPrice, page]);
+  }, [q, game, category, type, condition, seller, sort, minPrice, maxPrice, page]);
 
   useEffect(() => {
     const el = tcgScrollRef.current;
@@ -139,8 +147,11 @@ export default function Catalog() {
 
   const applyPrice = () => setFilter({ minPrice: priceDraft.min, maxPrice: priceDraft.max });
 
+  const currentSeller = sellers.find((s) => s.id === seller);
+
   const activeFilters = [
     game && { key: 'game', label: `Jogo: ${[...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal / Multijogos' }].find((g) => g.id === game)?.label || game}` },
+    seller && { key: 'seller', label: `Loja: ${currentSeller ? currentSeller.name : 'Loja selecionada'}` },
     q && { key: 'q', label: `Busca: ${q}` },
     condition && { key: 'condition', label: CONDITION_LABEL[condition as Condition] },
     (minPrice || maxPrice) && { key: 'price', label: `R$ ${minPrice || '0'} – ${maxPrice || '∞'}` },
@@ -148,6 +159,7 @@ export default function Catalog() {
 
   const clearFilter = (key: string) => {
     if (key === 'price') return setFilter({ minPrice: '', maxPrice: '' });
+    if (key === 'seller') return setFilter({ seller: '', sellerId: '' });
     setFilter({ [key]: '' });
   };
 
@@ -255,6 +267,21 @@ export default function Catalog() {
         </label>
         <div className="catalog-controls">
           <label className="select-wrap">
+            <select
+              value={seller}
+              onChange={(e) => setFilter({ seller: e.target.value, sellerId: '' })}
+              aria-label="Filtrar por loja"
+            >
+              <option value="">Todas as lojas</option>
+              {sellers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.isOfficial ? '⭐ ' : '🏪 '}{s.name} {s.productCount !== undefined ? `(${s.productCount})` : ''}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <label className="select-wrap">
             <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
               <option value="">Qualquer condição</option>
               {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]} ({facets.condition[c] ?? 0})</option>)}
@@ -294,6 +321,16 @@ export default function Catalog() {
             {activeFilters.map((f) => (
               <button key={f.key} className="chip" onClick={() => clearFilter(f.key)}>{f.label} ✕</button>
             ))}
+            {currentSeller && (
+              <Link
+                to={`/loja/${currentSeller.id}`}
+                className="chip"
+                style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0369a1', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                title="Acessar vitrine completa desta loja"
+              >
+                🏪 Ver vitrine da loja ↗
+              </Link>
+            )}
             <button className="chip chip-clear" onClick={() => setParams({})}>Limpar tudo</button>
           </div>
         )}

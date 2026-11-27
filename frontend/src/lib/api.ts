@@ -499,6 +499,16 @@ export interface AdminSeller {
   logoUrl: string;
 }
 
+export interface PublicSeller {
+  id: string;
+  name: string;
+  city?: string;
+  state?: string;
+  isOfficial?: boolean;
+  logoUrl?: string;
+  productCount?: number;
+}
+
 export interface Seller {
   id: string;
   name: string;
@@ -1140,6 +1150,7 @@ export const api = {
     request<DeliveryQuote>('/delivery/quote', { method: 'POST', body: JSON.stringify({ deliveryId, zip, items }) }),
 
   // Vendedores / loja
+  sellers: () => request<PublicSeller[]>('/sellers'),
   registerSeller: (data: { city: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),

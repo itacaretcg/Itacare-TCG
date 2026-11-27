@@ -6320,13 +6320,15 @@ tr.empty-row td,
   justify-content: center;
 }
 .auction-lugia-art {
-  width: 160px;
-  height: 160px;
+  width: 140px;
+  height: 140px;
   object-fit: cover;
-  border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 14px 28px rgba(0, 30, 80, 0.35);
+  object-position: center;
+  border-radius: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(0, 30, 80, 0.3);
   animation: floaty 5s ease-in-out infinite;
+  background: rgba(255, 255, 255, 0.15);
 }
 @media (max-width: 720px) {
   .auction-hero-box {
@@ -6339,27 +6341,79 @@ tr.empty-row td,
     margin: 0 auto;
   }
   .auction-lugia-art {
-    width: 120px;
-    height: 120px;
+    width: 110px;
+    height: 110px;
+    border-radius: 16px;
   }
+}
+.auction-nav-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 28px;
+  width: 100%;
+}
+.auction-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+.auction-nav-row .chip {
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 999px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+.auction-nav-row .chip:hover {
+  transform: translateY(-2px);
+  background: #f0f7ff;
+  border-color: #93c5fd;
+  color: var(--blue);
+  box-shadow: 0 4px 12px rgba(11, 111, 214, 0.15);
+}
+.auction-nav-row .chip.on {
+  background: var(--blue) !important;
+  border-color: var(--blue) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 10px rgba(11, 111, 214, 0.25);
+}
+.auction-nav-row .chip.on:hover {
+  transform: translateY(-2px);
+  background: var(--blue-dark) !important;
+  border-color: var(--blue-dark) !important;
+  box-shadow: 0 6px 16px rgba(11, 111, 214, 0.35);
+  color: #fff !important;
+}
+.auction-nav-row .chip:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(11, 111, 214, 0.1);
 }
 .auction-tcg-select {
   background: #fff;
-  border: 2px solid #d5e3ee;
-  border-radius: 12px;
-  padding: 8px 14px;
-  font-size: 0.85rem;
+  border: 1.5px solid #d5e3ee;
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--ink);
   cursor: pointer;
   outline: none;
-  transition: all 0.2s ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   min-width: 190px;
   box-shadow: 0 2px 6px rgba(10, 74, 168, 0.04);
 }
 .auction-tcg-select:hover, .auction-tcg-select:focus {
+  transform: translateY(-2px);
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(11, 111, 214, 0.12);
+  box-shadow: 0 4px 14px rgba(11, 111, 214, 0.18);
 }
 .auction-live-tag {
   display: inline-flex;

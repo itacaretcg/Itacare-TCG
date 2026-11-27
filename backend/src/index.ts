@@ -314,7 +314,8 @@ app.get(
         $or: [{ setName: sn }, { setName: stripped }, { setName: `ME: ${stripped}` }],
       });
     }
-    if (q.sellerId && mongoose.isValidObjectId(q.sellerId)) andClauses.push({ seller: q.sellerId });
+    const targetSeller = q.sellerId || q.seller;
+    if (targetSeller && mongoose.isValidObjectId(targetSeller)) andClauses.push({ seller: targetSeller });
 
     if (q.game) {
       const g = String(q.game);
@@ -638,6 +639,30 @@ app.post(
     void mails.sellerWelcome(seller.name, seller.email);
     void notify(user._id, { icon: '🏪', title: 'Sua loja está no ar!', body: 'Agora você já pode anunciar seus cards.', link: '/vender/painel' });
     res.status(201).json(seller);
+  }),
+);
+
+// Listagem pública de vendedores para filtros e vitrines
+app.get(
+  '/api/sellers',
+  wrap(async (_req, res) => {
+    const sellers = await Seller.find().select('_id name city state isOfficial logoUrl').sort({ isOfficial: -1, name: 1 }).lean();
+    const counts = await Product.aggregate<{ _id: any; count: number }>([
+      { $match: { status: 'ativo' } },
+      { $group: { _id: '$seller', count: { $sum: 1 } } },
+    ]);
+    const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
+    res.json(
+      sellers.map((s) => ({
+        id: String(s._id),
+        name: s.name,
+        city: s.city || '',
+        state: s.state || '',
+        isOfficial: Boolean(s.isOfficial),
+        logoUrl: s.logoUrl || '',
+        productCount: countMap.get(String(s._id)) ?? 0,
+      })),
+    );
   }),
 );
 
