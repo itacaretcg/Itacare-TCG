@@ -3295,7 +3295,7 @@ async function main() {
   scheduleCommissionSafetyNet();
   startAuctionWorker();
 
-  // Registro de metadados de deploy no boot da VPS (rastreabilidade sem flood de notificações)
+  // Registro de metadados de deploy no boot da VPS (rastreabilidade sem flood; Deploy Sentinel centralizado)
   if (config.isProd || process.env.NODE_ENV === 'production') {
     try {
       let commit = process.env.GIT_COMMIT || '';
