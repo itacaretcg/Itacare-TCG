@@ -132,6 +132,7 @@ export async function notifyDev(
 /* ---------- erros do backend (agrupados) ---------- */
 
 const ERROR_COOLDOWN_MS = 15 * 60_000;
+const WARNING_COOLDOWN_MS = 24 * 60 * 60_000; // 24h para avisos de depreciação/runtime
 const errorState = new Map<string, { count: number; notifiedAt: number }>();
 
 function hashKey(text: string) {
@@ -141,40 +142,54 @@ function hashKey(text: string) {
 }
 
 export function notifyBackendError(message: string) {
-  // Ignora erros conhecidos que não indicam falha estrutural e warnings de runtime
+  // Ignora ruídos normais de desconexão de cliente
   if (
     message.includes('ERR_HTTP_HEADERS_SENT') ||
     message.includes('ECONNRESET') ||
-    message.includes('client disconnected') ||
-    message.includes('[MONGOOSE] Warning') ||
-    message.includes('DeprecationWarning') ||
-    message.includes('ExperimentalWarning')
+    message.includes('client disconnected')
   ) {
     return;
   }
+
+  const isWarning =
+    message.includes('[MONGOOSE] Warning') ||
+    message.includes('DeprecationWarning') ||
+    message.includes('ExperimentalWarning') ||
+    message.startsWith('Warning:');
+
+  const cooldown = isWarning ? WARNING_COOLDOWN_MS : ERROR_COOLDOWN_MS;
 
   // Agrupa pela primeira linha sem números (ids/timestamps mudam a cada ocorrência)
   const normalized = message
     .split('\n')[0]!
     .replace(/[0-9]+/g, '#')
     .slice(0, 200);
-  const key = hashKey(normalized);
+  const key = (isWarning ? 'warn:' : 'err:') + hashKey(normalized);
   const state = errorState.get(key) ?? { count: 0, notifiedAt: 0 };
   state.count += 1;
 
-  if (Date.now() - state.notifiedAt < ERROR_COOLDOWN_MS) {
+  if (Date.now() - state.notifiedAt < cooldown) {
     errorState.set(key, state);
     return;
   }
   const countText =
     state.count > 1
-      ? ` (${state.count}x nos últimos ${ERROR_COOLDOWN_MS / 60000}min)`
+      ? ` (${state.count}x no período)`
       : '';
-  void notifyDev(
-    `🔴 <b>Erro no backend — ${APP}</b>${countText}\n\n❌ ${message.slice(0, 300)}\n⏰ ${now()}`,
-    undefined,
-    'infra',
-  );
+
+  if (isWarning) {
+    void notifyDev(
+      `🟡 <b>Aviso de Runtime / Depreciação — ${APP}</b>${countText}\n\n⚠️ ${message.slice(0, 300)}\n⏰ ${now()}`,
+      undefined,
+      'infra',
+    );
+  } else {
+    void notifyDev(
+      `🔴 <b>Erro no backend — ${APP}</b>${countText}\n\n❌ ${message.slice(0, 300)}\n⏰ ${now()}`,
+      undefined,
+      'infra',
+    );
+  }
   state.count = 0;
   state.notifiedAt = Date.now();
   errorState.set(key, state);
