@@ -751,18 +751,13 @@ adminAuctionRouter.delete('/:id', requireAuctioneer, async (req: Request, res: R
 });
 
 /**
- * Auditoria completa de lances (valores reais de maxBid, IPs e UAs)
+ * Auditoria completa de lances (valores reais de maxBid, IPs e UAs) - Apenas Admin
  */
-adminAuctionRouter.get('/:id/audit', requireAuctioneer, async (req: Request, res: Response) => {
+adminAuctionRouter.get('/:id/audit', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const user = req.currentUser!;
     const auction = await Auction.findById(req.params.id).lean();
     if (!auction) {
       return res.status(404).json({ message: 'Leilão não encontrado' });
-    }
-
-    if (user.role !== 'admin' && auction.createdBy.toString() !== user._id.toString()) {
-      return res.status(403).json({ message: 'Você só pode auditar leilões criados por você.' });
     }
 
     const bids = await Bid.find({ auctionId: auction._id })

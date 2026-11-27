@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
 import {
   fetchAuctions,
   fetchAdminAuctions,
@@ -35,6 +36,9 @@ function getGameLabel(gameId?: string) {
 }
 
 export default function AdminAuctionsSection() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
   // Aba ativa na seção de leilões: 'auctions' (Lotes em Leilão), 'spoilers' (Spoilers) ou 'audit' (Auditoria)
   const [adminTab, setAdminTab] = useState<'auctions' | 'spoilers' | 'audit'>('auctions');
 
@@ -517,19 +521,22 @@ export default function AdminAuctionsSection() {
           >
             🔥 Spoilers & Próximas Atrações ({spoilers.length})
           </button>
-          <button
-            type="button"
-            className={`chip ${adminTab === 'audit' ? 'on' : ''}`}
-            onClick={() => {
-              setAdminTab('audit');
-              if (!selectedAuditAuctionId && auctions.length > 0) {
-                handleLoadAuditForAuction(auctions[0].id);
-              }
-            }}
-            style={{ fontSize: '0.92rem', padding: '8px 18px', fontWeight: 700 }}
-          >
-            🔍 Auditoria de Lances
-          </button>
+          {/* Aba de Auditoria disponível EXCLUSIVAMENTE para o Administrador da plataforma */}
+          {isAdmin && (
+            <button
+              type="button"
+              className={`chip ${adminTab === 'audit' ? 'on' : ''}`}
+              onClick={() => {
+                setAdminTab('audit');
+                if (!selectedAuditAuctionId && auctions.length > 0) {
+                  handleLoadAuditForAuction(auctions[0].id);
+                }
+              }}
+              style={{ fontSize: '0.92rem', padding: '8px 18px', fontWeight: 700 }}
+            >
+              🔍 Auditoria de Lances
+            </button>
+          )}
         </div>
 
         {/* Botão de ação (+ Novo Leilão / + Novo Spoiler) rigorosamente centralizado */}
@@ -562,9 +569,13 @@ export default function AdminAuctionsSection() {
       {adminTab === 'auctions' && (
         <section className="panel">
           <header className="panel-head" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 20px 12px' }}>
-            <h3 style={{ margin: 0, textAlign: 'center' }}>🔨 Lotes Cadastrados ({auctions.length})</h3>
+            <h3 style={{ margin: 0, textAlign: 'center' }}>
+              {isAdmin ? `🔨 Lotes de Leilão da Plataforma (${auctions.length})` : `🔨 Meus Lotes de Leilão (${auctions.length})`}
+            </h3>
             <p className="muted small" style={{ margin: '4px auto 0', textAlign: 'center', maxWidth: 640 }}>
-              Auto-refresh ativo a cada 6s. Motor de Proxy Bidding e condução 100% autônoma pelo site.
+              {isAdmin
+                ? 'Controle geral de lotes ao vivo, agendados e encerrados em todas as lojas da plataforma.'
+                : 'Gerencie os lotes criados pela sua loja. A taxa da plataforma é de 5% sobre os arremates.'}
             </p>
           </header>
 
@@ -735,16 +746,18 @@ export default function AdminAuctionsSection() {
                         >
                           Ver Sala
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenAudit(auc.id)}
-                          className="table-btn"
-                          title="Abrir Auditoria de Lances deste lote"
-                          aria-label="Auditoria"
-                          style={{ marginRight: 4, padding: '3px 8px' }}
-                        >
-                          🔍
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAudit(auc.id)}
+                            className="table-btn"
+                            title="Abrir Auditoria de Lances deste lote"
+                            aria-label="Auditoria"
+                            style={{ marginRight: 4, padding: '3px 8px' }}
+                          >
+                            🔍
+                          </button>
+                        )}
                         {auc.status !== 'cancelled' && (
                           <button
                             type="button"
@@ -793,9 +806,13 @@ export default function AdminAuctionsSection() {
       {adminTab === 'spoilers' && (
         <section className="panel">
           <header className="panel-head" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 20px 12px' }}>
-            <h3 style={{ margin: 0, textAlign: 'center' }}>🔥 Spoilers de Próximos Leilões ({spoilers.length})</h3>
+            <h3 style={{ margin: 0, textAlign: 'center' }}>
+              {isAdmin ? `🔥 Spoilers de Próximos Leilões (${spoilers.length})` : `🔥 Meus Spoilers de Próximos Leilões (${spoilers.length})`}
+            </h3>
             <p className="muted small" style={{ margin: '4px auto 0', textAlign: 'center', maxWidth: 640 }}>
-              Cartas raras e expansões preparadas para atiçar os colecionadores antes do leilão oficial.
+              {isAdmin
+                ? 'Cartas raras e expansões preparadas para atiçar os colecionadores antes do leilão oficial.'
+                : 'Cartas raras da sua loja preparadas para atiçar os colecionadores antes de entrar em leilão.'}
             </p>
           </header>
 
@@ -1031,8 +1048,8 @@ export default function AdminAuctionsSection() {
             <ModalHero
               titleId="create-auction-modal-title"
               tone="gold"
-              title="Novo Leilão Oficial"
-              subtitle="Cadastre um lote exclusivo de cartas raras para ser disputado ao vivo pelos clientes no site."
+              title={isAdmin ? "Novo Leilão Oficial" : "Novo Lote de Leilão da Minha Loja"}
+              subtitle={isAdmin ? "Cadastre um lote exclusivo de cartas raras para ser disputado ao vivo pelos clientes no site." : "Cadastre uma carta rara da sua loja para ser disputada ao vivo pelos clientes no site."}
               icon={<PackagePlusIcon />}
             />
 
