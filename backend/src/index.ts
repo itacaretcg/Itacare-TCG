@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
-import { installErrorAlerts, notifyDeploy } from './devAlert.js';
+import { installErrorAlerts } from './devAlert.js';
 
 installErrorAlerts();
 import {
@@ -3295,7 +3295,7 @@ async function main() {
   scheduleCommissionSafetyNet();
   startAuctionWorker();
 
-  // Notificação de deploy no boot da VPS (WhatsApp Infra + Telegram Dev + Chefe LID)
+  // Registro de metadados de deploy no boot da VPS (rastreabilidade sem flood de notificações)
   if (config.isProd || process.env.NODE_ENV === 'production') {
     try {
       let commit = process.env.GIT_COMMIT || '';
@@ -3309,21 +3309,16 @@ async function main() {
       if (mongoose.connection.readyState === 1) {
         const col = mongoose.connection.db?.collection('deploy_meta');
         if (col) {
-          const last = await col.findOne({ _id: 'last_deploy' as any });
           const now = Date.now();
-          const twoHours = 2 * 60 * 60 * 1000;
-          if (!last || last.commit !== commit || now - (last.timestamp || 0) > twoHours) {
-            await col.updateOne(
-              { _id: 'last_deploy' as any },
-              { $set: { commit, branch, timestamp: now } },
-              { upsert: true },
-            );
-            await notifyDeploy({ commit: commit || 'vps-live', branch, status: 'live' });
-          }
+          await col.updateOne(
+            { _id: 'last_deploy' as any },
+            { $set: { commit, branch, timestamp: now } },
+            { upsert: true },
+          );
         }
       }
     } catch (err) {
-      console.warn('[boot] Falha ao despachar notificação de deploy:', err);
+      console.warn('[boot] Falha ao registrar metadados de deploy:', err);
     }
   }
 
