@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import AdminAuctionsSection from '../components/AdminAuctionsSection';
+import SellerAuctionsSection from '../components/SellerAuctionsSection';
 
 export default function AuctionManagerPage() {
   const { user } = useAuth();
@@ -147,22 +148,27 @@ export default function AuctionManagerPage() {
       >
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--text-color, #1e293b)' }}>
-            🔨 Painel de Leilões & Spoilers
+            🔨 {user?.role === 'admin' ? 'Painel Geral de Leilões & Spoilers' : 'Meu Painel de Leiloeiro Oficial'}
           </h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted, #64748b)', fontSize: '0.9rem' }}>
             {user?.role === 'admin'
-              ? 'Gestão geral de todos os lotes, spoilers e lances da plataforma.'
-              : `Bem-vindo, Leiloeiro Oficial! Gerencie seus lotes e spoilers (taxa de 5% sobre lotes arrematados).`}
+              ? 'Visão administrativa geral de todos os lotes, spoilers e lances da plataforma.'
+              : 'Gerencie exclusivamente os lotes e spoilers da sua loja (taxa de 5% sobre lotes arrematados).'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
+          {user?.role === 'admin' && (
+            <Link to="/admin?tab=leiloes" className="btn btn-secondary" style={{ borderRadius: 8, fontSize: '0.875rem' }}>
+              Painel Admin Master
+            </Link>
+          )}
           <Link to="/leiloes" className="btn btn-outline" style={{ borderRadius: 8, fontSize: '0.875rem' }}>
             Ver Catálogo de Leilões
           </Link>
         </div>
       </header>
 
-      <AdminAuctionsSection />
+      {user?.role === 'admin' ? <AdminAuctionsSection /> : <SellerAuctionsSection />}
     </div>
   );
 }

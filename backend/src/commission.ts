@@ -9,8 +9,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export const FEE_CATEGORIES: Category[] = ['booster', 'box', 'acessorio', 'deck', 'set'];
 export const isFeeCategory = (c: Category) => (FEE_CATEGORIES as string[]).includes(c);
 
-// Limite mensal de cadastro de produtos/single cards para lojistas comuns (100 por mês)
-export const MONTHLY_SELLER_PRODUCT_LIMIT = 100;
+// Limite mensal de cadastro de produtos/single cards para lojistas comuns (10 por mês)
+export const MONTHLY_SELLER_PRODUCT_LIMIT = 10;
 
 /** Comissão decrescente por volume (unidades de produto lacrado/deck já entregues, soma
  * vitalícia do vendedor) — mesmo modelo usado por LigaSegura/MyPcards: começa em 10%, cai

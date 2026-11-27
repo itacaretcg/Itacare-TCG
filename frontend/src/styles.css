@@ -1144,11 +1144,11 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .view-toggle { display: flex; gap: 2px; border: 1px solid #dfe6ec; border-radius: 10px; padding: 2px; flex: none; }
 .view-toggle button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--muted); }
 .view-toggle button.on { background: var(--blue); color: #fff; }
-.catalog-bar { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin-top: 24px; width: 100%; }
+.catalog-bar { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin: 24px auto 0; width: 100%; max-width: 1050px; text-align: center; }
 .result-count { margin: 0; }
-.catalog-controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; margin: 0 auto; }
-.catalog-bar + .catalog-bar { margin-top: 10px; flex-direction: row; justify-content: center; text-align: center; }
-.catalog-bar + .catalog-bar .chip-row { margin: 0; justify-content: center; }
+.catalog-controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; margin: 0 auto; text-align: center; }
+.catalog-bar + .catalog-bar { margin: 12px auto 0; flex-direction: row; justify-content: center; align-items: center; text-align: center; flex-wrap: wrap; gap: 10px; width: 100%; }
+.catalog-bar + .catalog-bar .chip-row { margin: 0; justify-content: center; align-items: center; }
 .select-wrap { position: relative; display: inline-flex; align-items: center; }
 .select-wrap select { appearance: none; padding-right: 30px; }
 .select-wrap svg { position: absolute; right: 10px; pointer-events: none; color: var(--muted); font-size: 0.85rem; }
@@ -6325,10 +6325,15 @@ tr.empty-row td,
   object-fit: cover;
   object-position: center;
   border-radius: 20px;
-  border: 3px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 12px 28px rgba(0, 30, 80, 0.3);
-  animation: floaty 5s ease-in-out infinite;
-  background: rgba(255, 255, 255, 0.15);
+  border: 3.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14px 32px rgba(0, 30, 80, 0.35);
+  animation: floaty 4.5s ease-in-out infinite;
+  background: rgba(255, 255, 255, 0.2);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.auction-lugia-art:hover {
+  transform: scale(1.05) rotate(-1deg);
+  box-shadow: 0 18px 40px rgba(0, 30, 80, 0.45);
 }
 @media (max-width: 720px) {
   .auction-hero-box {
@@ -6351,69 +6356,81 @@ tr.empty-row td,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  margin: 0 auto 28px;
+  gap: 14px;
+  margin: 0 auto 32px;
   width: 100%;
+  text-align: center;
 }
 .auction-nav-row {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  text-align: center;
 }
 .auction-nav-row .chip {
-  padding: 8px 18px;
-  font-size: 0.88rem;
-  font-weight: 600;
+  padding: 9px 20px;
+  font-size: 0.9rem;
+  font-weight: 700;
   cursor: pointer;
   border-radius: 999px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  color: var(--text-color, #334155);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .auction-nav-row .chip:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px) scale(1.02);
   background: #f0f7ff;
-  border-color: #93c5fd;
-  color: var(--blue);
-  box-shadow: 0 4px 12px rgba(11, 111, 214, 0.15);
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
 }
 .auction-nav-row .chip.on {
-  background: var(--blue) !important;
-  border-color: var(--blue) !important;
-  color: #fff !important;
-  box-shadow: 0 3px 10px rgba(11, 111, 214, 0.25);
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
 }
 .auction-nav-row .chip.on:hover {
-  transform: translateY(-2px);
-  background: var(--blue-dark) !important;
-  border-color: var(--blue-dark) !important;
-  box-shadow: 0 6px 16px rgba(11, 111, 214, 0.35);
-  color: #fff !important;
+  transform: translateY(-3px) scale(1.02);
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%) !important;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.45);
+  color: #ffffff !important;
 }
 .auction-nav-row .chip:active {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.99);
   box-shadow: 0 2px 6px rgba(11, 111, 214, 0.1);
 }
 .auction-tcg-select {
-  background: #fff;
-  border: 1.5px solid #d5e3ee;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
   border-radius: 999px;
-  padding: 8px 18px;
-  font-size: 0.88rem;
+  padding: 9px 20px;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--ink);
   cursor: pointer;
   outline: none;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  min-width: 190px;
-  box-shadow: 0 2px 6px rgba(10, 74, 168, 0.04);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 200px;
 }
 .auction-tcg-select:hover, .auction-tcg-select:focus {
-  transform: translateY(-2px);
-  border-color: var(--blue);
-  box-shadow: 0 4px 14px rgba(11, 111, 214, 0.18);
+  transform: translateY(-3px) scale(1.02);
+  border-color: #3b82f6;
+  background: #f0f7ff;
+  color: #1d4ed8;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
 }
 .auction-live-tag {
   display: inline-flex;

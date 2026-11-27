@@ -229,3 +229,118 @@ export async function deleteAdminAuctionSpoiler(id: string): Promise<{ message: 
     method: 'DELETE',
   });
 }
+
+// ==========================================
+// MÉTODOS DO PAINEL DO LOJISTA (/seller/auctions)
+// ISOLAMENTO TOTAL: LOJISTA SÓ CONSOME SEUS PRÓPRIOS DADOS
+// ==========================================
+
+export async function fetchSellerAuctions(params?: {
+  status?: string;
+  page?: number;
+  limit?: number;
+}): Promise<AuctionListResponse> {
+  const usp = new URLSearchParams();
+  if (params?.status && params.status !== 'all') usp.set('status', params.status);
+  if (params?.page) usp.set('page', String(params.page));
+  if (params?.limit) usp.set('limit', String(params.limit));
+
+  const query = usp.toString() ? `?${usp.toString()}` : '';
+  return apiRequest<AuctionListResponse>(`/seller/auctions${query}`);
+}
+
+export async function createSellerAuction(data: {
+  title: string;
+  description?: string;
+  cardId?: string;
+  game: string;
+  setName?: string;
+  rarity?: string;
+  condition: string;
+  photos: string[];
+  startingPrice: number;
+  startTime: string;
+  endTime: string;
+  antiSnipingSeconds?: number;
+  paymentWindowHours?: number;
+  startImmediately?: boolean;
+}): Promise<{ auction: PublicAuction }> {
+  return apiRequest<{ auction: PublicAuction }>('/seller/auctions', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateSellerAuction(id: string, data: {
+  title?: string;
+  description?: string;
+  game?: string;
+  setName?: string;
+  rarity?: string;
+  condition?: string;
+  photos?: string[];
+  startingPrice?: number;
+  endTime?: string;
+  paymentWindowHours?: number;
+}): Promise<{ message: string; auction: PublicAuction }> {
+  return apiRequest<{ message: string; auction: PublicAuction }>(`/seller/auctions/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function activateSellerAuction(id: string): Promise<{ message: string; auction: PublicAuction }> {
+  return apiRequest<{ message: string; auction: PublicAuction }>(`/seller/auctions/${id}/activate`, {
+    method: 'POST',
+  });
+}
+
+export async function cancelSellerAuction(id: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/seller/auctions/${id}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function deleteSellerAuction(id: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/seller/auctions/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function fetchSellerAuctionSpoilers(): Promise<{ spoilers: PublicAuctionSpoiler[] }> {
+  return apiRequest<{ spoilers: PublicAuctionSpoiler[] }>('/seller/auctions/spoilers');
+}
+
+export async function createSellerAuctionSpoiler(data: {
+  title: string;
+  imageUrl: string;
+  setName: string;
+  game: string;
+  description?: string;
+  estimatedDate?: string;
+}): Promise<{ message: string; spoiler: PublicAuctionSpoiler }> {
+  return apiRequest<{ message: string; spoiler: PublicAuctionSpoiler }>('/seller/auctions/spoilers', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateSellerAuctionSpoiler(id: string, data: {
+  title?: string;
+  imageUrl?: string;
+  setName?: string;
+  game?: string;
+  description?: string;
+  estimatedDate?: string;
+}): Promise<{ message: string; spoiler: PublicAuctionSpoiler }> {
+  return apiRequest<{ message: string; spoiler: PublicAuctionSpoiler }>(`/seller/auctions/spoilers/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteSellerAuctionSpoiler(id: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/seller/auctions/spoilers/${id}`, {
+    method: 'DELETE',
+  });
+}

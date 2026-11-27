@@ -212,16 +212,16 @@ export default function AuctionsPage() {
         </div>
       </div>
 
-      {/* Controles de Filtros e Abas Centralizados em Duas Fileiras */}
+      {/* Controles de Filtros e Abas Rigorosamente Centralizados em DUAS Fileiras */}
       <div className="auction-nav-cluster">
-        {/* Fileira 1: Modos e Status do Leilão */}
+        {/* Fileira 1: Modos e Status da Vitrine de Leilões (Sem botão "Em Breve") */}
         <div className="auction-nav-row">
           <button
             type="button"
             className={`chip ${mainTab === 'auctions' && statusTab === 'all' ? 'on' : ''}`}
             onClick={() => { setMainTab('auctions'); setStatusTab('all'); }}
           >
-            🔨 Lotes em Leilão {auctions.length > 0 && <span style={{ opacity: 0.85, marginLeft: 4 }}>({auctions.length})</span>}
+            🔨 Todos os Lotes {auctions.length > 0 && <span style={{ opacity: 0.85, marginLeft: 4 }}>({auctions.length})</span>}
           </button>
           <button
             type="button"
@@ -229,13 +229,6 @@ export default function AuctionsPage() {
             onClick={() => { setMainTab('auctions'); setStatusTab('active'); }}
           >
             🔴 Ao Vivo
-          </button>
-          <button
-            type="button"
-            className={`chip ${mainTab === 'auctions' && statusTab === 'scheduled' ? 'on' : ''}`}
-            onClick={() => { setMainTab('auctions'); setStatusTab('scheduled'); }}
-          >
-            📅 Agendados
           </button>
           <button
             type="button"
@@ -249,7 +242,7 @@ export default function AuctionsPage() {
             className={`chip ${mainTab === 'spoilers' ? 'on' : ''}`}
             onClick={() => setMainTab('spoilers')}
           >
-            ✨ Spoilers & Próximas Atrações {spoilers.length > 0 && <span style={{ opacity: 0.8, marginLeft: 4 }}>({spoilers.length})</span>}
+            🔥 Spoilers & Próximas Atrações {spoilers.length > 0 && <span style={{ opacity: 0.8, marginLeft: 4 }}>({spoilers.length})</span>}
           </button>
         </div>
 
@@ -260,7 +253,7 @@ export default function AuctionsPage() {
             className={`chip ${gameFilter === 'all' ? 'on' : ''}`}
             onClick={() => setGameFilter('all')}
           >
-            Todos
+            Todos os TCGs
           </button>
           <button
             type="button"

@@ -72,7 +72,7 @@ import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEn
 import { computeOverallStars, recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
-import { auctionRouter, adminAuctionRouter } from './auctionRoutes.js';
+import { auctionRouter, adminAuctionRouter, sellerAuctionRouter } from './auctionRoutes.js';
 import { startAuctionWorker } from './auctionWorker.js';
 
 const app = express();
@@ -143,6 +143,7 @@ app.use('/api/notifications', notificationsRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/auctions', auctionRouter);
 app.use('/api/admin/auctions', adminAuctionRouter);
+app.use('/api/seller/auctions', sellerAuctionRouter);
 
 app.post('/api/internal/security/quarantine', async (req, res) => {
   const authHeader = req.headers.authorization;

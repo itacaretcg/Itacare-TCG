@@ -39,7 +39,7 @@ describe('Commission Logic & Tiers', () => {
     assert.equal(tier250.nextRate, null);
   });
 
-  it('deve ter limite mensal padrao de 100 produtos para lojistas comuns', () => {
-    assert.equal(MONTHLY_SELLER_PRODUCT_LIMIT, 100);
+  it('deve ter limite mensal padrao de 10 produtos para lojistas comuns', () => {
+    assert.equal(MONTHLY_SELLER_PRODUCT_LIMIT, 10);
   });
 });
