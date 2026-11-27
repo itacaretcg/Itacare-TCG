@@ -157,11 +157,6 @@ export default function AuctionManagerPage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          {user?.role === 'admin' && (
-            <Link to="/admin?tab=leiloes" className="btn btn-secondary" style={{ borderRadius: 8, fontSize: '0.875rem' }}>
-              Painel Admin Master
-            </Link>
-          )}
           <Link to="/leiloes" className="btn btn-outline" style={{ borderRadius: 8, fontSize: '0.875rem' }}>
             Ver Catálogo de Leilões
           </Link>
