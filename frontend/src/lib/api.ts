@@ -1176,6 +1176,7 @@ export const api = {
   updateSellerLogo: (logoUrl: string) =>
     request<Seller>('/sellers/me/logo', { method: 'PATCH', body: JSON.stringify({ logoUrl }) }),
   mySellerCommission: () => request<SellerCommission>('/sellers/me/commission'),
+  myMonthlyQuota: () => request<{ isExempt: boolean; count: number; limit: number; remaining: number }>('/sellers/me/monthly-quota'),
   requestWithdrawal: (amount: number) =>
     request<WithdrawalRequest>('/sellers/me/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) }),
   myWithdrawals: () => request<WithdrawalRequest[]>('/sellers/me/withdrawals'),

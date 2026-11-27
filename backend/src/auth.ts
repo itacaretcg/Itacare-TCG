@@ -98,7 +98,7 @@ export async function getAuctioneerQualification(userId: unknown, role?: string)
   if (role === 'admin') {
     return { isAuctioneer: true, isSeller: true, sellerProductCount: 25, sellerId: null, sellerName: 'Itacaré TCG Oficial' };
   }
-  const seller = await Seller.findOne({ user: userId });
+  const seller: any = await Seller.findOne({ userId: userId as any });
   if (!seller) {
     return { isAuctioneer: false, isSeller: false, sellerProductCount: 0, sellerId: null, sellerName: '' };
   }
@@ -128,7 +128,7 @@ export const requireAuctioneer: RequestHandler = async (req, res, next) => {
   if (!req.currentUser) return res.status(401).json({ message: 'Faça login para continuar' });
   if (req.currentUser.role === 'admin') return next();
 
-  const seller = await Seller.findOne({ user: req.currentUser._id });
+  const seller: any = await Seller.findOne({ userId: req.currentUser._id as any });
   if (!seller) {
     return res.status(403).json({ message: 'Apenas lojistas com loja ativa podem gerenciar leilões.' });
   }

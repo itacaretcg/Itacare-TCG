@@ -38,6 +38,7 @@ import {
   maybeShipOrder,
   releaseDeliveredOrderGroups,
   releaseOverdueOrders,
+  MONTHLY_SELLER_PRODUCT_LIMIT,
 } from './commission.js';
 import { config } from './config.js';
 import { buildOffersFilter } from './offersFilter.js';
@@ -745,6 +746,24 @@ app.get(
   }),
 );
 
+// Cota mensal de anúncios/produtos do vendedor (máx 100/mês para lojistas comuns)
+app.get(
+  '/api/sellers/me/monthly-quota',
+  requireAuth,
+  wrap(async (req, res) => {
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
+    const isExempt = Boolean(seller.isOfficial || req.currentUser?.role === 'admin');
+    const monthly = await getMonthlyProductCount(seller._id);
+    res.json({
+      isExempt,
+      count: monthly.count,
+      limit: monthly.limit,
+      remaining: isExempt ? 999999 : monthly.remaining,
+    });
+  }),
+);
+
 const withdrawalSchema = z.object({ amount: z.number().positive().max(1_000_000) });
 
 // Saque manual (mesmo modelo da LigaSegura): reserva o valor na hora (sai do saldo disponível)
@@ -1039,7 +1058,21 @@ app.get(
   }),
 );
 
-const ownSeller = async (req: Request) => Seller.findOne({ userId: req.currentUser!._id });
+const ownSeller = async (req: Request) => Seller.findOne({ userId: req.currentUser!._id as any });
+
+export async function getMonthlyProductCount(sellerId: any): Promise<{ count: number; limit: number; remaining: number }> {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  const count = await Product.countDocuments({
+    seller: sellerId as any,
+    createdAt: { $gte: startOfMonth },
+  });
+  return {
+    count,
+    limit: MONTHLY_SELLER_PRODUCT_LIMIT,
+    remaining: Math.max(0, MONTHLY_SELLER_PRODUCT_LIMIT - count),
+  };
+}
 
 // Carta avulsa (categoria "single") entra direto como "ativa" — não é categoria de comissão
 // (isFeeCategory), então não tem risco financeiro pra plataforma, e aprovar uma por uma não
@@ -1067,6 +1100,19 @@ app.post(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes de anunciar' });
+
+    // Trava de 100 produtos/mês para lojistas comuns
+    if (!seller.isOfficial && req.currentUser?.role !== 'admin') {
+      const monthly = await getMonthlyProductCount(seller._id);
+      if (monthly.remaining <= 0) {
+        return res.status(403).json({
+          message: `Você atingiu o limite mensal de ${MONTHLY_SELLER_PRODUCT_LIMIT} produtos cadastrados neste mês (${monthly.count}/${MONTHLY_SELLER_PRODUCT_LIMIT}). O limite será renovado no dia 1º.`,
+          monthlyCount: monthly.count,
+          monthlyLimit: monthly.limit,
+        });
+      }
+    }
+
     // Nasce pausado se já chega sem estoque — senão vira produto "fantasma": visível na vitrine
     // mas impossível de comprar, só porque ninguém passou pela edição que teria pausado sozinho.
     // Categoria decide primeiro: lacrado/deck sempre nasce 'pendente' (precisa da revisão do
@@ -1104,6 +1150,26 @@ app.post(
     if (!items || items.length === 0) return res.status(400).json({ message: 'Envie ao menos uma carta' });
     if (items.length > BULK_SINGLES_LIMIT) {
       return res.status(400).json({ message: `No máximo ${BULK_SINGLES_LIMIT} cartas por envio — repita em outro lote` });
+    }
+
+    // Trava de 100 produtos/mês para lojistas comuns
+    if (!seller.isOfficial && req.currentUser?.role !== 'admin') {
+      const monthly = await getMonthlyProductCount(seller._id);
+      if (monthly.remaining <= 0) {
+        return res.status(403).json({
+          message: `Você atingiu o limite mensal de ${MONTHLY_SELLER_PRODUCT_LIMIT} produtos cadastrados neste mês (${monthly.count}/${MONTHLY_SELLER_PRODUCT_LIMIT}). O limite será renovado no dia 1º.`,
+          monthlyCount: monthly.count,
+          monthlyLimit: monthly.limit,
+        });
+      }
+      if (items.length > monthly.remaining) {
+        return res.status(400).json({
+          message: `Você só pode cadastrar mais ${monthly.remaining} carta(s) este mês (limite mensal de ${MONTHLY_SELLER_PRODUCT_LIMIT}, você já cadastrou ${monthly.count}). Reduza o lote para ${monthly.remaining} ou aguarde o dia 1º.`,
+          monthlyCount: monthly.count,
+          monthlyLimit: monthly.limit,
+          remaining: monthly.remaining,
+        });
+      }
     }
 
     const created: ReturnType<typeof presentProduct>[] = [];
