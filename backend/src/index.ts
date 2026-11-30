@@ -1355,6 +1355,14 @@ async function cancelUnpaidPickupOrders(): Promise<number> {
         body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em 30 minutos. Os produtos voltaram para a vitrine.`,
         link: `/pedido/${order._id}`,
       });
+      const buyer = await User.findById(order.buyer, 'name email');
+      if (buyer) {
+        void mails.orderCancelled(buyer.email, buyer.name, {
+          id: String(order._id),
+          reason: 'o pagamento não foi confirmado em 30 minutos',
+          items: order.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+        });
+      }
     }
   }
   return cancelled;

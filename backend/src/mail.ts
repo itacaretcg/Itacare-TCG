@@ -418,6 +418,24 @@ export const mails = {
       ),
     }),
 
+  orderCancelled: (
+    buyerEmail: string,
+    buyerName: string,
+    order: { id: string; reason: string; items: { name: string; qty: number; price: number }[] },
+  ) =>
+    sendEmail({
+      to: { email: buyerEmail, name: buyerName },
+      subject: `Pedido #${order.id.slice(-6).toUpperCase()} cancelado`,
+      html: layout(
+        `Seu pedido foi cancelado: ${order.reason}`,
+        heading('⏰', COLORS.orange, COLORS.gold, 'Pedido cancelado'),
+        p(`Olá, ${escapeHtml(buyerName)}! Seu pedido <strong>#${order.id.slice(-6).toUpperCase()}</strong> foi cancelado: ${escapeHtml(order.reason)}`) +
+          itemsTable(order.items) +
+          centered(p('Os itens voltaram para a vitrine. Se ainda quiser comprar, é só fazer um novo pedido e concluir o pagamento a tempo.')) +
+          centered(button('Ver a loja', config.siteUrl)),
+      ),
+    }),
+
   newSale: (
     sellerEmail: string,
     sellerName: string,
