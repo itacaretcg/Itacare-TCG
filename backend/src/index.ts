@@ -1328,6 +1328,50 @@ function syncStatusWithStockEdit(doc: { stock: number; status: string }, previou
   else if (doc.stock > 0 && previousStock === 0 && doc.status === 'inativo') doc.status = 'ativo';
 }
 
+// Sentinela de retirada na loja: "retirada" nunca tem confirmação automática de pagamento (sem
+// webhook pra Pix pessoal, sem etapa de transportadora que force prazo), então sem isso o
+// comprador podia criar o pedido, tirar o produto da vitrine e nunca pagar. Depois de 30min
+// ainda "pendente", cancela sozinho e devolve o estoque — igual ao anti-calote de leilão
+// (ver processUnpaidDefaults em auctionWorker.ts).
+const PICKUP_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
+
+async function cancelUnpaidPickupOrders(): Promise<number> {
+  const cutoff = new Date(Date.now() - PICKUP_PAYMENT_DEADLINE_MS);
+  const orders = await Order.find({ deliveryId: 'retirada', status: 'pendente', createdAt: { $lte: cutoff }, channel: { $ne: 'manual' } });
+  let cancelled = 0;
+  for (const order of orders) {
+    // Algum grupo já pago (carrinho com mais de um vendedor, um pagou a tempo e outro não): não
+    // cancela o pedido inteiro — fica pro admin resolver manualmente o grupo ainda pendente.
+    if (order.paymentGroups.some((g) => g.status === 'pago')) continue;
+    await Promise.all(order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })));
+    order.status = 'cancelado';
+    for (const g of order.paymentGroups) if (g.status === 'pendente') g.status = 'falhou';
+    await order.save();
+    cancelled++;
+    if (order.buyer) {
+      void notify(order.buyer, {
+        icon: '⏰',
+        title: 'Pedido cancelado por falta de pagamento',
+        body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em 30 minutos. Os produtos voltaram para a vitrine.`,
+        link: `/pedido/${order._id}`,
+      });
+    }
+  }
+  return cancelled;
+}
+
+function schedulePickupPaymentDeadline() {
+  const run = () => {
+    cancelUnpaidPickupOrders()
+      .then((cancelled) => {
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 30min.`);
+      })
+      .catch((err) => console.error('[orders] falha ao cancelar pedidos de retirada sem pagamento:', err.message ?? err));
+  };
+  run();
+  setInterval(run, 5 * 60 * 1000);
+}
+
 // ---- Pedidos (checkout com pagamento combinado na entrega/Pix) ----
 const checkoutSchema = z.object({
   items: z
@@ -3293,6 +3337,7 @@ async function main() {
   await seedIfEmpty();
   await backfillProductDefaults();
   scheduleCommissionSafetyNet();
+  schedulePickupPaymentDeadline();
   startAuctionWorker();
 
   // Registro de metadados de deploy no boot da VPS (rastreabilidade sem flood; Deploy Sentinel centralizado)
