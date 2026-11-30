@@ -27,6 +27,10 @@ function AuctionCard({ auction }: { auction: PublicAuction }) {
 
   const timerText = timeLeft.isOver
     ? 'Encerrado'
+    : timeLeft.days > 0
+    ? `${timeLeft.days}d ${String(timeLeft.hours).padStart(2, '0')}:${String(timeLeft.minutes).padStart(2, '0')}:${String(
+        timeLeft.seconds
+      ).padStart(2, '0')}`
     : `${String(timeLeft.hours).padStart(2, '0')}:${String(timeLeft.minutes).padStart(2, '0')}:${String(
         timeLeft.seconds
       ).padStart(2, '0')}`;

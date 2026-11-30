@@ -226,6 +226,15 @@ export default function AuctionDetailPage() {
             {/* Cronômetro Central */}
             {isLive ? (
               <div className="auction-clock-box">
+                {timeLeft.days > 0 && (
+                  <>
+                    <div className="auction-clock-unit">
+                      <span className="auction-clock-val">{timeLeft.days}</span>
+                      <span className="auction-clock-lbl">Dias</span>
+                    </div>
+                    <span className="auction-clock-sep">:</span>
+                  </>
+                )}
                 <div className="auction-clock-unit">
                   <span className="auction-clock-val">{String(timeLeft.hours).padStart(2, '0')}</span>
                   <span className="auction-clock-lbl">Horas</span>
