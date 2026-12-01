@@ -3094,6 +3094,56 @@ li.r-secret .card-pick:hover { border-color: var(--gold-dark); box-shadow: 0 10p
 .product-image-empty { width: 96px; aspect-ratio: 0.72; flex: none; display: grid; place-items: center; border: 1.5px dashed #cfdde8; border-radius: 10px; color: var(--muted); font-size: 0.8rem; text-align: center; }
 .product-image-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .product-image-actions .table-btn { cursor: pointer; }
+
+/* Fotos extras do anúncio (ProductGalleryField) */
+.gallery-field .gallery-count { margin-left: 6px; font-weight: 600; color: var(--muted); font-size: 0.78rem; }
+.gallery-hint { margin: 2px 0 10px; font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.gallery-item {
+  position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  background: #f3f8fb; border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+.gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-remove {
+  position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 999px; border: 0;
+  display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: rgba(15, 23, 42, 0.62); color: #fff; font-size: 0.8rem;
+  opacity: 0.85; transition: background 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+}
+.gallery-remove svg { width: 14px; height: 14px; }
+.gallery-remove:hover, .gallery-remove:focus-visible { background: #dc2626; opacity: 1; transform: scale(1.06); outline: none; }
+.gallery-skeleton {
+  background: linear-gradient(90deg, #eef3f7 25%, #f8fbfd 50%, #eef3f7 75%); background-size: 200% 100%;
+  animation: gallery-shimmer 1.1s linear infinite;
+}
+@keyframes gallery-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.gallery-add {
+  aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed #cfdde8; background: #fbfdff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--blue); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.gallery-add svg { width: 20px; height: 20px; }
+.gallery-add:hover, .gallery-add:focus-within { border-color: var(--blue); background: #eef6fc; transform: translateY(-1px); }
+.gallery-error { margin: 8px 0 0; font-size: 0.82rem; }
+
+/* Miniaturas na página do produto. Com galeria, a foto principal ganha moldura fixa no formato
+   de carta (63×88): sem isso, trocar pra uma foto em paisagem encolhia a altura e a página pulava. */
+.has-gallery .thumb img { width: 100%; height: auto; aspect-ratio: 63 / 88; object-fit: contain; }
+.pdp-gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.pdp-gallery button {
+  width: 58px; height: 58px; padding: 0; border-radius: 12px; overflow: hidden; cursor: pointer;
+  background: #f3f8fb; border: 2px solid transparent; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  opacity: 0.72; transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.pdp-gallery button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pdp-gallery button:hover, .pdp-gallery button:focus-visible { opacity: 1; transform: translateY(-1px); outline: none; border-color: rgba(31, 122, 184, 0.45); }
+.pdp-gallery button.on { opacity: 1; border-color: var(--blue); }
+@media (max-width: 480px) {
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .pdp-gallery button { width: 52px; height: 52px; }
+}
 .card-finder { margin-top: 10px; border: 1px solid #e3ebf1; border-radius: 12px; padding: 10px 12px; background: #fbfdff; }
 .card-finder summary { cursor: pointer; font-size: 0.85rem; color: var(--blue-dark); font-weight: 600; }
 .card-finder[open] summary { margin-bottom: 10px; }

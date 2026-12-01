@@ -48,6 +48,7 @@ import CatalogPicker from '../components/CatalogPicker';
 import SetFullPageEditor from '../components/SetFullPageEditor';
 import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
+import ProductGalleryField from '../components/ProductGalleryField';
 import AdminAuctionsSection from '../components/AdminAuctionsSection';
 
 type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'leiloes' | 'cupons' | 'config';
@@ -703,6 +704,7 @@ function ProductModal({
           cardNumber: product.cardNumber,
           imageUrl: product.imageUrl,
           imageZoomUrl: product.imageZoomUrl,
+          gallery: product.gallery ?? [],
           catalogRef: product.catalogRef,
           stock: product.stock,
           seller: product.sellerId,
@@ -720,6 +722,7 @@ function ProductModal({
           cardNumber: '',
           imageUrl: '',
           imageZoomUrl: '',
+          gallery: [],
           catalogRef: '',
           stock: 1,
           seller: officialSeller?.id ?? '',
@@ -1050,6 +1053,8 @@ function ProductModal({
               </div>
             </div>
           </div>
+
+          <ProductGalleryField gallery={form.gallery ?? []} onChange={(update) => setForm((f) => ({ ...f, gallery: update(f.gallery ?? []) }))} />
 
           <label className="admin-field wide">Descrição
             <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} />

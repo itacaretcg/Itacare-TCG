@@ -39,6 +39,7 @@ import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
 import SetFullPageEditor from '../components/SetFullPageEditor';
 import ImageZoom from '../components/ImageZoom';
+import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
 import { CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
@@ -518,12 +519,13 @@ function SellerProductModal({
           name: product.name, description: product.description, price: product.price, category: product.category,
           type: product.type, condition: product.condition, rarity: product.rarity, setName: product.setName,
           cardNumber: product.cardNumber, imageUrl: product.imageUrl, imageZoomUrl: product.imageZoomUrl,
+          gallery: product.gallery ?? [],
           catalogRef: product.catalogRef, stock: product.stock,
           cardLanguage: product.cardLanguage, variant: product.variant || 'normal', game: product.game || 'pokemon',
         }
       : {
           name: '', description: '', price: 0, category: 'single', type: 'colorless', condition: 'NM', rarity: 'common',
-          setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', catalogRef: '', stock: 1,
+          setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', gallery: [], catalogRef: '', stock: 1,
           cardLanguage: '', variant: 'normal', game: 'pokemon',
         },
   );
@@ -852,6 +854,8 @@ function SellerProductModal({
               </div>
             </div>
           </div>
+
+          <ProductGalleryField gallery={form.gallery ?? []} onChange={(update) => setForm((f) => ({ ...f, gallery: update(f.gallery ?? []) }))} />
 
           <label className="admin-field wide">Descrição
             <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} />

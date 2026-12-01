@@ -80,6 +80,9 @@ const productSchema = new Schema(
     soldCount: { type: Number, default: 0, min: 0 },
     imageUrl: { type: String, default: '' },
     imageZoomUrl: { type: String, default: '' },
+    // Fotos extras do anúncio (verso, detalhes, lacre...). `imageUrl` continua sendo a capa —
+    // carrinho, pedido, SEO e vitrine só usam ela; a galeria aparece só na página do produto.
+    gallery: { type: [String], default: [] },
     // Identidade da carta/produto oficial escolhida no buscador (CardPicker/CatalogPicker) —
     // "card:<id da pokemontcg.io/tcgdex>" ou "sealed:<id do SealedProduct>". Vazio quando o
     // anúncio foi preenchido à mão (sem busca), e nesse caso ele nunca agrupa com mais ninguém.

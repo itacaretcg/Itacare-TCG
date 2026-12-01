@@ -164,6 +164,8 @@ export interface Product {
   cardNumber: string;
   imageUrl: string;
   imageZoomUrl: string;
+  /** Fotos extras do anúncio; a capa continua sendo `imageUrl`. */
+  gallery?: string[];
   seller: string;
   sellerId: string;
   sellerIsOfficial: boolean;
@@ -833,6 +835,7 @@ export interface AdminProductInput {
   cardNumber: string;
   imageUrl: string;
   imageZoomUrl: string;
+  gallery?: string[];
   catalogRef: string;
   stock: number;
   seller?: string;
@@ -857,6 +860,7 @@ export interface SellerProductInput {
   cardNumber: string;
   imageUrl: string;
   imageZoomUrl: string;
+  gallery?: string[];
   catalogRef: string;
   stock: number;
   missingCards?: string;

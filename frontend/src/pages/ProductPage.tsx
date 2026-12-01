@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, brl, CONDITION_LABEL, EXTENDED_GAMES, hasCondition, RARITY_LABEL, TOP_GAMES, type Product, type CardHit } from '../lib/api';
+import { api, brl, CONDITION_LABEL, EXTENDED_GAMES, hasCondition, RARITY_LABEL, thumbUrl, TOP_GAMES, type Product, type CardHit } from '../lib/api';
 import { OffersBadge, Thumb, WishlistButton, langVariantLabel } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
 import ImageZoom from '../components/ImageZoom';
@@ -16,12 +16,15 @@ export default function ProductPage() {
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState('');
   const [added, setAdded] = useState(false);
+  // Índice da foto em destaque: 0 = capa (imageUrl), 1.. = fotos extras (gallery).
+  const [photoIdx, setPhotoIdx] = useState(0);
   const { add } = useCart();
   const navigate = useNavigate();
 
   useEffect(() => {
     setProduct(null);
     setAdded(false);
+    setPhotoIdx(0);
     api.product(id).then(setProduct).catch((e: Error) => setError(e.message));
   }, [id]);
 
@@ -60,7 +63,7 @@ export default function ProductPage() {
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: product.name,
-      image: [pageImg],
+      image: [pageImg, ...(product.gallery ?? [])],
       description: product.description || `Compre ${product.name}${product.setName ? ` (${product.setName})` : ''} por R$ ${product.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${product.seller}. Envio seguro para todo o Brasil.`,
       category: product.category,
       sku: product.id,
@@ -169,14 +172,41 @@ export default function ProductPage() {
     setAdded(true);
   };
 
+  // Capa + fotos extras. A capa mantém o imageZoomUrl próprio (arte em alta da carta oficial);
+  // foto extra é upload do vendedor, então ela mesma serve de zoom.
+  const photos = product.imageUrl ? [product.imageUrl, ...(product.gallery ?? [])] : product.gallery ?? [];
+  const activeIdx = Math.min(photoIdx, Math.max(0, photos.length - 1));
+  const shown: Product =
+    activeIdx === 0 && photos[0] === product.imageUrl
+      ? product
+      : { ...product, imageUrl: photos[activeIdx], imageZoomUrl: photos[activeIdx] };
+
   return (
     <section className="section product-page-head">
       <Link to={`/produtos?category=${product.category}`} className="round-btn product-back-btn" aria-label="Voltar aos produtos">
         <ArrowLeftIcon />
       </Link>
       <div className="product-detail card">
-        <div>
-          <Thumb product={product} zoom />
+        <div className={photos.length > 1 ? 'has-gallery' : undefined}>
+          {/* key remonta a <img>: sem isso o fallback de erro (opacity/dataset) de uma foto vazava pra próxima */}
+          <Thumb key={activeIdx} product={shown} zoom />
+          {photos.length > 1 && (
+            <div className="pdp-gallery" role="tablist" aria-label="Fotos do anúncio">
+              {photos.map((url, i) => (
+                <button
+                  key={url + i}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === activeIdx}
+                  aria-label={`Foto ${i + 1} de ${photos.length}`}
+                  className={i === activeIdx ? 'on' : ''}
+                  onClick={() => setPhotoIdx(i)}
+                >
+                  <img src={thumbUrl(url)} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
           <WishlistButton product={product} className="under-thumb" />
         </div>
         <div>

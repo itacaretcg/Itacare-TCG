@@ -943,6 +943,7 @@ app.get(
 );
 
 // ---- Produtos do vendedor logado ----
+const MAX_GALLERY_PHOTOS = 5; // + a capa (imageUrl) = 6 fotos por anúncio
 const productSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).default(''),
@@ -957,6 +958,10 @@ const productSchema = z.object({
   stock: z.number().int().min(0).max(9999).default(1),
   imageUrl: z.string().max(500).default(''),
   imageZoomUrl: z.string().max(500).default(''),
+  gallery: z
+    .array(z.string().trim().url('Foto extra inválida').max(500).refine((u) => u.startsWith('https://'), 'Foto extra precisa ser https'))
+    .max(MAX_GALLERY_PHOTOS, `Máximo de ${MAX_GALLERY_PHOTOS} fotos extras por anúncio`)
+    .default([]),
   catalogRef: z.string().trim().max(120).default(''),
   // "cardLanguage", não "language" — nome reservado pelo Mongo pra índice de texto (ver
   // comentário em models.ts).
