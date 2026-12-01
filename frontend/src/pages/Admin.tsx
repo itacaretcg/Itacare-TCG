@@ -20,6 +20,9 @@ import {
   type CommissionLedgerEntry,
   type CardType,
   type Condition,
+  type Coupon,
+  type CouponInput,
+  type CouponType,
   type DeliveryOption,
   type Order,
   type OrderStatus,
@@ -36,7 +39,7 @@ import {
   type EditionPriceEstimate,
   trimLogoUrl,
 } from '../lib/api';
-import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, UsersIcon } from '../components/Icons';
+import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, TruckIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -611,7 +614,7 @@ function OrderTable({
                         <p className="order-delivery-info muted">
                           {o.channel === 'manual'
                             ? `Venda presencial${o.customerContact ? ` · ${o.customerContact}` : ''}${o.notes ? ` · ${o.notes}` : ''}`
-                            : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}`}
+                            : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}${o.couponDiscount ? ` · cupom ${o.couponCode} (- ${brl(o.couponDiscount)})` : ''}`}
                         </p>
                         {o.channel !== 'manual' && deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep && (
                           <div className="shipping-groups">
@@ -1821,6 +1824,280 @@ function WithdrawalsPanel() {
             </table>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+const COUPON_TYPE_LABEL: Record<CouponType, string> = { percentual: 'Percentual', fixo: 'Valor fixo', frete_gratis: 'Frete grátis' };
+const EMPTY_COUPON: CouponInput = {
+  code: '', type: 'percentual', value: 10, active: true, startsAt: null, endsAt: null,
+  minOrderValue: 0, usageLimit: null, usageLimitPerUser: null, note: '',
+};
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoToDateInput = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+// Datas valem pelo dia inteiro no fuso de quem cria: início às 00:00, fim às 23:59:59.
+const dateInputToIso = (value: string, endOfDay: boolean) => (value ? new Date(`${value}T${endOfDay ? '23:59:59' : '00:00:00'}`).toISOString() : null);
+const couponValueLabel = (c: CouponInput) => (c.type === 'percentual' ? `${c.value}% off` : c.type === 'fixo' ? `${brl(c.value)} off` : 'Frete grátis');
+
+function couponStatus(c: Coupon): { label: string; tone: 'ativo' | 'pendente' | 'inativo' } {
+  const now = Date.now();
+  if (!c.active) return { label: 'Pausado', tone: 'inativo' };
+  if (c.endsAt && new Date(c.endsAt).getTime() < now) return { label: 'Expirado', tone: 'inativo' };
+  if (c.usageLimit != null && c.uses >= c.usageLimit) return { label: 'Esgotado', tone: 'inativo' };
+  if (c.startsAt && new Date(c.startsAt).getTime() > now) return { label: 'Agendado', tone: 'pendente' };
+  return { label: 'Ativo', tone: 'ativo' };
+}
+
+function CouponModal({ initial, onSaved, onClose }: { initial: Coupon | null; onSaved: () => void; onClose: () => void }) {
+  const [form, setForm] = useState<CouponInput>(() => (initial ? {
+    code: initial.code, type: initial.type, value: initial.value, active: initial.active, startsAt: initial.startsAt, endsAt: initial.endsAt,
+    minOrderValue: initial.minOrderValue, usageLimit: initial.usageLimit, usageLimitPerUser: initial.usageLimitPerUser, note: initial.note,
+  } : EMPTY_COUPON));
+  const [startDate, setStartDate] = useState(isoToDateInput(initial?.startsAt ?? null));
+  const [endDate, setEndDate] = useState(isoToDateInput(initial?.endsAt ?? null));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (patch: Partial<CouponInput>) => setForm((f) => ({ ...f, ...patch }));
+  const optionalInt = (v: string) => (v.trim() === '' ? null : Math.max(1, Math.floor(Number(v))));
+  const codeLocked = !!initial && initial.uses > 0;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    const data: CouponInput = {
+      ...form,
+      code: form.code.trim().toUpperCase(),
+      value: form.type === 'frete_gratis' ? 0 : form.value,
+      startsAt: dateInputToIso(startDate, false),
+      endsAt: dateInputToIso(endDate, true),
+    };
+    try {
+      if (initial) await api.updateCoupon(initial.id, data);
+      else await api.createCoupon(data);
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal labelledBy="coupon-modal-title" onClose={onClose} wide panelClassName="modal-tone-violet">
+      <form className="admin-form" onSubmit={submit}>
+        <ModalHero
+          titleId="coupon-modal-title"
+          tone="violet"
+          title={initial ? `Editar cupom ${initial.code}` : 'Novo cupom'}
+          subtitle="O desconto vale só para os produtos vendidos pela loja oficial — vendedores parceiros nunca recebem menos."
+          icon={<TagIcon />}
+        />
+        <div className="coupon-type-pick" role="radiogroup" aria-label="Tipo de desconto">
+          {(Object.keys(COUPON_TYPE_LABEL) as CouponType[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={form.type === t}
+              className={form.type === t ? 'on' : ''}
+              onClick={() => set({ type: t, value: t === 'percentual' ? (form.type === 'percentual' ? form.value : 10) : t === 'fixo' ? (form.type === 'fixo' ? form.value : 10) : 0 })}
+            >
+              <strong>{t === 'percentual' ? '%' : t === 'fixo' ? 'R$' : <TruckIcon />}</strong>
+              <span>{COUPON_TYPE_LABEL[t]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="admin-form-grid">
+          <label className="admin-field">Código
+            <input
+              required
+              minLength={3}
+              maxLength={30}
+              pattern="[A-Za-z0-9_\-]+"
+              title="Use só letras, números, - ou _"
+              placeholder="Ex.: VERAO10"
+              className="coupon-code-input"
+              value={form.code}
+              disabled={codeLocked}
+              onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/\s/g, '') })}
+            />
+            {codeLocked && <small className="muted">Já foi usado — o código não muda mais.</small>}
+          </label>
+          {form.type !== 'frete_gratis' ? (
+            <label className="admin-field">{form.type === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'}
+              <input
+                required
+                type="number"
+                min={form.type === 'percentual' ? 1 : 0.01}
+                max={form.type === 'percentual' ? 100 : undefined}
+                step={form.type === 'percentual' ? 1 : 0.01}
+                value={form.value}
+                onChange={(e) => set({ value: Number(e.target.value) })}
+              />
+            </label>
+          ) : (
+            <div className="admin-field coupon-free-hint">
+              <span>Desconto</span>
+              <p className="muted small">Zera o frete dos itens da loja oficial no pedido.</p>
+            </div>
+          )}
+          <label className="admin-field">Pedido mínimo (R$)
+            <input type="number" min={0} step="0.01" placeholder="Sem mínimo" value={form.minOrderValue || ''} onChange={(e) => set({ minOrderValue: Number(e.target.value) || 0 })} />
+          </label>
+          <label className="admin-field">Limite total de usos
+            <input type="number" min={1} step={1} placeholder="Ilimitado" value={form.usageLimit ?? ''} onChange={(e) => set({ usageLimit: optionalInt(e.target.value) })} />
+          </label>
+          <label className="admin-field">Válido a partir de
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </label>
+          <label className="admin-field">Válido até
+            <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+          </label>
+          <label className="admin-field">Usos por cliente
+            <input type="number" min={1} step={1} placeholder="Ilimitado" value={form.usageLimitPerUser ?? ''} onChange={(e) => set({ usageLimitPerUser: optionalInt(e.target.value) })} />
+          </label>
+          <label className="admin-field coupon-active-toggle">
+            <span>Status</span>
+            <span className="coupon-switch">
+              <input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} />
+              <span>{form.active ? 'Ativo — já pode ser usado' : 'Pausado'}</span>
+            </span>
+          </label>
+          <label className="admin-field wide">Nota interna (opcional)
+            <input maxLength={200} placeholder="Ex.: campanha de férias no Instagram" value={form.note} onChange={(e) => set({ note: e.target.value })} />
+          </label>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : initial ? 'Salvar alterações' : 'Criar cupom'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function CouponsPanel() {
+  const [list, setList] = useState<Coupon[] | null>(null);
+  const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<Coupon | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const load = () => {
+    api.adminCoupons().then(setList).catch((err: Error) => { setList([]); setError(err.message); });
+  };
+  useEffect(load, []);
+
+  const toggle = async (c: Coupon) => {
+    setBusyId(c.id);
+    setError('');
+    try {
+      const { id: _id, uses: _u, totalDiscount: _t, createdAt: _c, ...input } = c;
+      await api.updateCoupon(c.id, { ...input, active: !c.active });
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setBusyId(deleting.id);
+    setError('');
+    try {
+      await api.deleteCoupon(deleting.id);
+      setDeleting(null);
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="panel coupons-panel">
+      <div className="panel-head">
+        <div>
+          <h3>Cupons de desconto</h3>
+          <p className="muted small coupons-sub">Valem só para os produtos da loja oficial. Usos de pedidos cancelados voltam pro cupom.</p>
+        </div>
+        <button type="button" className="btn btn-blue btn-sm" onClick={() => setEditing('new')}><PlusIcon /> Novo cupom</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {list === null ? (
+        <div className="coupon-grid" aria-busy="true">
+          {[0, 1, 2].map((k) => <div key={k} className="coupon-card coupon-skeleton" />)}
+        </div>
+      ) : list.length === 0 ? (
+        <div className="coupon-empty">
+          <span className="coupon-empty-icon"><TagIcon /></span>
+          <strong>Nenhum cupom criado ainda</strong>
+          <p className="muted small">Crie um cupom de % off, valor fixo ou frete grátis e divulgue o código nas redes.</p>
+          <button type="button" className="btn btn-blue btn-sm" onClick={() => setEditing('new')}><PlusIcon /> Criar primeiro cupom</button>
+        </div>
+      ) : (
+        <div className="coupon-grid">
+          {list.map((c) => {
+            const status = couponStatus(c);
+            return (
+              <article key={c.id} className={`coupon-card ${status.tone === 'inativo' ? 'is-off' : ''}`}>
+                <header className="coupon-card-head">
+                  <code className="coupon-code">{c.code}</code>
+                  <span className={`pill ${status.tone}`}>{status.label}</span>
+                </header>
+                <p className="coupon-value">{couponValueLabel(c)}</p>
+                <dl className="coupon-meta">
+                  <div><dt>Usos</dt><dd>{c.uses}{c.usageLimit != null ? ` / ${c.usageLimit}` : ''}</dd></div>
+                  <div><dt>Descontado</dt><dd>{brl(c.totalDiscount)}</dd></div>
+                  <div><dt>Mínimo</dt><dd>{c.minOrderValue > 0 ? brl(c.minOrderValue) : '—'}</dd></div>
+                  <div><dt>Por cliente</dt><dd>{c.usageLimitPerUser ?? '∞'}</dd></div>
+                  <div className="wide"><dt>Validade</dt><dd>{c.startsAt || c.endsAt ? `${c.startsAt ? dateBR(c.startsAt) : 'agora'} → ${c.endsAt ? dateBR(c.endsAt) : 'sem fim'}` : 'Sem prazo'}</dd></div>
+                </dl>
+                {c.note && <p className="coupon-note-text muted small">{c.note}</p>}
+                <div className="coupon-actions">
+                  <button type="button" className={`table-btn ${c.active ? '' : 'ok'}`} disabled={busyId === c.id} onClick={() => toggle(c)}>
+                    {c.active ? 'Pausar' : 'Ativar'}
+                  </button>
+                  <button type="button" className="table-btn" disabled={busyId === c.id} onClick={() => setEditing(c)}>Editar</button>
+                  <button type="button" className="table-btn danger" disabled={busyId === c.id} onClick={() => setDeleting(c)} aria-label={`Excluir cupom ${c.code}`}>
+                    <TrashIcon />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {editing && (
+        <CouponModal
+          initial={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
+      )}
+
+      {deleting && (
+        <Modal labelledBy="coupon-delete-title" onClose={() => setDeleting(null)}>
+          <ModalHero titleId="coupon-delete-title" tone="gold" title={`Excluir ${deleting.code}?`} subtitle="O código para de funcionar na hora. Pedidos que já usaram o cupom continuam com o desconto registrado." icon={<TrashIcon />} />
+          <div className="modal-actions">
+            <button type="button" className="btn btn-outline" onClick={() => setDeleting(null)}>Cancelar</button>
+            <button type="button" className="btn btn-danger" disabled={busyId === deleting.id} onClick={confirmDelete}>
+              {busyId === deleting.id ? 'Excluindo…' : 'Excluir cupom'}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
@@ -3143,6 +3420,7 @@ function AdminPanel() {
             {loaded && tab === 'vendedores' && <WithdrawalsPanel />}
             {loaded && tab === 'vendedores' && <CommissionLedgerPanel />}
 
+            {tab === 'config' && <CouponsPanel />}
             {tab === 'config' && <ConfigPanel onError={setError} />}
 
             {loaded && tab === 'usuarios' && (

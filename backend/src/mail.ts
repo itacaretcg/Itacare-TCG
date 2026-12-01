@@ -373,6 +373,8 @@ export const mails = {
       deliveryRegion: string;
       deliveryTime?: string;
       notes?: string;
+      couponCode?: string;
+      couponDiscount?: number;
       items: { name: string; qty: number; price: number }[];
     },
   ) =>
@@ -387,6 +389,7 @@ export const mails = {
           itemsTable(order.items, [
             { label: 'Subtotal', value: brl(order.subtotal) },
             { label: 'Entrega', value: order.deliveryFee === 0 ? 'Grátis' : brl(order.deliveryFee) },
+            ...(order.couponDiscount ? [{ label: `Cupom ${escapeHtml(order.couponCode ?? '')}`, value: `- ${brl(order.couponDiscount)}` }] : []),
             { label: 'Total', value: brl(order.total) },
           ]) +
           sectionTitle('Como funciona a partir daqui') +

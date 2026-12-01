@@ -392,6 +392,7 @@ export const PIX_KEY_TYPES = ['cpf', 'cnpj', 'email', 'phone', 'random'] as cons
 // "pix_direto": item de vendedor comum, BR Code gerado com a chave Pix do próprio vendedor.
 export const PAYMENT_METHODS = ['mercadopago', 'pix_direto'] as const;
 export const PAYMENT_STATUSES = ['pendente', 'pago', 'falhou'] as const;
+export const COUPON_TYPES = ['percentual', 'fixo', 'frete_gratis'] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 export type CardType = (typeof CARD_TYPES)[number];
@@ -404,6 +405,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type PixKeyType = (typeof PIX_KEY_TYPES)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export type CouponType = (typeof COUPON_TYPES)[number];
 
 // Dados iniciais (seed) inseridos quando as coleções estão vazias.
 export const seedSellers = [

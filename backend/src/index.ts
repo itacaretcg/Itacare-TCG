@@ -48,6 +48,7 @@ import {
   CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  COUPON_TYPES,
   EXTENDED_GAMES,
   GAME_CARD_ATTRIBUTES,
   GAME_IDS,
@@ -63,7 +64,8 @@ import {
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { CommissionLedgerEntry, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { CommissionLedgerEntry, Coupon, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
@@ -1390,6 +1392,7 @@ const checkoutSchema = z.object({
   // CEP informado na calculadora de frete do carrinho (ver POST /api/delivery/quote) — usado
   // pra recotar o frete real na hora de fechar o pedido. Sem isso, cai no CEP do perfil.
   zip: z.string().trim().max(9).optional(),
+  couponCode: z.string().trim().max(30).optional(),
 });
 
 const deliveryQuoteSchema = z.object({
@@ -1425,6 +1428,49 @@ app.post(
       : null;
     if (quote) return res.json({ fee: quote.price, days: quote.days, estimated: false });
     res.json({ fee: delivery.fee, days: null, estimated: true });
+  }),
+);
+
+const couponPreviewSchema = z.object({
+  code: z.string().trim().min(1).max(30),
+  items: checkoutSchema.shape.items,
+  deliveryFee: z.number().min(0).max(100000).default(0),
+});
+
+// Prévia do cupom pro carrinho — só informativa: o checkout (abaixo) refaz toda a conta do zero
+// com preços e frete do servidor, nunca confia no desconto mostrado aqui.
+app.post(
+  '/api/coupons/validate',
+  requireAuth,
+  quoteLimiter,
+  wrap(async (req, res) => {
+    const parsed = couponPreviewSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const ids = [...new Set(parsed.data.items.map((i) => i.productId))];
+    const products = await Product.find({ _id: { $in: ids } }, 'price seller').populate('seller', 'isOfficial');
+    const byId = new Map(products.map((p) => [String(p._id), p]));
+    let subtotal = 0;
+    let officialSubtotal = 0;
+    for (const it of parsed.data.items) {
+      const p = byId.get(it.productId);
+      if (!p) continue;
+      const line = p.price * it.qty;
+      subtotal += line;
+      if ((p.seller as unknown as { isOfficial?: boolean } | null)?.isOfficial) officialSubtotal += line;
+    }
+    const check = await checkCoupon(parsed.data.code, req.currentUser!._id, round2(subtotal));
+    if (!check.ok) return res.status(400).json({ message: check.message });
+    const officialDeliveryShare = subtotal > 0 ? round2((parsed.data.deliveryFee * officialSubtotal) / subtotal) : 0;
+    const result = resolveCouponDiscount(check.coupon, { subtotal: round2(officialSubtotal), deliveryShare: officialDeliveryShare });
+    if (!result.ok) return res.status(400).json({ message: result.message });
+    res.json({
+      code: check.coupon.code,
+      type: check.coupon.type,
+      itemsDiscount: result.itemsDiscount,
+      shippingDiscount: result.shippingDiscount,
+      discount: round2(result.itemsDiscount + result.shippingDiscount),
+      partial: officialSubtotal < subtotal,
+    });
   }),
 );
 
@@ -1506,7 +1552,7 @@ app.post(
       if (quote) deliveryFeeBase = quote.price;
     }
     const deliveryFee = delivery.freeAbove != null && subtotal >= delivery.freeAbove ? 0 : deliveryFeeBase;
-    const total = subtotal + deliveryFee;
+    let total = subtotal + deliveryFee;
 
     // Um grupo de pagamento por vendedor: o dinheiro de cada um vai pra um lugar diferente
     // (Mercado Pago da plataforma, ou Pix direto do próprio vendedor), então cada grupo carrega
@@ -1537,7 +1583,7 @@ app.post(
     const paymentGroups = groupsRaw.map((g, idx) => {
       const deliveryShare = shares[idx]!;
       const amount = round2(g.groupSubtotal + deliveryShare);
-      const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, amount };
+      const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, discount: 0, amount };
       const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category) || (i as any).isAuction);
       if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
       const pixPayload = g.info.pixKey
@@ -1545,6 +1591,36 @@ app.post(
         : '';
       return { ...base, method: 'pix_direto' as const, pixKey: g.info.pixKey, pixPayload };
     });
+
+    // Cupom: só os grupos da loja oficial levam desconto (sempre Mercado Pago, sem Pix pronto pra
+    // refazer). Grupo de vendedor terceiro continua com o valor cheio.
+    let couponCode = '';
+    let couponDiscount = 0;
+    if (parsed.data.couponCode) {
+      const rejectCoupon = async (message: string) => {
+        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
+        return res.status(400).json({ message });
+      };
+      const check = await checkCoupon(parsed.data.couponCode, req.currentUser!._id, round2(subtotal));
+      if (!check.ok) return rejectCoupon(check.message);
+      const officialIdx = groupsRaw.flatMap((g, i) => (g.info.isOfficial ? [i] : []));
+      const official = {
+        subtotal: round2(officialIdx.reduce((n, i) => n + groupsRaw[i]!.groupSubtotal, 0)),
+        deliveryShare: round2(officialIdx.reduce((n, i) => n + paymentGroups[i]!.deliveryShare, 0)),
+      };
+      const result = resolveCouponDiscount(check.coupon, official);
+      if (!result.ok) return rejectCoupon(result.message);
+      const itemParts = splitProportionally(result.itemsDiscount, officialIdx.map((i) => groupsRaw[i]!.groupSubtotal));
+      officialIdx.forEach((gi, k) => {
+        const g = paymentGroups[gi]!;
+        if (result.shippingDiscount > 0) g.deliveryShare = 0;
+        g.discount = itemParts[k]!;
+        g.amount = round2(g.subtotal + g.deliveryShare - g.discount);
+      });
+      couponCode = check.coupon.code;
+      couponDiscount = round2(result.itemsDiscount + result.shippingDiscount);
+      total = round2(total - couponDiscount);
+    }
 
     const order = await Order.create({
       buyer: req.currentUser!._id,
@@ -1556,6 +1632,8 @@ app.post(
       total,
       notes: parsed.data.notes,
       paymentGroups,
+      couponCode,
+      couponDiscount,
     });
 
     // O saldo "a liberar" só é creditado quando o Mercado Pago confirmar o pagamento de verdade
@@ -1570,6 +1648,8 @@ app.post(
       deliveryRegion: delivery.region,
       deliveryTime: delivery.time,
       notes: parsed.data.notes,
+      couponCode,
+      couponDiscount,
       items: resolvedItems,
     });
     void notify(req.currentUser!._id, {
@@ -2068,6 +2148,101 @@ app.patch(
       });
     }
     res.json(withdrawal.toJSON());
+  }),
+);
+
+// ---- Cupons (admin) ----
+const couponInputSchema = z
+  .object({
+    code: z.string().trim().min(3, 'Código precisa de pelo menos 3 caracteres').max(30).regex(/^[A-Za-z0-9_-]+$/, 'Código só pode ter letras, números, - ou _'),
+    type: z.enum(COUPON_TYPES),
+    value: z.number().min(0).max(100000).default(0),
+    active: z.boolean().default(true),
+    startsAt: z.coerce.date().nullable().default(null),
+    endsAt: z.coerce.date().nullable().default(null),
+    minOrderValue: z.number().min(0).max(1000000).default(0),
+    usageLimit: z.number().int().min(1).nullable().default(null),
+    usageLimitPerUser: z.number().int().min(1).nullable().default(null),
+    note: z.string().trim().max(200).default(''),
+  })
+  .superRefine((d, ctx) => {
+    if (d.type === 'percentual' && (d.value <= 0 || d.value > 100)) ctx.addIssue({ code: 'custom', path: ['value'], message: 'Percentual precisa ser entre 1 e 100' });
+    if (d.type === 'fixo' && d.value <= 0) ctx.addIssue({ code: 'custom', path: ['value'], message: 'Informe o valor do desconto em reais' });
+    if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'A data final precisa ser depois da inicial' });
+  });
+
+const isDuplicateKey = (err: unknown) => (err as { code?: number })?.code === 11000;
+
+app.get(
+  '/api/admin/coupons',
+  wrap(async (_req, res) => {
+    const [coupons, usage] = await Promise.all([
+      Coupon.find().sort({ createdAt: -1 }),
+      Order.aggregate<{ _id: string; uses: number; discount: number }>([
+        { $match: { couponCode: { $gt: '' }, status: { $ne: 'cancelado' } } },
+        { $group: { _id: '$couponCode', uses: { $sum: 1 }, discount: { $sum: '$couponDiscount' } } },
+      ]),
+    ]);
+    const byCode = new Map(usage.map((u) => [u._id, u]));
+    res.json(
+      coupons.map((c) => ({ ...c.toJSON(), uses: byCode.get(c.code)?.uses ?? 0, totalDiscount: round2(byCode.get(c.code)?.discount ?? 0) })),
+    );
+  }),
+);
+
+app.post(
+  '/api/admin/coupons',
+  wrap(async (req, res) => {
+    const parsed = couponInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    try {
+      const coupon = await Coupon.create({ ...parsed.data, code: normalizeCouponCode(parsed.data.code) });
+      res.status(201).json({ ...coupon.toJSON(), uses: 0, totalDiscount: 0 });
+    } catch (err) {
+      if (isDuplicateKey(err)) return res.status(409).json({ message: 'Já existe um cupom com esse código' });
+      throw err;
+    }
+  }),
+);
+
+app.patch(
+  '/api/admin/coupons/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Cupom não encontrado' });
+    const parsed = couponInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    const coupon = await Coupon.findById(id);
+    if (!coupon) return res.status(404).json({ message: 'Cupom não encontrado' });
+    const code = normalizeCouponCode(parsed.data.code);
+    // Os usos são contados pelo código gravado nos pedidos — trocar o código zeraria o histórico.
+    if (code !== coupon.code && (await Order.exists({ couponCode: coupon.code }))) {
+      return res.status(400).json({ message: 'Esse cupom já foi usado, então o código não pode mudar — crie um cupom novo' });
+    }
+    coupon.set({ ...parsed.data, code });
+    try {
+      await coupon.save();
+    } catch (err) {
+      if (isDuplicateKey(err)) return res.status(409).json({ message: 'Já existe um cupom com esse código' });
+      throw err;
+    }
+    const [usage] = await Order.aggregate<{ uses: number; discount: number }>([
+      { $match: { couponCode: coupon.code, status: { $ne: 'cancelado' } } },
+      { $group: { _id: null, uses: { $sum: 1 }, discount: { $sum: '$couponDiscount' } } },
+    ]);
+    res.json({ ...coupon.toJSON(), uses: usage?.uses ?? 0, totalDiscount: round2(usage?.discount ?? 0) });
+  }),
+);
+
+// Pedidos guardam o código como snapshot, então excluir o cupom não mexe em nenhum pedido.
+app.delete(
+  '/api/admin/coupons/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Cupom não encontrado' });
+    const deleted = await Coupon.findByIdAndDelete(id);
+    if (!deleted) return res.status(404).json({ message: 'Cupom não encontrado' });
+    res.json({ ok: true });
   }),
 );
 

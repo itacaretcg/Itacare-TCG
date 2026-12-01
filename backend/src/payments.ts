@@ -41,12 +41,16 @@ paymentsRouter.post(
     if (group.status === 'pago') return res.status(409).json({ message: 'Este grupo já foi pago' });
     if (!mpEnabled) return res.status(503).json({ message: 'Pagamento via Mercado Pago indisponível no momento.' });
 
-    const items = order.items
+    let items = order.items
       .filter((i) => String(i.seller) === String(group.seller))
       .map((i) => ({ name: i.name, price: i.price, qty: i.qty }));
     // A fatia de frete desse grupo entra como um item à parte, pra o total cobrado no MP bater
     // exatamente com `group.amount` (subtotal + frete), não só a soma dos produtos.
     if (group.deliveryShare > 0) items.push({ name: 'Entrega', price: group.deliveryShare, qty: 1 });
+    // O MP não aceita item com preço negativo: com cupom, cobra o grupo numa linha só já com desconto.
+    if ((group.discount ?? 0) > 0) {
+      items = [{ name: `Pedido #${String(order._id).slice(-6).toUpperCase()} (cupom ${order.couponCode})`, price: group.amount, qty: 1 }];
+    }
 
     const { preferenceId, initPoint } = await createOfficialPreference({
       id: String(order._id),

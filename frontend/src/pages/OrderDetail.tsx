@@ -434,6 +434,9 @@ export default function OrderDetail() {
         <dl className="totals">
           <div><dt>Subtotal</dt><dd>{brl(order.subtotal)}</dd></div>
           <div><dt>Entrega ({order.deliveryRegion})</dt><dd>{order.deliveryFee === 0 ? 'Grátis' : brl(order.deliveryFee)}</dd></div>
+          {!!order.couponDiscount && (
+            <div className="totals-discount"><dt>Cupom {order.couponCode}</dt><dd>- {brl(order.couponDiscount)}</dd></div>
+          )}
           <div className="grand"><dt>Total</dt><dd>{brl(order.total)}</dd></div>
         </dl>
 

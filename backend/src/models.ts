@@ -4,6 +4,7 @@ import {
   CARD_VARIANTS,
   CATEGORIES,
   CONDITIONS,
+  COUPON_TYPES,
   GAME_IDS,
   LANGUAGES,
   ORDER_STATUSES,
@@ -199,6 +200,9 @@ const orderPaymentGroupSchema = new Schema(
     method: { type: String, enum: PAYMENT_METHODS, required: true },
     subtotal: { type: Number, required: true, min: 0 },
     deliveryShare: { type: Number, required: true, min: 0 },
+    // Desconto de cupom sobre os produtos desse grupo (só loja oficial, ver coupons.ts).
+    // amount = subtotal + deliveryShare - discount.
+    discount: { type: Number, default: 0, min: 0 },
     amount: { type: Number, required: true, min: 0 },
     status: { type: String, enum: PAYMENT_STATUSES, default: 'pendente' },
     mpPreferenceId: { type: String, default: '' },
@@ -265,10 +269,14 @@ const orderSchema = new Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'pendente' },
     notes: { type: String, default: '', maxlength: 300 },
     paymentGroups: { type: [orderPaymentGroupSchema], default: [] },
+    // Snapshot do cupom (por código, não ref) — excluir o cupom depois não mexe no histórico.
+    couponCode: { type: String, default: '', trim: true, uppercase: true },
+    couponDiscount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true, toJSON },
 );
 orderSchema.index({ buyer: 1, createdAt: -1 });
+orderSchema.index({ couponCode: 1, buyer: 1 }, { partialFilterExpression: { couponCode: { $gt: '' } } });
 orderSchema.index({ 'paymentGroups.seller': 1, createdAt: -1 });
 
 const notificationSchema = new Schema(
@@ -567,6 +575,28 @@ const auctionSpoilerSchema = new Schema(
 );
 
 auctionSpoilerSchema.index({ active: 1, createdAt: -1 });
+
+// Cupom criado pelo admin. Desconta só a parte do carrinho vendida pela loja oficial (ver
+// coupons.ts) — o dinheiro dela já é da plataforma, então nenhum vendedor terceiro recebe menos.
+// Usos são contados direto nos pedidos não cancelados, sem contador separado.
+const couponSchema = new Schema(
+  {
+    code: { type: String, required: true, unique: true, trim: true, uppercase: true, maxlength: 30 },
+    type: { type: String, enum: COUPON_TYPES, required: true },
+    // % (1–100) pra "percentual", R$ pra "fixo", ignorado em "frete_gratis".
+    value: { type: Number, default: 0, min: 0 },
+    active: { type: Boolean, default: true },
+    startsAt: { type: Date, default: null },
+    endsAt: { type: Date, default: null },
+    minOrderValue: { type: Number, default: 0, min: 0 },
+    usageLimit: { type: Number, default: null, min: 1 },
+    usageLimitPerUser: { type: Number, default: null, min: 1 },
+    note: { type: String, default: '', trim: true, maxlength: 200 },
+  },
+  { timestamps: true, toJSON },
+);
+export const Coupon = model('Coupon', couponSchema);
+export type CouponDoc = InstanceType<typeof Coupon>;
 
 export const Auction = model('Auction', auctionSchema);
 export const Bid = model('Bid', bidSchema);

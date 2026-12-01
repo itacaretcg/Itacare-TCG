@@ -615,6 +615,37 @@ export interface DeliveryQuote {
   estimated: boolean;
 }
 
+export type CouponType = 'percentual' | 'fixo' | 'frete_gratis';
+
+export interface CouponInput {
+  code: string;
+  type: CouponType;
+  value: number;
+  active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  minOrderValue: number;
+  usageLimit: number | null;
+  usageLimitPerUser: number | null;
+  note: string;
+}
+
+export interface Coupon extends CouponInput {
+  id: string;
+  uses: number;
+  totalDiscount: number;
+  createdAt: string;
+}
+
+export interface CouponPreview {
+  code: string;
+  type: CouponType;
+  itemsDiscount: number;
+  shippingDiscount: number;
+  discount: number;
+  partial: boolean;
+}
+
 export interface Partner {
   id: string;
   name: string;
@@ -749,6 +780,7 @@ export interface PaymentGroup {
   method: PaymentMethod;
   subtotal: number;
   deliveryShare: number;
+  discount?: number;
   amount: number;
   status: PaymentStatus;
   mpInitPoint?: string;
@@ -911,6 +943,8 @@ export interface Order {
   notes: string;
   createdAt: string;
   paymentGroups: PaymentGroup[];
+  couponCode?: string;
+  couponDiscount?: number;
 }
 
 export interface SellerOrder {
@@ -1204,8 +1238,10 @@ export const api = {
   removeWishlist: (productId: string) => request<{ ok: true }>(`/wishlist/${productId}`, { method: 'DELETE' }),
 
   // Pedidos
-  checkout: (data: { items: { productId: string; qty: number }[]; deliveryId: string; notes?: string; zip?: string }) =>
+  checkout: (data: { items: { productId: string; qty: number }[]; deliveryId: string; notes?: string; zip?: string; couponCode?: string }) =>
     request<Order>('/orders', { method: 'POST', body: JSON.stringify(data) }),
+  validateCoupon: (code: string, items: { productId: string; qty: number }[], deliveryFee: number) =>
+    request<CouponPreview>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, items, deliveryFee }) }),
   myOrders: () => request<Order[]>('/orders'),
   order: (id: string) => request<Order>(`/orders/${id}`),
   confirmDelivery: (id: string) => request<Order>(`/orders/${id}/confirm-delivery`, { method: 'PATCH' }),
@@ -1288,6 +1324,11 @@ export const api = {
   adminWithdrawals: () => request<WithdrawalRequest[]>('/admin/withdrawals'),
   resolveWithdrawal: (id: string, data: { status: 'pago' | 'recusado'; note?: string }) =>
     request<WithdrawalRequest>(`/admin/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminCoupons: () => request<Coupon[]>('/admin/coupons'),
+  createCoupon: (data: CouponInput) => request<Coupon>('/admin/coupons', { method: 'POST', body: JSON.stringify(data) }),
+  updateCoupon: (id: string, data: CouponInput) =>
+    request<Coupon>(`/admin/coupons/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteCoupon: (id: string) => request<{ ok: true }>(`/admin/coupons/${id}`, { method: 'DELETE' }),
   analyticsHit: (path: string, vid?: string | null) =>
     fetch(`${API_BASE}/analytics/hit`, {
       method: 'POST',
