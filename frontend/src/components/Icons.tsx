@@ -142,6 +142,7 @@ export const WhatsAppIcon = () =>
   );
 export const InstagramIcon = () => line(<><rect x="3" y="3" width="18" height="18" rx="5.500" /><circle cx="12" cy="12" r="4.200" /><circle cx="17.300" cy="6.700" r="0.900" fill="currentColor" stroke="none" /></>);
 export const TagIcon = () => line(<><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.500" cy="8.500" r="1.200" /></>);
+export const TicketIcon = () => line(<><path d="M3 7.500A1.500 1.500 0 0 1 4.500 6h15A1.500 1.500 0 0 1 21 7.500V10a2 2 0 0 0 0 4v2.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16.500V14a2 2 0 0 0 0-4z" /><path d="M9.500 14.500l5-5" /><circle cx="9.700" cy="9.700" r="0.900" /><circle cx="14.300" cy="14.300" r="0.900" /></>);
 export const ChevronRight = () => line(<path d="M9 5l7 7-7 7" />, { strokeWidth: 2 });
 export const LogoutIcon = () => line(<><path d="M9 4H5v16h4" /><path d="M16 8l4 4-4 4M20 12H9" /></>);
 export const LoginIcon = () => line(<><path d="M15 4h4v16h-4" /><path d="M8 8l-4 4 4 4M4 12h11" /></>);

@@ -1941,7 +1941,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .admin-side {
     flex-direction: row;
     flex-wrap: nowrap;
-    justify-content: center;
+    justify-content: safe center;
     border-right: 0;
     border-bottom: 1px solid #eef1f4;
     padding: 10px 8px;
@@ -2129,7 +2129,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   .admin-side {
     flex-direction: row;
     flex-wrap: nowrap;
-    justify-content: center;
+    justify-content: safe center;
     border-right: 0;
     border-bottom: 1px solid #eef1f4;
     padding: 8px 4px;

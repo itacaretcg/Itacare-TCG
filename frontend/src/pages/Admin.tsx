@@ -39,7 +39,7 @@ import {
   type EditionPriceEstimate,
   trimLogoUrl,
 } from '../lib/api';
-import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TrashIcon, TruckIcon, UsersIcon } from '../components/Icons';
+import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TicketIcon, TrashIcon, TruckIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
@@ -50,8 +50,8 @@ import ModalHero from '../components/ModalHero';
 import ImageZoom from '../components/ImageZoom';
 import AdminAuctionsSection from '../components/AdminAuctionsSection';
 
-type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'leiloes' | 'config';
-const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'leiloes', 'config'];
+type Tab = 'dashboard' | 'analytics' | 'produtos' | 'pedidos' | 'vendedores' | 'usuarios' | 'leiloes' | 'cupons' | 'config';
+const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'vendedores', 'usuarios', 'leiloes', 'cupons', 'config'];
 type ProductFilter = ProductStatus | 'todos';
 type OrderFilter = OrderStatus | 'todos';
 type ChannelFilter = 'todos' | 'online' | 'manual';
@@ -2916,6 +2916,7 @@ function AdminPanel() {
     { id: 'vendedores', label: 'Vendedores', icon: <ShopIcon /> },
     { id: 'usuarios', label: 'Usuários', icon: <UsersIcon /> },
     { id: 'leiloes', label: 'Leilões', icon: <span>🔨</span> },
+    { id: 'cupons', label: 'Cupons', icon: <TicketIcon /> },
     { id: 'config', label: 'Configurações', icon: <GearIcon /> },
   ];
 
@@ -2927,10 +2928,11 @@ function AdminPanel() {
     vendedores: 'Buscar vendedor, e-mail ou cidade...',
     usuarios: 'Buscar nome, e-mail, apelido ou cidade...',
     leiloes: '',
+    cupons: '',
     config: '',
   };
 
-  const search = tab !== 'dashboard' && tab !== 'analytics' && tab !== 'config' && tab !== 'leiloes' && (
+  const search = tab !== 'dashboard' && tab !== 'analytics' && tab !== 'config' && tab !== 'leiloes' && tab !== 'cupons' && (
     <form className="admin-search-form" onSubmit={(e) => e.preventDefault()} role="search">
       <div className="admin-search-box">
         <input
@@ -3420,7 +3422,7 @@ function AdminPanel() {
             {loaded && tab === 'vendedores' && <WithdrawalsPanel />}
             {loaded && tab === 'vendedores' && <CommissionLedgerPanel />}
 
-            {tab === 'config' && <CouponsPanel />}
+            {tab === 'cupons' && <CouponsPanel />}
             {tab === 'config' && <ConfigPanel onError={setError} />}
 
             {loaded && tab === 'usuarios' && (
