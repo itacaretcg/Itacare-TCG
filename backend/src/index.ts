@@ -179,6 +179,14 @@ app.post('/api/analytics/hit', wrap(recordHit));
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// Zod 4: `.partial()` continua aplicando `.default()` nos campos AUSENTES do corpo. Num PATCH
+// isso sobrescrevia dado salvo com o valor padrão (ex.: pausar produto zerava imagem/descrição e
+// voltava estoque pra 1; renomear a loja apagava a chave Pix). Mantém só o que o cliente enviou.
+function sentKeysOnly<T extends object>(data: T, body: unknown): Partial<T> {
+  const sent = body && typeof body === 'object' ? body : {};
+  return Object.fromEntries(Object.entries(data).filter(([k]) => Object.hasOwn(sent, k))) as Partial<T>;
+}
+
 // Devolve o produto com `seller` como {id, name} (o que o frontend espera). Suporta tanto Documents quanto objetos planos (.lean())
 const presentProduct = (doc: any) => {
   const plain = typeof doc?.toJSON === 'function' ? doc.toJSON() : doc;
@@ -695,11 +703,12 @@ app.patch(
     const seller = await Seller.findOne({ userId: req.currentUser!._id });
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
     if (name !== undefined) seller.name = name;
-    if (parsed.data.city !== undefined) seller.city = parsed.data.city;
-    if (parsed.data.state !== undefined) seller.state = parsed.data.state;
-    if (parsed.data.bio !== undefined) seller.bio = parsed.data.bio;
-    if (parsed.data.pixKey !== undefined) seller.pixKey = parsed.data.pixKey;
-    if (parsed.data.pixKeyType !== undefined) seller.pixKeyType = parsed.data.pixKeyType;
+    const sent = sentKeysOnly(parsed.data, req.body);
+    if (sent.city !== undefined) seller.city = sent.city;
+    if (sent.state !== undefined) seller.state = sent.state;
+    if (sent.bio !== undefined) seller.bio = sent.bio;
+    if (sent.pixKey !== undefined) seller.pixKey = sent.pixKey;
+    if (sent.pixKeyType !== undefined) seller.pixKeyType = sent.pixKeyType;
     await seller.save();
     res.json(seller);
   }),
@@ -1228,7 +1237,7 @@ app.patch(
       return res.status(404).json({ message: 'Produto não encontrado' });
     }
     const previousStock = product.stock;
-    Object.assign(product, parsed.data);
+    Object.assign(product, sentKeysOnly(parsed.data, req.body));
     // Sempre checa a invariante, mesmo quando só `status` veio no corpo (ex.: reativar um
     // anúncio esgotado sem tocar no estoque não pode deixá-lo 'ativo' com stock 0).
     syncStatusWithStockEdit(product, previousStock);
@@ -2793,7 +2802,7 @@ app.patch(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const doc = await Product.findById(id);
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
-    const { seller: sellerId, ...fields } = parsed.data;
+    const { seller: sellerId, ...fields } = sentKeysOnly(parsed.data, req.body);
     if (sellerId && sellerId !== String(doc.seller)) {
       const newSeller = await Seller.findById(sellerId);
       if (!newSeller) return res.status(400).json({ message: 'Vendedor não encontrado' });
