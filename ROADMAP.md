@@ -10,6 +10,12 @@ Este documento estabelece o plano de evolução estratégica e técnica do **Ita
 - [x] **Checkout Seguro**: Integração com Mercado Pago, Pix EMV nativo e frete Melhor Envio.
 - [x] **SEO Técnico & Indexação**: Sitemap dinâmico SSR, Schema.org (`WebSite` + `OnlineStore` + `Product`), OpenGraph, `robots.txt` e verificação no Google Search Console.
 - [x] **Favicon Multi-Plataforma**: Ícones oficiais em `.ico`, `.png` (48x48 e 192x192) e `apple-touch-icon`.
+- [x] **Sets e Coleções Completas**: Venda de set inteiro como produto único, editor de cartas com preço por carta e publicação "só avulsas".
+- [x] **Descoberta de Vendedores**: Vitrine com abas (avulsas, produtos, edições), filtros de ofertas e avaliação em 3 critérios (envio, embalagem, exatidão).
+- [x] **Leilões**: Lances automáticos (proxy bidding), anti-sniping, sala ao vivo via SSE, spoilers de lote, conversão do arremate em pedido e proteção anti-calote de 24h.
+- [x] **Cupons de Desconto**: Percentual, valor fixo e frete grátis, com validade, limite de usos e pedido mínimo. O desconto vale só para produtos da loja oficial.
+- [x] **Retirada com Prazo**: Pedido de retirada sem pagamento cancelado em 30 min, com estoque devolvido e e-mail ao comprador.
+- [x] **Operação e Segurança**: Alertas de erro, deploy e segurança via Telegram/WhatsApp, CSP e CORS travados, analytics sem cookie.
 
 ---
 
@@ -60,4 +66,4 @@ O objetivo desta fase é acelerar o cadastro de estoque pelos lojistas e garanti
 
 ---
 
-*Última atualização: Novembro de 2026*
+*Última atualização: Dezembro de 2026*

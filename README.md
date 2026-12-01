@@ -39,13 +39,19 @@ Itacaré TCG é o marketplace que concentra a comunidade de TCG (Pokémon, Yu-Gi
 
 | Área | O que faz |
 |---|---|
-| 🗂️ **Catálogo nacional** | Cartas, selados e sets completos em PT-BR, com preço sugerido de mercado (integração MYP) |
-| 🏪 **Multi-vendedor** | Lojistas oficiais e vendedores avulsos, cada um com loja, estoque e saldo isolados |
-| 💳 **Checkout** | Mercado Pago (cartão) + Pix EMV nativo |
-| 🚚 **Frete** | Cotação e etiqueta via Melhor Envio |
-| ⭐ **Confiança** | Avaliações de vendedor, notificações e página de descoberta |
-| 🔍 **SEO técnico** | Sitemap dinâmico SSR, Schema.org, OpenGraph, `robots.txt` |
-| 🛠️ **Admin** | Painel com exclusão em cascata controlada (produto/pedido/usuário) |
+| 🗂️ **Catálogo nacional** | Cartas, selados e sets completos em PT-BR, com preço sugerido de mercado (integração MYP), página de coleções por TCG e busca global |
+| 📦 **Sets completos** | Venda de set inteiro como produto único, com editor de cartas, preço por carta e modo "só avulsas" |
+| 🏪 **Multi-vendedor** | Lojistas oficiais e vendedores avulsos, cada um com loja, estoque e saldo isolados; limite mensal de cadastros por lojista |
+| 🔨 **Leilões** | Lances automáticos (proxy bidding), anti-sniping, sala ao vivo via SSE, spoilers de lote e conversão automática do arremate em pedido |
+| 🎟️ **Cupons** | Percentual, valor fixo ou frete grátis, com validade, limite de usos e pedido mínimo. O desconto vale só para produtos da loja oficial |
+| 💳 **Checkout** | Mercado Pago (cartão) + Pix EMV nativo; pedido de retirada sem pagamento é cancelado em 30 min e devolve o estoque |
+| 🚚 **Frete** | Cotação e etiqueta via Melhor Envio, ou retirada no local |
+| ⭐ **Confiança** | Avaliação de vendedor em 3 critérios (envio, embalagem, exatidão), vitrine do vendedor com abas, filtros de ofertas e notificações |
+| ❤️ **Comprador** | Lista de desejos, histórico de pedidos e notificações |
+| 🔍 **SEO técnico** | Sitemap dinâmico SSR, Schema.org, OpenGraph, `robots.txt` liberado para buscadores de IA |
+| 📊 **Analytics** | Métricas de acesso sem cookie (hash de sessão) |
+| 🛡️ **Operação** | Alertas de erro, deploy e segurança via Telegram e WhatsApp; CSP e CORS travados |
+| 🛠️ **Admin** | Exclusão em cascata controlada, cupons, leilões e auditoria, parceiros da home, opções de entrega |
 
 ## 🧱 Stack
 
@@ -107,6 +113,15 @@ Crie um `.env` em `backend/` (mesmas chaves usadas em produção — ver `render
 | `MP_ACCESS_TOKEN` | Mercado Pago |
 | `POKEMONTCG_API_KEY` | Catálogo de cartas Pokémon |
 | `MYP_API_TOKEN` | Preço sugerido de mercado |
+| `LOGO_URL` / `BREVO_SENDER_NAME` | Identidade visual dos e-mails |
+| `SESSION_SALT` | Hash de sessão do analytics sem cookie |
+| `MELHOR_ENVIO_USER_AGENT` | Identificação exigida pela API do Melhor Envio |
+| `GOOGLE_SITE_VERIFICATION` | Verificação no Google Search Console |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` (e `DEV_*`) | Alertas de erro e deploy |
+| `ZAP_API_URL` / `ZAP_TOKEN` / `INFRA_GROUP_JID` / `SECURITY_GROUP_JID` / `DEV_PHONE` | Alertas via WhatsApp |
+| `INTERNAL_SECURITY_TOKEN` / `OPEN_SQUAD_URL` / `OPEN_SQUAD_STATUS_TOKEN` | Sentinela de segurança integrado ao Open Squad |
+
+As variáveis a partir de `LOGO_URL` são opcionais: sem elas, o recurso usa um valor padrão ou fica desligado. Em produção, defina um `SESSION_SALT` próprio.
 
 ## 📜 Scripts
 
