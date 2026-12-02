@@ -79,6 +79,15 @@ export async function createPixPayment(order: {
   return { paymentId: String(result.id), qrCode, expiresAt };
 }
 
+/** Algum pagamento desse grupo ainda pode virar (ou já virou) dinheiro? Boleto esperando
+ * compensação, cartão em análise, ou aprovado com webhook perdido — nesses casos o pedido NÃO pode
+ * ser cancelado por falta de pagamento (ver cancelStaleMercadoPagoOrders em index.ts). */
+export async function hasOpenOrApprovedPayment(externalReference: string): Promise<boolean> {
+  if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
+  const result = await new Payment(client).search({ options: { external_reference: externalReference } });
+  return (result.results ?? []).some((p) => ['pending', 'in_process', 'authorized', 'approved'].includes(p.status ?? ''));
+}
+
 export async function fetchPayment(paymentId: string): Promise<{ id: string; status: string; externalReference?: string }> {
   if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
   const payment = new Payment(client);

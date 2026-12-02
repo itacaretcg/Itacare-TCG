@@ -66,6 +66,7 @@ import {
 import { brl, mails } from './mail.js';
 import { CommissionLedgerEntry, Coupon, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
+import { hasOpenOrApprovedPayment, mpEnabled } from './mercadopago.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
@@ -1351,6 +1352,34 @@ function syncStatusWithStockEdit(doc: { stock: number; status: string }, previou
 // (ver processUnpaidDefaults em auctionWorker.ts).
 const PICKUP_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
 
+// Pedido com entrega pago pelo Mercado Pago: sem isso ficava "pendente" pra sempre se o comprador
+// desistisse — prendendo estoque e o uso do cupom (limite por pessoa conta pedido não cancelado).
+const MP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
+
+/** Cancela um pedido não pago: devolve estoque (e, por consequência, o uso do cupom) e avisa o comprador. */
+async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
+  await Promise.all(order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })));
+  order.status = 'cancelado';
+  for (const g of order.paymentGroups) if (g.status === 'pendente') g.status = 'falhou';
+  await order.save();
+  if (order.buyer) {
+    void notify(order.buyer, {
+      icon: '⏰',
+      title: 'Pedido cancelado por falta de pagamento',
+      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em ${deadlineLabel}. Os produtos voltaram para a vitrine.`,
+      link: `/pedido/${order._id}`,
+    });
+    const buyer = await User.findById(order.buyer, 'name email');
+    if (buyer) {
+      void mails.orderCancelled(buyer.email, buyer.name, {
+        id: String(order._id),
+        reason: `o pagamento não foi confirmado em ${deadlineLabel}`,
+        items: order.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+      });
+    }
+  }
+}
+
 async function cancelUnpaidPickupOrders(): Promise<number> {
   const cutoff = new Date(Date.now() - PICKUP_PAYMENT_DEADLINE_MS);
   const orders = await Order.find({ deliveryId: 'retirada', status: 'pendente', createdAt: { $lte: cutoff }, channel: { $ne: 'manual' } });
@@ -1359,27 +1388,38 @@ async function cancelUnpaidPickupOrders(): Promise<number> {
     // Algum grupo já pago (carrinho com mais de um vendedor, um pagou a tempo e outro não): não
     // cancela o pedido inteiro — fica pro admin resolver manualmente o grupo ainda pendente.
     if (order.paymentGroups.some((g) => g.status === 'pago')) continue;
-    await Promise.all(order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })));
-    order.status = 'cancelado';
-    for (const g of order.paymentGroups) if (g.status === 'pendente') g.status = 'falhou';
-    await order.save();
+    await cancelUnpaidOrder(order, '30 minutos');
     cancelled++;
-    if (order.buyer) {
-      void notify(order.buyer, {
-        icon: '⏰',
-        title: 'Pedido cancelado por falta de pagamento',
-        body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em 30 minutos. Os produtos voltaram para a vitrine.`,
-        link: `/pedido/${order._id}`,
-      });
-      const buyer = await User.findById(order.buyer, 'name email');
-      if (buyer) {
-        void mails.orderCancelled(buyer.email, buyer.name, {
-          id: String(order._id),
-          reason: 'o pagamento não foi confirmado em 30 minutos',
-          items: order.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
-        });
-      }
+  }
+  return cancelled;
+}
+
+async function cancelStaleMercadoPagoOrders(): Promise<number> {
+  if (!mpEnabled) return 0;
+  const cutoff = new Date(Date.now() - MP_PAYMENT_DEADLINE_MS);
+  const orders = await Order.find({
+    deliveryId: { $ne: 'retirada' }, // retirada tem o prazo próprio de 30min acima
+    status: 'pendente',
+    createdAt: { $lte: cutoff },
+    channel: { $ne: 'manual' },
+    'items.isAuction': { $ne: true }, // leilão tem o anti-calote próprio (auctionWorker.ts)
+  });
+  let cancelled = 0;
+  for (const order of orders) {
+    // Só pedido 100% Mercado Pago e nada pago: Pix direto de vendedor é confirmado à mão (sem
+    // webhook), então "pendente" ali pode ser dinheiro que já caiu e o vendedor não marcou ainda.
+    if (order.paymentGroups.length === 0 || order.paymentGroups.some((g) => g.method !== 'mercadopago' || g.status === 'pago')) continue;
+    // Boleto esperando compensação / pagamento em análise / aprovado com webhook perdido: não cancela.
+    // Se a consulta ao MP falhar, também não — na dúvida, o pedido fica como está.
+    try {
+      const open = await Promise.all(order.paymentGroups.map((g) => hasOpenOrApprovedPayment(`${order._id}:${g.seller}`)));
+      if (open.some(Boolean)) continue;
+    } catch (err) {
+      console.error(`[orders] não consegui consultar o MP pro pedido ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
+      continue;
     }
+    await cancelUnpaidOrder(order, '24 horas');
+    cancelled++;
   }
   return cancelled;
 }
@@ -1391,6 +1431,11 @@ function schedulePickupPaymentDeadline() {
         if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 30min.`);
       })
       .catch((err) => console.error('[orders] falha ao cancelar pedidos de retirada sem pagamento:', err.message ?? err));
+    cancelStaleMercadoPagoOrders()
+      .then((cancelled) => {
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Mercado Pago cancelado(s) por falta de pagamento em 24h.`);
+      })
+      .catch((err) => console.error('[orders] falha ao cancelar pedidos Mercado Pago sem pagamento:', err.message ?? err));
   };
   run();
   setInterval(run, 5 * 60 * 1000);
@@ -1473,7 +1518,7 @@ app.post(
       if ((p.seller as unknown as { isOfficial?: boolean } | null)?.isOfficial) officialSubtotal += line;
     }
     const check = await checkCoupon(parsed.data.code, req.currentUser!._id, round2(subtotal));
-    if (!check.ok) return res.status(400).json({ message: check.message });
+    if (!check.ok) return res.status(400).json({ message: check.message, pendingOrderId: check.pendingOrderId });
     const officialDeliveryShare = subtotal > 0 ? round2((parsed.data.deliveryFee * officialSubtotal) / subtotal) : 0;
     const result = resolveCouponDiscount(check.coupon, { subtotal: round2(officialSubtotal), deliveryShare: officialDeliveryShare });
     if (!result.ok) return res.status(400).json({ message: result.message });

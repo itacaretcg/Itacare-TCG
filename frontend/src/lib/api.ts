@@ -477,7 +477,8 @@ export type EditionPriceEstimate = {
 };
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  // `body`: o JSON de erro inteiro, pra rotas que devolvem mais que a mensagem (ex.: pendingOrderId do cupom).
+  constructor(message: string, public status: number, public body: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -1090,7 +1091,7 @@ async function request<T>(path: string, init?: RequestInit, attempt = 0): Promis
   if (!res.ok && !isJson) return retryOrFail();
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(body.message ?? 'Erro ao comunicar com o servidor', res.status);
+    throw new ApiError(body.message ?? 'Erro ao comunicar com o servidor', res.status, body);
   }
   return res.json() as Promise<T>;
 }

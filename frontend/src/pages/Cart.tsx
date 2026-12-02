@@ -27,6 +27,8 @@ export default function Cart() {
   const [coupon, setCoupon] = useState<CouponPreview | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState('');
+  // Cupom barrado porque já está num pedido do comprador ainda esperando pagamento: link direto pra pagar.
+  const [couponPendingOrder, setCouponPendingOrder] = useState('');
 
   useEffect(() => {
     setDeliveryId((cur) => cur || options[0]?.id || '');
@@ -50,11 +52,13 @@ export default function Cart() {
   const runCoupon = async (code: string) => {
     setCouponBusy(true);
     setCouponError('');
+    setCouponPendingOrder('');
     try {
       setCoupon(await api.validateCoupon(code, cartItems, fee ?? 0));
     } catch (err) {
       setCoupon(null);
       setCouponError(err instanceof ApiError ? err.message : 'Não foi possível validar o cupom.');
+      if (err instanceof ApiError && typeof err.body.pendingOrderId === 'string') setCouponPendingOrder(err.body.pendingOrderId);
     } finally {
       setCouponBusy(false);
     }
@@ -249,7 +253,17 @@ export default function Cart() {
                 </div>
               </label>
             )}
-            {couponError && <p className="error small" role="alert">{couponError}</p>}
+            {couponError && (
+              <p className="error small" role="alert">
+                {couponError}
+                {couponPendingOrder && (
+                  <>
+                    {' '}
+                    <Link to={`/pedido/${couponPendingOrder}`} className="coupon-pending-link">Ir para o pedido e pagar</Link>
+                  </>
+                )}
+              </p>
+            )}
             {coupon?.partial && (
               <p className="muted small coupon-note">O desconto vale só para os itens vendidos pela loja oficial Itacaré TCG.</p>
             )}

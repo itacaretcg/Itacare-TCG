@@ -37,7 +37,7 @@ export function splitProportionally(total: number, weights: number[]): number[] 
   return parts;
 }
 
-export type CouponCheck = { ok: true; coupon: CouponDoc } | { ok: false; message: string };
+export type CouponCheck = { ok: true; coupon: CouponDoc } | { ok: false; message: string; pendingOrderId?: string };
 
 /** Regras que não dependem de quais itens são da loja oficial: ativo, validade, mínimo e limites.
  * Usos contam pedidos não cancelados — cancelar um pedido devolve o uso sozinho. */
@@ -56,6 +56,16 @@ export async function checkCoupon(code: string, buyerId: Types.ObjectId, subtota
     return { ok: false, message: 'Este cupom já atingiu o limite de usos' };
   }
   if (coupon.usageLimitPerUser != null && (await Order.countDocuments({ ...used, buyer: buyerId })) >= coupon.usageLimitPerUser) {
+    // Uso "gasto" num pedido ainda não pago: aponta o pedido em vez de um "já usou" seco — o
+    // comprador pode pagar por lá (o desconto continua) ou esperar o cancelamento automático.
+    const pending = await Order.findOne({ couponCode: coupon.code, buyer: buyerId, status: 'pendente' }, '_id').sort({ createdAt: -1 });
+    if (pending) {
+      return {
+        ok: false,
+        message: `Você já tem o pedido #${String(pending._id).slice(-6).toUpperCase()} com este cupom esperando pagamento. Finalize o pagamento por lá — o desconto continua valendo.`,
+        pendingOrderId: String(pending._id),
+      };
+    }
     return { ok: false, message: 'Você já usou este cupom o máximo de vezes permitido' };
   }
   return { ok: true, coupon };

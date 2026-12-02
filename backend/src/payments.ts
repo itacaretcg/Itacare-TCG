@@ -7,6 +7,7 @@ import { createOfficialPreference, createPixPayment, fetchPayment, mpEnabled } f
 import { notify } from './notify.js';
 import { maybeConfirmOrder, releasePaymentGroupCommission } from './commission.js';
 import { mails } from './mail.js';
+import { notifyDev } from './devAlert.js';
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
@@ -39,6 +40,7 @@ paymentsRouter.post(
     const group = order.paymentGroups.find((g) => g.method === 'mercadopago' && String(g.seller) === parsed.data.sellerId);
     if (!group) return res.status(404).json({ message: 'Este vendedor não tem itens pagos via Mercado Pago neste pedido' });
     if (group.status === 'pago') return res.status(409).json({ message: 'Este grupo já foi pago' });
+    if (order.status === 'cancelado') return res.status(409).json({ message: 'Este pedido foi cancelado — faça um novo pedido pelo carrinho.' });
     if (!mpEnabled) return res.status(503).json({ message: 'Pagamento via Mercado Pago indisponível no momento.' });
 
     let items = order.items
@@ -81,6 +83,7 @@ paymentsRouter.post(
     const group = order.paymentGroups.find((g) => g.method === 'mercadopago' && String(g.seller) === parsed.data.sellerId);
     if (!group) return res.status(404).json({ message: 'Este vendedor não tem itens pagos via Mercado Pago neste pedido' });
     if (group.status === 'pago') return res.status(409).json({ message: 'Este grupo já foi pago' });
+    if (order.status === 'cancelado') return res.status(409).json({ message: 'Este pedido foi cancelado — faça um novo pedido pelo carrinho.' });
     if (!mpEnabled) return res.status(503).json({ message: 'Pagamento via Mercado Pago indisponível no momento.' });
 
     const buyer = req.currentUser!;
@@ -148,6 +151,14 @@ paymentsRouter.post(
         if (order.status === 'entregue') await releasePaymentGroupCommission(order, group);
         maybeConfirmOrder(order);
         await order.save();
+        // Dinheiro caiu num pedido já cancelado (estoque já devolvido à vitrine): precisa de
+        // decisão humana — separar o produto se ainda houver, ou estornar pelo painel do MP.
+        if (order.status === 'cancelado') {
+          console.error(`[payments] Pagamento ${payment.id} aprovado em pedido CANCELADO ${order._id}`);
+          void notifyDev(
+            `<b>💸 Pagamento aprovado em pedido cancelado</b>\nPedido #${String(order._id).slice(-6).toUpperCase()} — ${group.sellerName} — R$ ${group.amount.toFixed(2)}\nPagamento MP ${payment.id}. Conferir estoque ou estornar.`,
+          );
+        }
         if (order.buyer) {
           void notify(order.buyer, {
             icon: '💳',
