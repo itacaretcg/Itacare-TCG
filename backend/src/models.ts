@@ -101,6 +101,17 @@ const productSchema = new Schema(
   },
   { timestamps: true, toJSON },
 );
+// Trava de integridade: carta avulsa que JÁ tinha foto nunca fica sem foto por uma edição. Foi
+// exatamente o que o bug do Zod 4 (.partial() aplicando defaults, nov/2026) fez em silêncio com 10
+// cartas — com essa trava, o save falha com erro visível em vez de apagar dado. Trocar a foto
+// continua livre; só gravar vazio por cima de uma que existia é barrado.
+type PhotoGuardDoc = { isNew: boolean; category: string; imageUrl?: string; isModified(path: string): boolean; invalidate(path: string, msg: string): void };
+productSchema.pre('validate', function () {
+  const doc = this as unknown as PhotoGuardDoc;
+  if (!doc.isNew && doc.category === 'single' && doc.isModified('imageUrl') && !doc.imageUrl?.trim()) {
+    doc.invalidate('imageUrl', 'Carta avulsa não pode ficar sem foto — troque por outra em vez de apagar.');
+  }
+});
 productSchema.index({ seller: 1, status: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
 productSchema.index({ status: 1, category: 1 });

@@ -67,6 +67,7 @@ import { brl, mails } from './mail.js';
 import { CommissionLedgerEntry, Coupon, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
 import { hasOpenOrApprovedPayment, mpEnabled } from './mercadopago.js';
+import { sentKeysOnly } from './patch.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
@@ -179,14 +180,6 @@ app.post('/api/analytics/hit', wrap(recordHit));
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const round2 = (n: number) => Math.round(n * 100) / 100;
-
-// Zod 4: `.partial()` continua aplicando `.default()` nos campos AUSENTES do corpo. Num PATCH
-// isso sobrescrevia dado salvo com o valor padrão (ex.: pausar produto zerava imagem/descrição e
-// voltava estoque pra 1; renomear a loja apagava a chave Pix). Mantém só o que o cliente enviou.
-function sentKeysOnly<T extends object>(data: T, body: unknown): Partial<T> {
-  const sent = body && typeof body === 'object' ? body : {};
-  return Object.fromEntries(Object.entries(data).filter(([k]) => Object.hasOwn(sent, k))) as Partial<T>;
-}
 
 // Devolve o produto com `seller` como {id, name} (o que o frontend espera). Suporta tanto Documents quanto objetos planos (.lean())
 const presentProduct = (doc: any) => {
@@ -3545,6 +3538,12 @@ app.all('/api/*', (_req, res) => {
 });
 
 app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  // Trava de integridade do modelo (ex.: carta avulsa perdendo a foto, ver models.ts): devolve a
+  // mensagem pra quem editou em vez de "Erro interno", e continua logando pra gente ver.
+  if (err instanceof mongoose.Error.ValidationError) {
+    console.error(`[400] ${req.method} ${req.originalUrl}: validação do modelo barrou a gravação:`, err.message);
+    return res.status(400).json({ message: Object.values(err.errors)[0]?.message ?? 'Dados inválidos' });
+  }
   console.error(`[500] ${req.method} ${req.originalUrl}:`, err);
   res.status(500).json({ message: 'Erro interno do servidor' });
 });
