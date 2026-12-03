@@ -7102,11 +7102,19 @@ tr.empty-row td,
 .myp-config-card {
   border: 1.5px solid rgba(11, 111, 214, 0.16);
   background: linear-gradient(165deg, #ffffff 0%, #f5fbff 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 .myp-config-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+.myp-config-head h3 {
+  margin: 0;
 }
 .myp-config-icon {
   width: 42px;
@@ -7122,6 +7130,7 @@ tr.empty-row td,
 .myp-config-stats {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin-top: 12px;
 }
@@ -7145,6 +7154,9 @@ tr.empty-row td,
 }
 .myp-config-actions {
   margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 .myp-config-actions .btn {
   display: inline-flex;
