@@ -1372,22 +1372,25 @@ async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
 }
 
 async function cancelUnpaidPickupOrders(): Promise<number> {
+  if (!mpEnabled) return 0;
   const cutoff = new Date(Date.now() - PICKUP_PAYMENT_DEADLINE_MS);
   const orders = await Order.find({ deliveryId: 'retirada', status: 'pendente', createdAt: { $lte: cutoff }, channel: { $ne: 'manual' } });
   let cancelled = 0;
   for (const order of orders) {
-    // Se algum grupo já foi pago OU o comprador já avisou que pagou o Pix direto, não cancela
-    // sozinho — o vendedor pode demorar para conferir o extrato e confirmar manualmente.
-    if (order.paymentGroups.some((g) => g.status === 'pago' || Boolean(g.buyerMarkedPaidAt))) continue;
-    const mpGroups = order.paymentGroups.filter((g) => g.method === 'mercadopago');
-    if (mpGroups.length > 0 && mpEnabled) {
-      try {
-        const open = await Promise.all(mpGroups.map((g) => hasOpenOrApprovedPayment(`${order._id}:${g.seller}`)));
-        if (open.some(Boolean)) continue;
-      } catch (err) {
-        console.error(`[orders] não consegui consultar o MP pro pedido retirada ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
-        continue;
-      }
+    // Nunca cancela sozinho pedido com Pix direto (sem webhook — o comprador pode ter pago no
+    // banco sem clicar em "Já paguei" e o vendedor ainda vai confirmar) nem grupo já pago.
+    if (
+      order.paymentGroups.length === 0 ||
+      order.paymentGroups.some((g) => g.method !== 'mercadopago' || g.status === 'pago' || Boolean(g.buyerMarkedPaidAt))
+    ) {
+      continue;
+    }
+    try {
+      const open = await Promise.all(order.paymentGroups.map((g) => hasOpenOrApprovedPayment(`${order._id}:${g.seller}`)));
+      if (open.some(Boolean)) continue;
+    } catch (err) {
+      console.error(`[orders] não consegui consultar o MP pro pedido retirada ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
+      continue;
     }
     await cancelUnpaidOrder(order, '24 horas');
     cancelled++;
@@ -1890,9 +1893,10 @@ app.patch(
     if (group.method !== 'pix_direto') return res.status(400).json({ message: 'Só pagamentos via Pix direto podem ser confirmados manualmente' });
     if (group.status === 'pago') return res.status(400).json({ message: 'Esse pagamento já foi confirmado' });
 
+    const wasCancelled = order.status === 'cancelado';
     // Se o pedido havia sido cancelado pelo prazo automático antes de o vendedor conferir o banco,
     // reativa atomicamente descontando o estoque de volta (se ainda disponível).
-    if (order.status === 'cancelado') {
+    if (wasCancelled) {
       const decremented: { id: unknown; qty: number }[] = [];
       for (const it of order.items) {
         const updated = await Product.findOneAndUpdate(
@@ -1922,6 +1926,14 @@ app.patch(
     group.paidAt = new Date();
     maybeConfirmOrder(order);
     await order.save();
+    if (order.buyer) {
+      void notify(order.buyer, {
+        icon: '💳',
+        title: wasCancelled ? 'Pedido reativado e pagamento confirmado!' : 'Pagamento confirmado!',
+        body: `${seller.name} confirmou o recebimento do Pix — pedido #${String(order._id).slice(-6).toUpperCase()}`,
+        link: `/pedido/${order._id}`,
+      });
+    }
     res.json({ ok: true });
   }),
 );
