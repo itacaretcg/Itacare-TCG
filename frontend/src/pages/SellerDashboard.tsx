@@ -26,6 +26,7 @@ import {
   type Seller,
   type SellerCommission,
   type SellerOrder,
+  type SellerOrdersResponse,
   type SellerProductInput,
   type WithdrawalRequest,
   TOP_GAMES,
@@ -212,6 +213,7 @@ const PAYMENT_STATUS_LABEL_SELLER: Record<PaymentStatus, string> = { pendente: '
  * mas ainda não levada na agência. Vira um selo "Precisa de ação" no card, sem mudar a ordem (mais
  * recente primeiro continua previsível). */
 function needsSellerAction(o: SellerOrder) {
+  if (o.status === 'cancelado') return false;
   if (o.group.method === 'pix_direto' && o.group.status === 'pendente') return true;
   if (o.group.trackingCode && !o.group.postedAt) return true;
   return false;
@@ -221,16 +223,21 @@ function needsSellerAction(o: SellerOrder) {
  * automaticamente, então ele mesmo marca como recebido assim que checar o extrato/notificação
  * do banco. Pagamento via Mercado Pago não aparece aqui pra confirmar (isso é automático). */
 function SalesPanel({
-  orders,
+  data,
+  loading,
+  onPageChange,
   onChanged,
   onClose,
 }: {
-  orders: SellerOrder[] | null;
+  data: SellerOrdersResponse | null;
+  loading: boolean;
+  onPageChange: (page: number) => void;
   onChanged: () => void;
   onClose: () => void;
 }) {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
@@ -271,11 +278,9 @@ function SalesPanel({
     }
   };
 
-  const list = orders ?? [];
-  const validSales = list.filter((o) => o.group.status !== 'falhou');
-  const totalSales = validSales.reduce((n, o) => n + o.group.amount, 0);
-  const paidSales = validSales.filter((o) => o.group.status === 'pago').reduce((n, o) => n + o.group.amount, 0);
-  const pendingSales = validSales.filter((o) => o.group.status === 'pendente').reduce((n, o) => n + o.group.amount, 0);
+  const list = data?.orders ?? [];
+  const pagination = data?.pagination;
+  const stats = data?.stats;
 
   return (
     <div className="panel seller-my-products-panel">
@@ -285,8 +290,8 @@ function SalesPanel({
           type="button"
           className="btn btn-ghost btn-sm seller-panel-close"
           onClick={onClose}
-          title="Recolher lista de vendas"
-          aria-label="Recolher vendas"
+          title="Voltar ao Dashboard"
+          aria-label="Voltar ao Dashboard"
         >
           ✕ Fechar
         </button>
@@ -294,22 +299,22 @@ function SalesPanel({
 
       <div className="seller-sales-summary">
         <span className="myp-mini-stat">
-          Total em vendas: <strong>{brl(totalSales)}</strong>
+          Total em vendas: <strong>{brl(stats?.totalSalesValue ?? 0)}</strong>
         </span>
         <span className="myp-mini-stat myp-mini-stat-ok">
-          Confirmado: <strong>{brl(paidSales)}</strong>
+          Confirmado: <strong>{brl(stats?.paidSalesValue ?? 0)}</strong>
         </span>
         <span className="myp-mini-stat myp-mini-stat-accent">
-          Aguardando pagamento: <strong>{brl(pendingSales)}</strong>
+          Aguardando pagamento: <strong>{brl(stats?.pendingSalesValue ?? 0)}</strong>
         </span>
         <span className="myp-mini-stat">
-          Pedidos: <strong>{list.length}</strong>
+          Pedidos: <strong>{pagination?.total ?? 0}</strong>
         </span>
       </div>
 
       {error && <p className="error small center">{error}</p>}
 
-      {orders === null ? (
+      {data === null || loading ? (
         <p className="empty">Carregando vendas...</p>
       ) : list.length === 0 ? (
         <div className="empty" style={{ padding: '24px 12px' }}>
@@ -317,112 +322,155 @@ function SalesPanel({
           <p className="muted small">Quando alguém comprar da sua loja, os pedidos e confirmações de Pix aparecem aqui.</p>
         </div>
       ) : (
-        <div className="seller-order-list">
-          {list.map((o) => {
-          const action = needsSellerAction(o);
-          return (
-            <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
-              <div className="seller-order-head">
-                <div>
-                  <strong>Pedido #{o.orderNumber}</strong>
-                  <span className="muted small"> · {new Date(o.createdAt).toLocaleDateString('pt-BR')}</span>
-                </div>
-                <div className="seller-order-badges">
-                  {action && <span className="pill pendente">Precisa de ação</span>}
-                  <span className={`pill order-${o.status}`}>{ORDER_STATUS_LABEL[o.status]}</span>
-                </div>
-              </div>
-
-              <div className="seller-order-grid">
-                <div>
-                  <span className="seller-order-label">Comprador</span>
-                  <p>{o.buyer?.name ?? '—'}</p>
-                  {o.buyer?.phone && <p className="muted small">{o.buyer.phone}</p>}
-                </div>
-                <div className="seller-order-items-col">
-                  <span className="seller-order-label">Itens a enviar ({o.items.reduce((s, it) => s + it.qty, 0)})</span>
-                  <div className="seller-order-items-list">
-                    {o.items.map((item, idx) => (
-                      <div key={idx} className="seller-order-item-chip">
-                        {item.imageUrl && (
-                          <div className="seller-item-thumb">
-                            <ImageZoom
-                              src={item.imageUrl}
-                              zoomSrc={item.imageZoomUrl || item.imageUrl}
-                              alt={item.name}
-                              className="order-card-img-small"
-                            />
-                          </div>
-                        )}
-                        <div className="seller-item-details">
-                          <span className="seller-item-name">
-                            <strong>{item.qty}×</strong> {item.name}
-                          </span>
-                          <div className="seller-item-meta">
-                            {item.cardNumber && <span className="pill pill-num" title="Número da carta">#{item.cardNumber}</span>}
-                            {item.setName && <span className="pill pill-set" title="Coleção">{item.setName}</span>}
-                            {item.condition && <span className="pill pill-cond">{item.condition}</span>}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+        <>
+          <div className="seller-order-list">
+            {list.map((o) => {
+              const action = needsSellerAction(o);
+              const isExpanded = Boolean(expandedIds[o.id]);
+              const totalQty = o.items.reduce((s, it) => s + it.qty, 0);
+              const canConfirmPix = o.group.method === 'pix_direto' && o.group.status !== 'pago';
+              return (
+                <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
+                  <div className="seller-order-head">
+                    <div>
+                      <strong>Pedido #{o.orderNumber}</strong>
+                      <span className="muted small"> · {new Date(o.createdAt).toLocaleDateString('pt-BR')}</span>
+                    </div>
+                    <div className="seller-order-badges">
+                      {action && <span className="pill pendente">Precisa de ação</span>}
+                      <span className={`pill order-${o.status}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <span className="seller-order-label">Entrega</span>
-                  <p>{o.deliveryRegion}</p>
-                  {o.buyer?.address && (
-                    <p className="muted small">
-                      {o.buyer.address.street}, {o.buyer.address.number}
-                      {o.buyer.address.complement && ` – ${o.buyer.address.complement}`}<br />
-                      {o.buyer.address.neighborhood} · {o.buyer.address.city}/{o.buyer.address.state} · {o.buyer.address.zip}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <span className="seller-order-label">Pagamento</span>
-                  <p>{o.group.method === 'mercadopago' ? 'Mercado Pago' : 'Pix direto'} · {brl(o.group.amount)}</p>
-                  <span className={`pill ${o.group.status === 'pago' ? 'ativo' : o.group.status === 'falhou' ? 'inativo' : 'pendente'}`}>
-                    {PAYMENT_STATUS_LABEL_SELLER[o.group.status]}
-                  </span>
-                </div>
-              </div>
 
-              {o.notes && <p className="seller-order-notes"><strong>Observação do comprador:</strong> {o.notes}</p>}
-
-              {(o.group.method === 'pix_direto' || o.group.trackingCode || o.group.melhorEnvioId) && (
-                <div className="seller-order-actions">
-                  {o.group.method === 'pix_direto' && o.group.status === 'pendente' && (
-                    <>
-                      {o.group.buyerMarkedPaidAt && <span className="pill order-entregue">Comprador avisou que pagou</span>}
-                      <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
-                        {busyId === o.id ? 'Confirmando...' : 'Marcar Pix como recebido'}
+                  <div className="seller-order-grid">
+                    <div>
+                      <span className="seller-order-label">Comprador</span>
+                      <p>{o.buyer?.name ?? '—'}</p>
+                      {o.buyer?.phone && <p className="muted small">{o.buyer.phone}</p>}
+                    </div>
+                    <div className="seller-order-items-col">
+                      <span className="seller-order-label">Itens a enviar ({totalQty})</span>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm seller-items-toggle"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedIds((prev) => ({ ...prev, [o.id]: !prev[o.id] }))}
+                      >
+                        {isExpanded ? 'Ocultar produtos ▴' : `Ver produtos (${o.items.length}) ▾`}
                       </button>
-                    </>
-                  )}
-                  {o.group.trackingCode ? (
-                    <>
-                      <span className="muted small">Rastreio: {o.group.trackingCode}</span>
-                      <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
-                        {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
-                      </button>
-                      {o.group.postedAt ? (
-                        <span className="muted small">Postado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
-                      ) : (
-                        <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
-                          {busyId === o.id ? 'Marcando...' : 'Marcar como postado'}
-                        </button>
+                      {isExpanded && (
+                        <div className="seller-order-items-list">
+                          {o.items.map((item, idx) => (
+                            <div key={idx} className="seller-order-item-chip">
+                              {item.imageUrl && (
+                                <div className="seller-item-thumb">
+                                  <ImageZoom
+                                    src={item.imageUrl}
+                                    zoomSrc={item.imageZoomUrl || item.imageUrl}
+                                    alt={item.name}
+                                    className="order-card-img-small"
+                                  />
+                                </div>
+                              )}
+                              <div className="seller-item-details">
+                                <span className="seller-item-name">
+                                  <strong>{item.qty}×</strong> {item.name}
+                                </span>
+                                <div className="seller-item-meta">
+                                  {item.cardNumber && <span className="pill pill-num" title="Número da carta">#{item.cardNumber}</span>}
+                                  {item.setName && <span className="pill pill-set" title="Coleção">{item.setName}</span>}
+                                  {item.condition && <span className="pill pill-cond">{item.condition}</span>}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       )}
-                    </>
-                  ) : o.group.melhorEnvioId ? (
-                    <span className="muted small">Etiqueta processando...</span>
-                  ) : null}
+                    </div>
+                    <div>
+                      <span className="seller-order-label">Entrega</span>
+                      <p>{o.deliveryRegion}</p>
+                      {o.buyer?.address && (
+                        <p className="muted small">
+                          {o.buyer.address.street}, {o.buyer.address.number}
+                          {o.buyer.address.complement && ` – ${o.buyer.address.complement}`}<br />
+                          {o.buyer.address.neighborhood} · {o.buyer.address.city}/{o.buyer.address.state} · {o.buyer.address.zip}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="seller-order-label">Pagamento</span>
+                      <p>{o.group.method === 'mercadopago' ? 'Mercado Pago' : 'Pix direto'} · {brl(o.group.amount)}</p>
+                      <span className={`pill ${o.group.status === 'pago' ? 'ativo' : o.group.status === 'falhou' ? 'inativo' : 'pendente'}`}>
+                        {PAYMENT_STATUS_LABEL_SELLER[o.group.status]}
+                      </span>
+                    </div>
+                  </div>
+
+                  {o.notes && <p className="seller-order-notes"><strong>Observação do comprador:</strong> {o.notes}</p>}
+
+                  {(canConfirmPix || o.group.trackingCode || o.group.melhorEnvioId) && (
+                    <div className="seller-order-actions">
+                      {canConfirmPix && (
+                        <>
+                          {o.group.buyerMarkedPaidAt && <span className="pill order-entregue">Comprador avisou que pagou</span>}
+                          <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
+                            {busyId === o.id
+                              ? 'Confirmando...'
+                              : o.status === 'cancelado'
+                                ? 'Confirmar Pix e reativar pedido'
+                                : 'Marcar Pix como recebido'}
+                          </button>
+                        </>
+                      )}
+                      {o.group.trackingCode ? (
+                        <>
+                          <span className="muted small">Rastreio: {o.group.trackingCode}</span>
+                          <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
+                            {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
+                          </button>
+                          {o.group.postedAt ? (
+                            <span className="muted small">Postado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
+                          ) : (
+                            <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
+                              {busyId === o.id ? 'Marcando...' : 'Marcar como postado'}
+                            </button>
+                          )}
+                        </>
+                      ) : o.group.melhorEnvioId ? (
+                        <span className="muted small">Etiqueta processando...</span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
-              )}
+              );
+            })}
+          </div>
+
+          {pagination && pagination.totalPages > 1 && (
+            <div className="myp-pagination">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={pagination.page <= 1 || loading}
+                onClick={() => onPageChange(Math.max(1, pagination.page - 1))}
+              >
+                Anterior
+              </button>
+              <span className="muted">
+                Página {pagination.page} de {pagination.totalPages} ({pagination.total} {pagination.total === 1 ? 'pedido' : 'pedidos'})
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={pagination.page >= pagination.totalPages || loading}
+                onClick={() => onPageChange(pagination.page + 1)}
+              >
+                Próxima
+              </button>
             </div>
-          );
-          })}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -955,17 +1003,37 @@ export default function SellerDashboard() {
   const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
   const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'anuncios' | 'vendas' | 'myp'>('dashboard');
-  const [salesOrders, setSalesOrders] = useState<SellerOrder[] | null>(null);
+  const [salesData, setSalesData] = useState<SellerOrdersResponse | null>(null);
+  const [salesPage, setSalesPage] = useState(1);
+  const [salesLoading, setSalesLoading] = useState(false);
   const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const loadSales = (page = salesPage) => {
+    setSalesLoading(true);
+    api
+      .mySales(page, 10)
+      .then((res) => {
+        setSalesData(res);
+        setSalesPage(res.pagination.page);
+      })
+      .catch(() =>
+        setSalesData({
+          orders: [],
+          pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
+          stats: { validCount: 0, totalSalesValue: 0, paidSalesValue: 0, pendingSalesValue: 0, pendingActionCount: 0 },
+        }),
+      )
+      .finally(() => setSalesLoading(false));
+  };
+
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
-    api.mySales().then(setSalesOrders).catch(() => setSalesOrders([]));
+    loadSales(salesPage);
     api.mypImportArchive({ limit: 1 }).then((r) => setMypSummary(r.summary)).catch(() => undefined);
   };
 
@@ -1014,12 +1082,13 @@ export default function SellerDashboard() {
   const active = products.filter((p) => p.status === 'ativo').length;
   const pending = products.filter((p) => p.status === 'pendente').length;
   const sold = products.reduce((n, p) => n + p.soldCount, 0);
-  const validSales = (salesOrders ?? []).filter((o) => o.group.status !== 'falhou');
-  const totalSalesValue = validSales.reduce((n, o) => n + o.group.amount, 0);
-  const paidSalesValue = validSales.filter((o) => o.group.status === 'pago').reduce((n, o) => n + o.group.amount, 0);
-  const pendingSalesValue = validSales.filter((o) => o.group.status === 'pendente').reduce((n, o) => n + o.group.amount, 0);
-  const pendingSalesActionCount = (salesOrders ?? []).filter(needsSellerAction).length;
-  const salesCount = (salesOrders ?? []).length;
+  const salesStats = salesData?.stats;
+  const validSalesCount = salesStats?.validCount ?? 0;
+  const totalSalesValue = salesStats?.totalSalesValue ?? 0;
+  const paidSalesValue = salesStats?.paidSalesValue ?? 0;
+  const pendingSalesValue = salesStats?.pendingSalesValue ?? 0;
+  const pendingSalesActionCount = salesStats?.pendingActionCount ?? 0;
+  const salesCount = salesData?.pagination.total ?? 0;
 
   return (
     <section className="section">
@@ -1136,16 +1205,16 @@ export default function SellerDashboard() {
               }}
             >
               <span className="stat-head">Valor em vendas</span>
-              <strong>{salesOrders === null ? '—' : brl(totalSalesValue)}</strong>
-              {salesOrders !== null && (
+              <strong>{salesData === null ? '—' : brl(totalSalesValue)}</strong>
+              {salesData !== null && (
                 <small className="muted">
-                  {validSales.length === 0
+                  {validSalesCount === 0
                     ? 'Nenhuma venda ainda'
                     : paidSalesValue > 0 && pendingSalesValue > 0
                       ? `${brl(paidSalesValue)} pago · ${brl(pendingSalesValue)} pendente`
                       : pendingSalesValue > 0
                         ? `${brl(pendingSalesValue)} aguardando Pix`
-                        : `${validSales.length} ${validSales.length === 1 ? 'venda paga' : 'vendas pagas'}`}
+                        : `${validSalesCount} ${validSalesCount === 1 ? 'venda paga' : 'vendas pagas'}`}
                 </small>
               )}
             </div>
@@ -1246,7 +1315,12 @@ export default function SellerDashboard() {
       {activeTab === 'vendas' && (
         <div className="seller-dash">
           <SalesPanel
-            orders={salesOrders}
+            data={salesData}
+            loading={salesLoading}
+            onPageChange={(nextPage) => {
+              loadSales(nextPage);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onChanged={load}
             onClose={() => setActiveTab('dashboard')}
           />

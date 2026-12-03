@@ -1338,12 +1338,10 @@ function syncStatusWithStockEdit(doc: { stock: number; status: string }, previou
   else if (doc.stock > 0 && previousStock === 0 && doc.status === 'inativo') doc.status = 'ativo';
 }
 
-// Sentinela de retirada na loja: "retirada" nunca tem confirmação automática de pagamento (sem
-// webhook pra Pix pessoal, sem etapa de transportadora que force prazo), então sem isso o
-// comprador podia criar o pedido, tirar o produto da vitrine e nunca pagar. Depois de 30min
-// ainda "pendente", cancela sozinho e devolve o estoque — igual ao anti-calote de leilão
-// (ver processUnpaidDefaults em auctionWorker.ts).
-const PICKUP_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
+// Sentinela de retirada na loja: "retirada" com Pix pessoal não tem confirmação automática, então
+// só cancela pedidos abandonados após 24h (mesmo prazo do Mercado Pago) — e NUNCA cancela se o
+// comprador já clicou em "Já paguei, avisar vendedor" (`buyerMarkedPaidAt`).
+const PICKUP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 // Pedido com entrega pago pelo Mercado Pago: sem isso ficava "pendente" pra sempre se o comprador
 // desistisse — prendendo estoque e o uso do cupom (limite por pessoa conta pedido não cancelado).
@@ -1378,10 +1376,20 @@ async function cancelUnpaidPickupOrders(): Promise<number> {
   const orders = await Order.find({ deliveryId: 'retirada', status: 'pendente', createdAt: { $lte: cutoff }, channel: { $ne: 'manual' } });
   let cancelled = 0;
   for (const order of orders) {
-    // Algum grupo já pago (carrinho com mais de um vendedor, um pagou a tempo e outro não): não
-    // cancela o pedido inteiro — fica pro admin resolver manualmente o grupo ainda pendente.
-    if (order.paymentGroups.some((g) => g.status === 'pago')) continue;
-    await cancelUnpaidOrder(order, '30 minutos');
+    // Se algum grupo já foi pago OU o comprador já avisou que pagou o Pix direto, não cancela
+    // sozinho — o vendedor pode demorar para conferir o extrato e confirmar manualmente.
+    if (order.paymentGroups.some((g) => g.status === 'pago' || Boolean(g.buyerMarkedPaidAt))) continue;
+    const mpGroups = order.paymentGroups.filter((g) => g.method === 'mercadopago');
+    if (mpGroups.length > 0 && mpEnabled) {
+      try {
+        const open = await Promise.all(mpGroups.map((g) => hasOpenOrApprovedPayment(`${order._id}:${g.seller}`)));
+        if (open.some(Boolean)) continue;
+      } catch (err) {
+        console.error(`[orders] não consegui consultar o MP pro pedido retirada ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
+        continue;
+      }
+    }
+    await cancelUnpaidOrder(order, '24 horas');
     cancelled++;
   }
   return cancelled;
@@ -1421,7 +1429,7 @@ function schedulePickupPaymentDeadline() {
   const run = () => {
     cancelUnpaidPickupOrders()
       .then((cancelled) => {
-        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 30min.`);
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 24h.`);
       })
       .catch((err) => console.error('[orders] falha ao cancelar pedidos de retirada sem pagamento:', err.message ?? err));
     cancelStaleMercadoPagoOrders()
@@ -1759,17 +1767,47 @@ app.get(
   wrap(async (req, res) => {
     const seller = await ownSeller(req);
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
-    const orders = await Order.find({ 'paymentGroups.seller': seller._id, status: { $ne: 'cancelado' } })
+    const page = clampInt(req.query.page, 1, 1, 10000);
+    const limit = clampInt(req.query.limit, 10, 1, 50);
+
+    const allMeta = await Order.find({ 'paymentGroups.seller': seller._id }, 'status paymentGroups').lean();
+    const total = allMeta.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+
+    let validCount = 0;
+    let totalSalesValue = 0;
+    let paidSalesValue = 0;
+    let pendingSalesValue = 0;
+    let pendingActionCount = 0;
+
+    for (const o of allMeta) {
+      const g = o.paymentGroups.find((pg) => String(pg.seller) === String(seller._id));
+      if (!g) continue;
+      const isCancelled = o.status === 'cancelado';
+      if (!isCancelled && g.status !== 'falhou') {
+        validCount += 1;
+        totalSalesValue = round2(totalSalesValue + g.amount);
+        if (g.status === 'pago') paidSalesValue = round2(paidSalesValue + g.amount);
+        else if (g.status === 'pendente') pendingSalesValue = round2(pendingSalesValue + g.amount);
+      }
+      if (!isCancelled && ((g.method === 'pix_direto' && g.status === 'pendente') || (Boolean(g.trackingCode) && !g.postedAt))) {
+        pendingActionCount += 1;
+      }
+    }
+
+    const orders = await Order.find({ 'paymentGroups.seller': seller._id })
       .sort({ createdAt: -1 })
-      .limit(50);
+      .skip((safePage - 1) * limit)
+      .limit(limit);
     const allItems = orders.flatMap((o) => o.items);
     await enrichOrderItems(allItems as any[]);
     const settings = await getSettings();
     const buyerIds = [...new Set(orders.map((o) => String(o.buyer)))];
     const buyers = buyerIds.length ? await User.find({ _id: { $in: buyerIds } }, 'name email phone city address') : [];
     const buyerById = new Map(buyers.map((b) => [String(b._id), b]));
-    res.json(
-      orders.map((o) => {
+    res.json({
+      orders: orders.map((o) => {
         const group = o.paymentGroups.find((g) => String(g.seller) === String(seller._id))!;
         const buyer = buyerById.get(String(o.buyer));
         const isLocal = !settings.deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep;
@@ -1827,7 +1865,9 @@ app.get(
           },
         };
       }),
-    );
+      pagination: { page: safePage, limit, total, totalPages },
+      stats: { validCount, totalSalesValue, paidSalesValue, pendingSalesValue, pendingActionCount },
+    });
   }),
 );
 
@@ -1848,7 +1888,36 @@ app.patch(
     const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
     if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
     if (group.method !== 'pix_direto') return res.status(400).json({ message: 'Só pagamentos via Pix direto podem ser confirmados manualmente' });
-    if (group.status !== 'pendente') return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
+    if (group.status === 'pago') return res.status(400).json({ message: 'Esse pagamento já foi confirmado' });
+
+    // Se o pedido havia sido cancelado pelo prazo automático antes de o vendedor conferir o banco,
+    // reativa atomicamente descontando o estoque de volta (se ainda disponível).
+    if (order.status === 'cancelado') {
+      const decremented: { id: unknown; qty: number }[] = [];
+      for (const it of order.items) {
+        const updated = await Product.findOneAndUpdate(
+          { _id: it.product, stock: { $gte: it.qty } },
+          stockSalePipeline(it.qty),
+          { returnDocument: 'after', updatePipeline: true },
+        );
+        if (!updated) {
+          await Promise.all(
+            decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })),
+          );
+          return res.status(409).json({
+            message: `Não foi possível reativar: "${it.name}" não tem mais estoque suficiente.`,
+          });
+        }
+        decremented.push({ id: it.product, qty: it.qty });
+      }
+      for (const g of order.paymentGroups) {
+        if (g.status === 'falhou') g.status = 'pendente';
+      }
+      order.status = 'pendente';
+    } else if (group.status !== 'pendente') {
+      return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
+    }
+
     group.status = 'pago';
     group.paidAt = new Date();
     maybeConfirmOrder(order);

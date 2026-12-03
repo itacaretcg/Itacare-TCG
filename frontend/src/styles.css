@@ -1292,7 +1292,8 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 
 /* Seller dashboard order item */
 .seller-order-items-col { grid-column: span 2; }
-.seller-order-items-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.seller-items-toggle { margin-top: 6px; width: fit-content; }
+.seller-order-items-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .seller-order-item-chip { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fbfdff; border: 1px solid #e8eef5; border-radius: 10px; }
 .seller-item-thumb { width: 44px; height: 60px; flex-shrink: 0; border-radius: 6px; overflow: hidden; background: #f3f5f8; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1); }
 .seller-item-details { display: flex; flex-direction: column; gap: 2px; }

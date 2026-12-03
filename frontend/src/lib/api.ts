@@ -1086,6 +1086,18 @@ export interface SellerOrder {
   };
 }
 
+export interface SellerOrdersResponse {
+  orders: SellerOrder[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  stats: {
+    validCount: number;
+    totalSalesValue: number;
+    paidSalesValue: number;
+    pendingSalesValue: number;
+    pendingActionCount: number;
+  };
+}
+
 export interface Meta {
   categories: Category[];
   types: CardType[];
@@ -1305,7 +1317,8 @@ export const api = {
   requestWithdrawal: (amount: number) =>
     request<WithdrawalRequest>('/sellers/me/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) }),
   myWithdrawals: () => request<WithdrawalRequest[]>('/sellers/me/withdrawals'),
-  mySales: () => request<SellerOrder[]>('/sellers/me/orders'),
+  mySales: (page = 1, limit = 10) =>
+    request<SellerOrdersResponse>(`/sellers/me/orders?page=${page}&limit=${limit}`),
   confirmPixReceived: (orderId: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
   confirmPosted: (orderId: string) =>
