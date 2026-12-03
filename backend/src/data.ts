@@ -360,6 +360,7 @@ export const CARD_TYPES = [
   'colorless',
 ] as const;
 export const PRODUCT_STATUSES = ['ativo', 'pendente', 'inativo'] as const;
+export const MYP_SYNC_STATES = ['arquivado', 'publicado', 'alterado', 'removido_myp'] as const;
 // Escala padrão de condição usada em marketplaces de TCG (Near Mint a Danificada).
 export const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'] as const;
 // Ordem importa: o primeiro trecho que bater vence (ex.: 'rare holo' vira holo, não rare).
@@ -397,6 +398,7 @@ export const COUPON_TYPES = ['percentual', 'fixo', 'frete_gratis'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type CardType = (typeof CARD_TYPES)[number];
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
+export type MypSyncState = (typeof MYP_SYNC_STATES)[number];
 export type Condition = (typeof CONDITIONS)[number];
 export type Rarity = (typeof RARITIES)[number];
 export type Language = (typeof LANGUAGES)[number];

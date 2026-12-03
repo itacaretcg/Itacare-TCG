@@ -7,6 +7,7 @@ import {
   COUPON_TYPES,
   GAME_IDS,
   LANGUAGES,
+  MYP_SYNC_STATES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -58,9 +59,14 @@ const sellerSchema = new Schema(
     packagingRatingAvg: { type: Number, default: 0, min: 0, max: 5 },
     accuracyRatingAvg: { type: Number, default: 0, min: 0, max: 5 },
     detailedRatingCount: { type: Number, default: 0, min: 0 },
+    // Vínculo 1-para-1 com a vitrine pública no MYP Cards (undefined quando desvinculado para
+    // funcionar com índice unique + sparse).
+    mypUsername: { type: String, default: undefined, lowercase: true, trim: true },
+    mypLastSyncedAt: { type: Date },
   },
   { timestamps: true, toJSON },
 );
+sellerSchema.index({ mypUsername: 1 }, { unique: true, sparse: true });
 
 const productSchema = new Schema(
   {
@@ -98,6 +104,9 @@ const productSchema = new Schema(
     cardLanguage: { type: String, enum: ['', ...LANGUAGES], default: '' },
     variant: { type: String, enum: CARD_VARIANTS, default: 'normal' },
     missingCards: { type: String, default: '', trim: true },
+    // Chave única do anúncio no MYP (data-key) — evita duplicata na publicação manual e liga o
+    // anúncio publicado ao registro arquivado para re-sync futuro.
+    mypStockKey: { type: String, default: undefined, trim: true },
   },
   { timestamps: true, toJSON },
 );
@@ -118,6 +127,7 @@ productSchema.index({ status: 1, category: 1 });
 productSchema.index({ status: 1, game: 1 });
 productSchema.index({ status: 1, price: 1 });
 productSchema.index({ status: 1, catalogRef: 1 });
+productSchema.index({ seller: 1, mypStockKey: 1 }, { unique: true, sparse: true });
 productSchema.index({ name: 'text', description: 'text' });
 
 const addressSchema = new Schema(
@@ -611,6 +621,45 @@ const couponSchema = new Schema(
 );
 export const Coupon = model('Coupon', couponSchema);
 export type CouponDoc = InstanceType<typeof Coupon>;
+
+// Estoque arquivado vindo do MYP Cards: fica guardado nas configs do lojista para conferência,
+// edição de preço/estoque e publicação 100% manual na vitrine (Product).
+const mypArchivedItemSchema = new Schema(
+  {
+    seller: { type: Schema.Types.ObjectId, ref: 'Seller', required: true, index: true },
+    mypUsername: { type: String, required: true, lowercase: true, trim: true },
+    mypStockKey: { type: String, required: true, trim: true },
+    mypProductId: { type: String, default: '', trim: true },
+    mypCardCode: { type: String, default: '', trim: true },
+    mypUrl: { type: String, default: '', trim: true },
+    game: { type: String, enum: GAME_IDS, required: true, default: 'pokemon' },
+    name: { type: String, required: true, trim: true },
+    originalName: { type: String, default: '', trim: true },
+    setName: { type: String, default: '', trim: true },
+    editionCode: { type: String, default: '', trim: true },
+    cardNumber: { type: String, default: '', trim: true },
+    condition: { type: String, enum: CONDITIONS, default: 'NM' },
+    cardLanguage: { type: String, enum: ['', ...LANGUAGES], default: '' },
+    variant: { type: String, enum: CARD_VARIANTS, default: 'normal' },
+    imageUrl: { type: String, required: true, trim: true },
+    imageZoomUrl: { type: String, default: '', trim: true },
+    catalogRef: { type: String, default: '', trim: true },
+    mypPrice: { type: Number, required: true, min: 0 },
+    mypStock: { type: Number, required: true, min: 0 },
+    customPrice: { type: Number, required: true, min: 0 },
+    customStock: { type: Number, required: true, min: 0 },
+    syncState: { type: String, enum: MYP_SYNC_STATES, default: 'arquivado', index: true },
+    publishedProductId: { type: Schema.Types.ObjectId, ref: 'Product', default: null },
+    publishedPrice: { type: Number, default: null },
+    publishedStock: { type: Number, default: null },
+    lastSeenAt: { type: Date, required: true },
+  },
+  { timestamps: true, toJSON },
+);
+mypArchivedItemSchema.index({ seller: 1, mypStockKey: 1 }, { unique: true });
+mypArchivedItemSchema.index({ seller: 1, syncState: 1, game: 1 });
+export const MypArchivedItem = model('MypArchivedItem', mypArchivedItemSchema);
+export type MypArchivedItemDoc = InstanceType<typeof MypArchivedItem>;
 
 export const Auction = model('Auction', auctionSchema);
 export const Bid = model('Bid', bidSchema);
