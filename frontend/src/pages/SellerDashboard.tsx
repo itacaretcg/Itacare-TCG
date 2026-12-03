@@ -18,6 +18,7 @@ import {
   type CatalogHit,
   type Condition,
   type Language,
+  type MypArchiveSummary,
   type PaymentStatus,
   type PixKeyType,
   type Product,
@@ -42,6 +43,7 @@ import ImageZoom from '../components/ImageZoom';
 import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
+import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
 import { CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
@@ -1006,7 +1008,8 @@ export default function SellerDashboard() {
   const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
   const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'anuncios' | null>('anuncios');
+  const [activeTab, setActiveTab] = useState<'anuncios' | 'myp' | null>('anuncios');
+  const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
@@ -1015,6 +1018,7 @@ export default function SellerDashboard() {
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
+    api.mypImportArchive({ limit: 1 }).then((r) => setMypSummary(r.summary)).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -1112,6 +1116,21 @@ export default function SellerDashboard() {
         >
           <CardsIcon /> Meus anúncios <span className="seller-tab-count">({products.length})</span>
         </button>
+
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'myp' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((prev) => (prev === 'myp' ? null : 'myp'))}
+          aria-expanded={activeTab === 'myp'}
+          title="Importar e conferir cartas arquivadas da sua loja no MYP Cards antes de publicar"
+        >
+          <ShopIcon /> Importar do MYP
+          {mypSummary && (mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp) > 0 && (
+            <span className="myp-nav-badge">
+              {mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp}
+            </span>
+          )}
+        </button>
       </nav>
 
       <div className="stats seller-stats">
@@ -1141,6 +1160,20 @@ export default function SellerDashboard() {
       </div>
 
       <div className="seller-dash">
+        {activeTab === 'myp' && (
+          <MypStoreImportPanel
+            seller={seller}
+            onProductsChanged={load}
+            onSummaryChanged={(summary, mypUsername) => {
+              setMypSummary(summary);
+              setSeller((prev) =>
+                prev && prev !== 'none' ? { ...prev, mypUsername } : prev,
+              );
+            }}
+            onClose={() => setActiveTab(null)}
+          />
+        )}
+
         {/* Painel Meus Anúncios posicionado logo abaixo dos 4 cards quando a aba estiver ativa */}
         {activeTab === 'anuncios' && (
           <div className="panel seller-my-products-panel">
@@ -1199,6 +1232,14 @@ export default function SellerDashboard() {
           <div className="seller-dash-col">
             <StoreNamePanel seller={seller} onSaved={setSeller} />
             <PixSettingsPanel seller={seller} onSaved={setSeller} />
+            <MypStoreConfigCard
+              seller={seller}
+              summary={mypSummary}
+              onOpenPanel={() => {
+                setActiveTab('myp');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           </div>
         </div>
       </div>

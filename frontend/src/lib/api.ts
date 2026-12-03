@@ -536,6 +536,91 @@ export interface Seller {
   packagingRatingAvg: number;
   accuracyRatingAvg: number;
   detailedRatingCount: number;
+  mypUsername?: string | null;
+  mypLastSyncedAt?: string | null;
+}
+
+export type MypSyncState = 'arquivado' | 'publicado' | 'alterado' | 'removido_myp';
+
+export interface MypArchivedItem {
+  id: string;
+  seller: string;
+  mypUsername: string;
+  mypStockKey: string;
+  mypProductId: string;
+  mypCardCode: string;
+  mypUrl: string;
+  game: GameId;
+  name: string;
+  originalName: string;
+  setName: string;
+  editionCode: string;
+  cardNumber: string;
+  condition: Condition;
+  cardLanguage: '' | Language;
+  variant: CardVariant;
+  imageUrl: string;
+  imageZoomUrl: string;
+  catalogRef: string;
+  mypPrice: number;
+  mypStock: number;
+  customPrice: number;
+  customStock: number;
+  syncState: MypSyncState;
+  publishedProductId: string | null;
+  publishedPrice: number | null;
+  publishedStock: number | null;
+  lastSeenAt: string;
+}
+
+export interface MypArchiveSummary {
+  total: number;
+  arquivado: number;
+  publicado: number;
+  alterado: number;
+  removido_myp: number;
+  totalValue: number;
+  games: { game: GameId; count: number }[];
+}
+
+export interface MypArchiveResponse {
+  mypUsername: string | null;
+  lastSyncedAt: string | null;
+  summary: MypArchiveSummary;
+  items: MypArchivedItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface MypSyncSummary {
+  mypUsername: string;
+  totalFound: number;
+  novas: number;
+  alteradas: number;
+  iguais: number;
+  removidas: number;
+  skippedNonSingles: number;
+  skippedNoImage: number;
+  games: { game: GameId; count: number }[];
+}
+
+export type MypSyncEvent =
+  | { type: 'start'; mypUsername: string; games: GameId[] }
+  | { type: 'progress'; game: GameId; page: number; foundCount: number }
+  | { type: 'game_done'; game: GameId; count: number }
+  | { type: 'done'; summary: MypSyncSummary }
+  | { type: 'error'; message: string };
+
+export interface MypPublishResult {
+  publishedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  remainingCount: number;
+  errors: { itemId: string; name: string; message: string }[];
 }
 
 export interface Review {
@@ -1236,6 +1321,126 @@ export const api = {
     request<Product>(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteProduct: (id: string) =>
     request<{ ok: true; deleted?: boolean; archived?: boolean }>(`/products/${id}`, { method: 'DELETE' }),
+
+  // Importação arquivada da loja MYP Cards
+  mypImportSyncStream: async (
+    input: string | undefined,
+    onEvent: (ev: MypSyncEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const res = await fetch(`${API_BASE}/seller/myp-import/sync`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input ? { input } : {}),
+      signal,
+    });
+    if (!res.ok) {
+      let msg = 'Erro ao sincronizar loja do MYP.';
+      try {
+        const data = await res.json();
+        if (data?.message) msg = data.message;
+      } catch {
+        // mantém mensagem padrão
+      }
+      throw new ApiError(msg, res.status);
+    }
+    if (!res.body) throw new ApiError('Resposta de progresso indisponível.', 500);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    const flushFrame = (frame: string) => {
+      const lines = frame.split(/\r?\n/);
+      let dataLines: string[] = [];
+      for (const line of lines) {
+        if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) return;
+      try {
+        const parsed = JSON.parse(dataLines.join('\n')) as MypSyncEvent;
+        onEvent(parsed);
+      } catch {
+        // ignora frame incompleto
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIdx: number;
+      while ((sepIdx = buffer.search(/\r?\n\r?\n/)) !== -1) {
+        const frame = buffer.slice(0, sepIdx);
+        const sepMatch = buffer.slice(sepIdx).match(/^\r?\n\r?\n/);
+        buffer = buffer.slice(sepIdx + (sepMatch ? sepMatch[0].length : 2));
+        if (frame.trim()) flushFrame(frame);
+      }
+    }
+    if (buffer.trim()) flushFrame(buffer);
+  },
+
+  mypImportArchive: (params: {
+    syncState?: MypSyncState;
+    game?: GameId;
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.syncState) qs.set('syncState', params.syncState);
+    if (params.game) qs.set('game', params.game);
+    if (params.q) qs.set('q', params.q);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<MypArchiveResponse>(`/seller/myp-import/archive${suffix}`);
+  },
+
+  mypImportUpdateItem: (id: string, data: { customPrice?: number; customStock?: number }) =>
+    request<MypArchivedItem>(`/seller/myp-import/archive/item/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  mypImportBulkPrice: (data: {
+    percent: number;
+    itemIds?: string[];
+    scope?: 'all_arquivado' | 'all_alterado' | 'all';
+    game?: GameId;
+  }) =>
+    request<{ updatedCount: number }>('/seller/myp-import/archive/bulk-price', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  mypImportDeleteItems: (itemIds: string[]) =>
+    request<{ deletedCount: number }>('/seller/myp-import/archive/items', {
+      method: 'DELETE',
+      body: JSON.stringify({ itemIds }),
+    }),
+
+  mypImportPublish: (data: {
+    mode: 'selected' | 'all_arquivado' | 'all_alterado';
+    itemIds?: string[];
+    game?: GameId;
+  }) =>
+    request<MypPublishResult>('/seller/myp-import/publish', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  mypImportPauseRemoved: (data: { mode: 'selected' | 'all_removido'; itemIds?: string[] }) =>
+    request<{ pausedCount: number; clearedArchiveCount: number }>('/seller/myp-import/pause-removed', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  mypImportUnlink: () =>
+    request<{ ok: true }>('/seller/myp-import/unlink', { method: 'DELETE' }),
 
   // Favoritos
   wishlist: () => request<Product[]>('/wishlist'),
