@@ -1426,7 +1426,40 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .seller-stats .stat.is-clickable.is-active {
   border-color: var(--blue);
 }
-.seller-stats { margin-top: 16px; }
+.seller-stats {
+  margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+}
+.seller-stats .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.seller-stats .stat-head {
+  justify-content: center;
+}
+.seller-stats .stat-sales strong {
+  font-size: clamp(1.45rem, 2.2vw, 2.05rem);
+  white-space: nowrap;
+}
+.seller-sales-head {
+  position: relative;
+}
+.seller-panel-close {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.seller-sales-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
 /* Sem isso, cada `.panel` empilhado ficava só com uma borda quase invisível (#eef1f4) direto
    em cima do fundo areia da página (--sand) — sem contraste nenhum, a seção inteira lia como
    texto solto flutuando, sem separação visual alguma entre "Logo", "Vendas", "Pix" etc. Dá o
@@ -2288,6 +2321,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     width: 100%;
     max-width: 280px;
     justify-content: center;
+  }
+  .seller-panel-close {
+    position: static;
+    transform: none;
   }
 
   /* Modal de Cadastro em Lote (BulkSingleModal) e cabeçalhos de modal em telas pequenas */

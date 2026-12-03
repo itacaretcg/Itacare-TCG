@@ -44,7 +44,7 @@ import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
 import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
-import { CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { BarChartIcon, CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -221,20 +221,24 @@ function needsSellerAction(o: SellerOrder) {
 /** Pix direto (carta avulsa) cai na própria conta do vendedor — sem webhook pra confirmar
  * automaticamente, então ele mesmo marca como recebido assim que checar o extrato/notificação
  * do banco. Pagamento via Mercado Pago não aparece aqui pra confirmar (isso é automático). */
-function SalesPanel() {
-  const [orders, setOrders] = useState<SellerOrder[] | null>(null);
+function SalesPanel({
+  orders,
+  onChanged,
+  onClose,
+}: {
+  orders: SellerOrder[] | null;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
-
-  const load = () => { api.mySales().then(setOrders).catch(() => undefined); };
-  useEffect(load, []);
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
     setError('');
     try {
       await api.confirmPixReceived(orderId);
-      load();
+      onChanged();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível confirmar.');
     } finally {
@@ -247,7 +251,7 @@ function SalesPanel() {
     setError('');
     try {
       await api.confirmPosted(orderId);
-      load();
+      onChanged();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como postado.');
     } finally {
@@ -268,14 +272,54 @@ function SalesPanel() {
     }
   };
 
-  if (!orders || orders.length === 0) return null;
+  const list = orders ?? [];
+  const validSales = list.filter((o) => o.group.status !== 'falhou');
+  const totalSales = validSales.reduce((n, o) => n + o.group.amount, 0);
+  const paidSales = validSales.filter((o) => o.group.status === 'pago').reduce((n, o) => n + o.group.amount, 0);
+  const pendingSales = validSales.filter((o) => o.group.status === 'pendente').reduce((n, o) => n + o.group.amount, 0);
 
   return (
-    <div className="panel">
-      <div className="panel-head centered"><h3>Vendas</h3></div>
-      {error && <p className="error small">{error}</p>}
-      <div className="seller-order-list">
-        {orders.map((o) => {
+    <div className="panel seller-my-products-panel">
+      <div className="panel-head centered seller-sales-head">
+        <h3>Vendas</h3>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm seller-panel-close"
+          onClick={onClose}
+          title="Recolher lista de vendas"
+          aria-label="Recolher vendas"
+        >
+          ✕ Fechar
+        </button>
+      </div>
+
+      <div className="seller-sales-summary">
+        <span className="myp-mini-stat">
+          Total em vendas: <strong>{brl(totalSales)}</strong>
+        </span>
+        <span className="myp-mini-stat myp-mini-stat-ok">
+          Confirmado: <strong>{brl(paidSales)}</strong>
+        </span>
+        <span className="myp-mini-stat myp-mini-stat-accent">
+          Aguardando pagamento: <strong>{brl(pendingSales)}</strong>
+        </span>
+        <span className="myp-mini-stat">
+          Pedidos: <strong>{list.length}</strong>
+        </span>
+      </div>
+
+      {error && <p className="error small center">{error}</p>}
+
+      {orders === null ? (
+        <p className="empty">Carregando vendas...</p>
+      ) : list.length === 0 ? (
+        <div className="empty" style={{ padding: '24px 12px' }}>
+          <p><strong>Nenhuma venda registrada ainda.</strong></p>
+          <p className="muted small">Quando alguém comprar da sua loja, os pedidos e confirmações de Pix aparecem aqui.</p>
+        </div>
+      ) : (
+        <div className="seller-order-list">
+          {list.map((o) => {
           const action = needsSellerAction(o);
           return (
             <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
@@ -378,8 +422,9 @@ function SalesPanel() {
               )}
             </div>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1018,7 +1063,8 @@ export default function SellerDashboard() {
   const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
   const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'anuncios' | 'myp' | null>('anuncios');
+  const [activeTab, setActiveTab] = useState<'anuncios' | 'vendas' | 'myp' | null>('anuncios');
+  const [salesOrders, setSalesOrders] = useState<SellerOrder[] | null>(null);
   const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -1028,6 +1074,7 @@ export default function SellerDashboard() {
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
+    api.mySales().then(setSalesOrders).catch(() => setSalesOrders([]));
     api.mypImportArchive({ limit: 1 }).then((r) => setMypSummary(r.summary)).catch(() => undefined);
   };
 
@@ -1076,6 +1123,12 @@ export default function SellerDashboard() {
   const active = products.filter((p) => p.status === 'ativo').length;
   const pending = products.filter((p) => p.status === 'pendente').length;
   const sold = products.reduce((n, p) => n + p.soldCount, 0);
+  const validSales = (salesOrders ?? []).filter((o) => o.group.status !== 'falhou');
+  const totalSalesValue = validSales.reduce((n, o) => n + o.group.amount, 0);
+  const paidSalesValue = validSales.filter((o) => o.group.status === 'pago').reduce((n, o) => n + o.group.amount, 0);
+  const pendingSalesValue = validSales.filter((o) => o.group.status === 'pendente').reduce((n, o) => n + o.group.amount, 0);
+  const pendingSalesActionCount = (salesOrders ?? []).filter(needsSellerAction).length;
+  const salesCount = (salesOrders ?? []).length;
 
   return (
     <section className="section">
@@ -1129,6 +1182,21 @@ export default function SellerDashboard() {
 
         <button
           type="button"
+          className={`seller-dash-tab ${activeTab === 'vendas' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab((prev) => (prev === 'vendas' ? null : 'vendas'))}
+          aria-expanded={activeTab === 'vendas'}
+          title="Ver pedidos recebidos, confirmações de Pix e valor em vendas"
+        >
+          <BarChartIcon /> Vendas <span className="seller-tab-count">({salesCount})</span>
+          {pendingSalesActionCount > 0 && (
+            <span className="myp-nav-badge" title={`${pendingSalesActionCount} venda(s) precisando de ação`}>
+              {pendingSalesActionCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           className={`seller-dash-tab ${activeTab === 'myp' ? 'is-active' : ''}`}
           onClick={() => setActiveTab((prev) => (prev === 'myp' ? null : 'myp'))}
           aria-expanded={activeTab === 'myp'}
@@ -1161,6 +1229,33 @@ export default function SellerDashboard() {
           <strong>{active}</strong>
         </div>
         <div className="stat"><span className="stat-head">Aguardando aprovação</span><strong>{pending}</strong></div>
+        <div
+          className={`stat stat-sales ${activeTab === 'vendas' ? 'is-clickable is-active' : 'is-clickable'}`}
+          onClick={() => setActiveTab('vendas')}
+          title="Clique para abrir a aba Vendas"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setActiveTab('vendas');
+            }
+          }}
+        >
+          <span className="stat-head">Valor em vendas</span>
+          <strong>{salesOrders === null ? '—' : brl(totalSalesValue)}</strong>
+          {salesOrders !== null && (
+            <small className="muted">
+              {validSales.length === 0
+                ? 'Nenhuma venda ainda'
+                : paidSalesValue > 0 && pendingSalesValue > 0
+                  ? `${brl(paidSalesValue)} pago · ${brl(pendingSalesValue)} pendente`
+                  : pendingSalesValue > 0
+                    ? `${brl(pendingSalesValue)} aguardando Pix`
+                    : `${validSales.length} ${validSales.length === 1 ? 'venda paga' : 'vendas pagas'}`}
+            </small>
+          )}
+        </div>
         <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
         <div className="stat">
           <span className="stat-head">Sua nota</span>
@@ -1237,7 +1332,13 @@ export default function SellerDashboard() {
           </div>
         )}
 
-        <SalesPanel />
+        {activeTab === 'vendas' && (
+          <SalesPanel
+            orders={salesOrders}
+            onChanged={load}
+            onClose={() => setActiveTab(null)}
+          />
+        )}
 
         <div className="seller-dash-row">
           {!seller.isOfficial && <CommissionPanel seller={seller} />}
