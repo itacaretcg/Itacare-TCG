@@ -1353,21 +1353,22 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   margin: 18px auto 8px;
 }
 .seller-dash-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 18px;
+  gap: 6px;
+  padding: 7px 13px;
   border-radius: 9999px;
   border: 1px solid #dbe2ea;
   background: #ffffff;
   color: var(--ink);
-  font-size: 0.88rem;
+  font-size: 0.83rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
