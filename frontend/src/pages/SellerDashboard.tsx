@@ -1011,12 +1011,10 @@ export default function SellerDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const [quota, setQuota] = useState<{ isExempt: boolean; count: number; limit: number; remaining: number } | null>(null);
 
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
-    api.myMonthlyQuota().then(setQuota).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -1074,29 +1072,6 @@ export default function SellerDashboard() {
         backTo="/perfil"
         right={<SellerLogo seller={seller} onSaved={setSeller} />}
       />
-
-      {quota && !quota.isExempt && quota.remaining <= 0 && (
-        <div
-          className="alert warning"
-          style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            color: '#92400e',
-            padding: '12px 16px',
-            borderRadius: 10,
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: '0.88rem',
-          }}
-        >
-          <span style={{ fontSize: '1.25rem' }}>⚠️</span>
-          <span>
-            <strong>Limite mensal de 100 produtos atingido:</strong> Sua loja atingiu a cota de 100 produtos cadastrados neste mês. O limite será renovado automaticamente no dia 1º do próximo mês.
-          </span>
-        </div>
-      )}
 
       {/* Abas centralizadas de ações e gestão de anúncios */}
       <nav className="seller-dash-tabs" aria-label="Ações do vendedor">
@@ -1163,23 +1138,6 @@ export default function SellerDashboard() {
           <strong>{seller.ratingCount > 0 ? seller.ratingAvg.toFixed(1) : '—'}</strong>
           {seller.ratingCount > 0 && <small className="muted">{seller.ratingCount} avaliaç{seller.ratingCount === 1 ? 'ão' : 'ões'}</small>}
         </div>
-        {!quota?.isExempt && quota && (
-          <div
-            className="stat"
-            style={{
-              borderLeft: quota.remaining <= 10 ? '3px solid #e11d48' : '3px solid #3b82f6',
-            }}
-            title="Limite mensal de 100 produtos/cartas que sua loja pode cadastrar por mês. Renova automaticamente no dia 1º."
-          >
-            <span className="stat-head">Cota mensal</span>
-            <strong style={{ color: quota.remaining <= 0 ? '#b91c1c' : 'inherit' }}>
-              {quota.count} / {quota.limit}
-            </strong>
-            <small className="muted">
-              {quota.remaining > 0 ? `${quota.remaining} vaga(s) restante(s)` : 'Limite atingido'}
-            </small>
-          </div>
-        )}
       </div>
 
       <div className="seller-dash">

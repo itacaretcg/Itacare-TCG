@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { commissionTierForUnits, isFeeCategory, MONTHLY_SELLER_PRODUCT_LIMIT } from '../src/commission.js';
+import { commissionTierForUnits, isFeeCategory } from '../src/commission.js';
 
 describe('Commission Logic & Tiers', () => {
   it('deve identificar corretamente categorias tarifadas e isentas', () => {
@@ -37,9 +37,5 @@ describe('Commission Logic & Tiers', () => {
     assert.equal(tier250.rate, 0.05);
     assert.equal(tier250.nextTierAt, null);
     assert.equal(tier250.nextRate, null);
-  });
-
-  it('deve ter limite mensal padrao de 10 produtos para lojistas comuns', () => {
-    assert.equal(MONTHLY_SELLER_PRODUCT_LIMIT, 10);
   });
 });
