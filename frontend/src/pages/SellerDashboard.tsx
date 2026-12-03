@@ -10,7 +10,6 @@ import {
   ORDER_STATUS_LABEL,
   RARITY_LABEL,
   VARIANT_LABEL,
-  type BulkCreateResult,
   type CardHit,
   type CardType,
   type CardVariant,
@@ -44,7 +43,7 @@ import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
 import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
-import { BarChartIcon, CardsIcon, CloseIcon, EditIcon, GridIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { BarChartIcon, CardsIcon, CloseIcon, EditIcon, HomeIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -929,113 +928,6 @@ function SellerProductModal({
   );
 }
 
-type BulkRow = { uid: string; hit: CardHit; price: number; stock: number; condition: Condition };
-
-/** Cadastro em lote: só carta avulsa (nasce "ativa" direto, sem aprovação — ver backend).
- * Busca uma carta por vez no mesmo CardPicker do anúncio normal, mas em vez de preencher um
- * formulário só, cada escolha entra numa lista; o preço padrão só serve pra pré-preencher
- * linhas novas, cada linha continua editável. Publica tudo de uma vez num POST só. */
-function BulkSingleModal({ onClose, onDone }: { onClose: () => void; onDone: (result: BulkCreateResult) => void }) {
-  const [defaultPrice, setDefaultPrice] = useState(0);
-  const [rows, setRows] = useState<BulkRow[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const addCard = (hit: CardHit) => {
-    const price = hit.marketPrice ? hit.marketPrice.avg : (defaultPrice > 0 ? defaultPrice : 0);
-    setRows((list) => [...list, { uid: `${hit.id}-${Date.now()}-${Math.random()}`, hit: { ...hit, game: hit.game || 'pokemon' }, price, stock: 1, condition: 'NM' }]);
-  };
-
-  const updateRow = <K extends keyof BulkRow>(uid: string, key: K, value: BulkRow[K]) =>
-    setRows((list) => list.map((r) => (r.uid === uid ? { ...r, [key]: value } : r)));
-
-  const removeRow = (uid: string) => setRows((list) => list.filter((r) => r.uid !== uid));
-
-  const submit = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const items = rows.map((r) => ({
-        name: r.hit.name, description: '', price: r.price, type: 'colorless' as CardType, condition: r.condition,
-        rarity: r.hit.rarity, setName: r.hit.set, cardNumber: r.hit.number, stock: r.stock,
-        imageUrl: r.hit.imageUrl, imageZoomUrl: r.hit.imageLarge, catalogRef: `card:${r.hit.id}`,
-        game: (r.hit.game as any) || 'pokemon',
-      }));
-      const result = await api.bulkCreateProducts(items);
-      const failedUids = new Set(result.errors.map((e) => rows[e.index]?.uid));
-      setRows((list) => list.filter((r) => failedUids.has(r.uid)));
-      onDone(result);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível publicar o lote.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal labelledBy="bulk-single-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue">
-      <ModalHero titleId="bulk-single-modal-title" tone="blue" title="Cadastro em lote" subtitle="Carta avulsa: busque, ajuste preço/estoque e publique tudo de uma vez." icon={<GridIcon />} />
-
-      <div className="bulk-toolbar">
-        <label className="admin-field">
-          <span>Preço padrão (R$)</span>
-          <input type="number" min={0.01} step="0.01" value={defaultPrice} onChange={(e) => setDefaultPrice(Number(e.target.value))} />
-        </label>
-        <p className="muted small">Aplicado só às próximas cartas que você adicionar — cada uma continua editável depois de entrar na lista.</p>
-      </div>
-
-      <div className="admin-field wide card-finder-box">
-        <span>Buscar carta oficial</span>
-        <CardPicker onPick={addCard} />
-      </div>
-
-      <div className="bulk-list-section">
-        <h4 className="bulk-list-head">{rows.length > 0 ? `${rows.length} carta${rows.length === 1 ? '' : 's'} no lote` : 'Lote vazio'}</h4>
-        {rows.length === 0 ? (
-          <p className="muted small bulk-empty">Busque uma carta acima e clique nela pra começar a montar o lote.</p>
-        ) : (
-          <ul className="bulk-list">
-            {rows.map((r) => (
-              <li key={r.uid} className="bulk-row">
-                <span className="bulk-thumb"><img src={r.hit.imageUrl} alt="" /></span>
-                <div className="bulk-row-info">
-                  <strong>{r.hit.name}</strong>
-                  <span className="muted small">{r.hit.set} · {r.hit.number}</span>
-                </div>
-                <div className="bulk-row-fields">
-                  <label className="bulk-row-field">
-                    <span>Condição</span>
-                    <select value={r.condition} onChange={(e) => updateRow(r.uid, 'condition', e.target.value as Condition)}>
-                      {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
-                    </select>
-                  </label>
-                  <label className="bulk-row-field narrow">
-                    <span>Preço</span>
-                    <input type="number" min={0.01} step="0.01" value={r.price} onChange={(e) => updateRow(r.uid, 'price', Number(e.target.value))} />
-                  </label>
-                  <label className="bulk-row-field narrow">
-                    <span>Qtd</span>
-                    <input type="number" min={1} max={9999} step={1} value={r.stock} onChange={(e) => updateRow(r.uid, 'stock', Number(e.target.value))} />
-                  </label>
-                </div>
-                <button type="button" className="icon-btn" onClick={() => removeRow(r.uid)} aria-label={`Remover ${r.hit.name}`}><TrashIcon /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {error && <p className="error">{error}</p>}
-      <div className="modal-actions">
-        <button type="button" className="btn btn-outline" onClick={onClose}>Fechar</button>
-        <button type="button" className="btn btn-blue" disabled={busy || rows.length === 0} onClick={submit}>
-          {busy ? 'Publicando…' : `Publicar ${rows.length || ''} anúncio${rows.length === 1 ? '' : 's'}`}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
 function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: () => void; onDelete: () => void }) {
   return (
     <tr>
@@ -1062,8 +954,7 @@ export default function SellerDashboard() {
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [setFullPageEditorOpen, setSetFullPageEditorOpen] = useState(false);
   const [editingSetProduct, setEditingSetProduct] = useState<Product | null>(null);
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'anuncios' | 'vendas' | 'myp' | null>('anuncios');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'anuncios' | 'vendas' | 'myp'>('dashboard');
   const [salesOrders, setSalesOrders] = useState<SellerOrder[] | null>(null);
   const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
@@ -1140,8 +1031,56 @@ export default function SellerDashboard() {
         right={<SellerLogo seller={seller} onSaved={setSeller} />}
       />
 
-      {/* Abas centralizadas de ações e gestão de anúncios */}
-      <nav className="seller-dash-tabs" aria-label="Ações do vendedor">
+      {/* Abas centralizadas do painel: Dashboard, páginas dedicadas e ações de criação */}
+      <nav className="seller-dash-tabs" aria-label="Navegação do vendedor">
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'dashboard' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('dashboard')}
+          aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+        >
+          <HomeIcon /> Dashboard
+        </button>
+
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'anuncios' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('anuncios')}
+          aria-current={activeTab === 'anuncios' ? 'page' : undefined}
+        >
+          <CardsIcon /> Meus anúncios <span className="seller-tab-count">({products.length})</span>
+        </button>
+
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'vendas' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('vendas')}
+          aria-current={activeTab === 'vendas' ? 'page' : undefined}
+          title="Ver pedidos recebidos, confirmações de Pix e valor em vendas"
+        >
+          <BarChartIcon /> Vendas <span className="seller-tab-count">({salesCount})</span>
+          {pendingSalesActionCount > 0 && (
+            <span className="myp-nav-badge" title={`${pendingSalesActionCount} venda(s) precisando de ação`}>
+              {pendingSalesActionCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`seller-dash-tab ${activeTab === 'myp' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('myp')}
+          aria-current={activeTab === 'myp' ? 'page' : undefined}
+          title="Importar e conferir cartas arquivadas da sua loja no MYP Cards antes de publicar"
+        >
+          <ShopIcon /> Importar do MYP
+          {mypSummary && (mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp) > 0 && (
+            <span className="myp-nav-badge">
+              {mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           className="seller-dash-tab"
@@ -1161,111 +1100,85 @@ export default function SellerDashboard() {
         >
           <TagIcon /> Vender set completo
         </button>
-
-        <button
-          type="button"
-          className="seller-dash-tab"
-          onClick={() => setBulkOpen(true)}
-          title="Cadastrar cartas avulsas em lote"
-        >
-          <GridIcon /> Cadastrar em lote
-        </button>
-
-        <button
-          type="button"
-          className={`seller-dash-tab ${activeTab === 'anuncios' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab((prev) => (prev === 'anuncios' ? null : 'anuncios'))}
-          aria-expanded={activeTab === 'anuncios'}
-        >
-          <CardsIcon /> Meus anúncios <span className="seller-tab-count">({products.length})</span>
-        </button>
-
-        <button
-          type="button"
-          className={`seller-dash-tab ${activeTab === 'vendas' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab((prev) => (prev === 'vendas' ? null : 'vendas'))}
-          aria-expanded={activeTab === 'vendas'}
-          title="Ver pedidos recebidos, confirmações de Pix e valor em vendas"
-        >
-          <BarChartIcon /> Vendas <span className="seller-tab-count">({salesCount})</span>
-          {pendingSalesActionCount > 0 && (
-            <span className="myp-nav-badge" title={`${pendingSalesActionCount} venda(s) precisando de ação`}>
-              {pendingSalesActionCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`seller-dash-tab ${activeTab === 'myp' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab((prev) => (prev === 'myp' ? null : 'myp'))}
-          aria-expanded={activeTab === 'myp'}
-          title="Importar e conferir cartas arquivadas da sua loja no MYP Cards antes de publicar"
-        >
-          <ShopIcon /> Importar do MYP
-          {mypSummary && (mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp) > 0 && (
-            <span className="myp-nav-badge">
-              {mypSummary.arquivado + mypSummary.alterado + mypSummary.removido_myp}
-            </span>
-          )}
-        </button>
       </nav>
 
-      <div className="stats seller-stats">
-        <div
-          className={`stat ${activeTab === 'anuncios' ? 'is-clickable is-active' : 'is-clickable'}`}
-          onClick={() => setActiveTab('anuncios')}
-          title="Clique para ver seus produtos"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setActiveTab('anuncios');
-            }
-          }}
-        >
-          <span className="stat-head">Produtos ativos</span>
-          <strong>{active}</strong>
-        </div>
-        <div className="stat"><span className="stat-head">Aguardando aprovação</span><strong>{pending}</strong></div>
-        <div
-          className={`stat stat-sales ${activeTab === 'vendas' ? 'is-clickable is-active' : 'is-clickable'}`}
-          onClick={() => setActiveTab('vendas')}
-          title="Clique para abrir a aba Vendas"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setActiveTab('vendas');
-            }
-          }}
-        >
-          <span className="stat-head">Valor em vendas</span>
-          <strong>{salesOrders === null ? '—' : brl(totalSalesValue)}</strong>
-          {salesOrders !== null && (
-            <small className="muted">
-              {validSales.length === 0
-                ? 'Nenhuma venda ainda'
-                : paidSalesValue > 0 && pendingSalesValue > 0
-                  ? `${brl(paidSalesValue)} pago · ${brl(pendingSalesValue)} pendente`
-                  : pendingSalesValue > 0
-                    ? `${brl(pendingSalesValue)} aguardando Pix`
-                    : `${validSales.length} ${validSales.length === 1 ? 'venda paga' : 'vendas pagas'}`}
-            </small>
-          )}
-        </div>
-        <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
-        <div className="stat">
-          <span className="stat-head">Sua nota</span>
-          <strong>{seller.ratingCount > 0 ? seller.ratingAvg.toFixed(1) : '—'}</strong>
-          {seller.ratingCount > 0 && <small className="muted">{seller.ratingCount} avaliaç{seller.ratingCount === 1 ? 'ão' : 'ões'}</small>}
-        </div>
-      </div>
+      {activeTab === 'dashboard' && (
+        <>
+          <div className="stats seller-stats">
+            <div
+              className="stat is-clickable"
+              onClick={() => setActiveTab('anuncios')}
+              title="Clique para ver seus produtos"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveTab('anuncios');
+                }
+              }}
+            >
+              <span className="stat-head">Produtos ativos</span>
+              <strong>{active}</strong>
+            </div>
+            <div className="stat"><span className="stat-head">Aguardando aprovação</span><strong>{pending}</strong></div>
+            <div
+              className="stat stat-sales is-clickable"
+              onClick={() => setActiveTab('vendas')}
+              title="Clique para abrir a aba Vendas"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveTab('vendas');
+                }
+              }}
+            >
+              <span className="stat-head">Valor em vendas</span>
+              <strong>{salesOrders === null ? '—' : brl(totalSalesValue)}</strong>
+              {salesOrders !== null && (
+                <small className="muted">
+                  {validSales.length === 0
+                    ? 'Nenhuma venda ainda'
+                    : paidSalesValue > 0 && pendingSalesValue > 0
+                      ? `${brl(paidSalesValue)} pago · ${brl(pendingSalesValue)} pendente`
+                      : pendingSalesValue > 0
+                        ? `${brl(pendingSalesValue)} aguardando Pix`
+                        : `${validSales.length} ${validSales.length === 1 ? 'venda paga' : 'vendas pagas'}`}
+                </small>
+              )}
+            </div>
+            <div className="stat"><span className="stat-head">Unidades vendidas</span><strong>{sold}</strong></div>
+            <div className="stat">
+              <span className="stat-head">Sua nota</span>
+              <strong>{seller.ratingCount > 0 ? seller.ratingAvg.toFixed(1) : '—'}</strong>
+              {seller.ratingCount > 0 && <small className="muted">{seller.ratingCount} avaliaç{seller.ratingCount === 1 ? 'ão' : 'ões'}</small>}
+            </div>
+          </div>
 
-      <div className="seller-dash">
-        {activeTab === 'myp' && (
+          <div className="seller-dash">
+            <div className="seller-dash-row">
+              {!seller.isOfficial && <CommissionPanel seller={seller} />}
+              <div className="seller-dash-col">
+                <StoreNamePanel seller={seller} onSaved={setSeller} />
+                <PixSettingsPanel seller={seller} onSaved={setSeller} />
+                <MypStoreConfigCard
+                  seller={seller}
+                  summary={mypSummary}
+                  onOpenPanel={() => {
+                    setActiveTab('myp');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === 'myp' && (
+        <div className="seller-dash">
           <MypStoreImportPanel
             seller={seller}
             onProductsChanged={load}
@@ -1277,30 +1190,27 @@ export default function SellerDashboard() {
                   : prev,
               );
             }}
-            onClose={() => setActiveTab(null)}
+            onClose={() => setActiveTab('dashboard')}
           />
-        )}
+        </div>
+      )}
 
-        {/* Painel Meus Anúncios posicionado logo abaixo dos 4 cards quando a aba estiver ativa */}
-        {activeTab === 'anuncios' && (
+      {activeTab === 'anuncios' && (
+        <div className="seller-dash">
           <div className="panel seller-my-products-panel">
-            <div className="panel-head">
-              <div className="seller-products-head-title">
-                <CardsIcon />
-                <h3>Meus anúncios</h3>
-                <span className="seller-tab-count">{products.length} {products.length === 1 ? 'item' : 'itens'}</span>
-              </div>
+            <div className="panel-head centered seller-sales-head">
+              <h3>Meus anúncios ({products.length})</h3>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setActiveTab(null)}
-                title="Recolher lista de anúncios"
-                aria-label="Recolher anúncios"
+                className="btn btn-ghost btn-sm seller-panel-close"
+                onClick={() => setActiveTab('dashboard')}
+                title="Voltar ao Dashboard"
+                aria-label="Voltar ao Dashboard"
               >
                 ✕ Fechar
               </button>
             </div>
-            {notice && <p className="success">{notice}</p>}
+            {notice && <p className="success center">{notice}</p>}
             <div className="table-wrap">
               <table>
                 <thead>
@@ -1330,32 +1240,18 @@ export default function SellerDashboard() {
               </table>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {activeTab === 'vendas' && (
+      {activeTab === 'vendas' && (
+        <div className="seller-dash">
           <SalesPanel
             orders={salesOrders}
             onChanged={load}
-            onClose={() => setActiveTab(null)}
+            onClose={() => setActiveTab('dashboard')}
           />
-        )}
-
-        <div className="seller-dash-row">
-          {!seller.isOfficial && <CommissionPanel seller={seller} />}
-          <div className="seller-dash-col">
-            <StoreNamePanel seller={seller} onSaved={setSeller} />
-            <PixSettingsPanel seller={seller} onSaved={setSeller} />
-            <MypStoreConfigCard
-              seller={seller}
-              summary={mypSummary}
-              onOpenPanel={() => {
-                setActiveTab('myp');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-          </div>
         </div>
-      </div>
+      )}
 
       {deleteTarget && (
         <Modal
@@ -1449,24 +1345,6 @@ export default function SellerDashboard() {
                 : saved.status === 'pendente'
                 ? `"${saved.name}" enviado para aprovação.`
                 : `"${saved.name}" publicado com sucesso.`
-            );
-          }}
-        />
-      )}
-
-      {bulkOpen && (
-        <BulkSingleModal
-          onClose={() => setBulkOpen(false)}
-          onDone={(result) => {
-            load();
-            setActiveTab('anuncios');
-            if (result.errors.length === 0) setBulkOpen(false);
-            setNotice(
-              result.created.length === 0
-                ? 'Nenhuma carta foi publicada — confira os erros no lote.'
-                : result.errors.length === 0
-                  ? `${result.created.length} carta${result.created.length === 1 ? '' : 's'} publicada${result.created.length === 1 ? '' : 's'}.`
-                  : `${result.created.length} publicada${result.created.length === 1 ? '' : 's'}, ${result.errors.length} com erro — corrija e envie de novo.`,
             );
           }}
         />
