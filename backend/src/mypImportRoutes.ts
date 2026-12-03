@@ -146,7 +146,7 @@ mypImportRouter.post('/sync', requireAuth, async (req, res) => {
         const reserved = await Seller.findOneAndUpdate(
           { _id: seller._id, $or: [{ mypUsername: { $exists: false } }, { mypUsername: null }] },
           { $set: { mypUsername } },
-          { new: true },
+          { returnDocument: 'after' },
         );
         if (!reserved) {
           return res.status(409).json({
@@ -301,7 +301,7 @@ mypImportRouter.patch('/archive/item/:id', requireAuth, async (req, res) => {
     const updated = await MypArchivedItem.findOneAndUpdate(
       { _id: id, seller: seller._id },
       { $set: update },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) return res.status(404).json({ message: 'Item não encontrado no seu arquivo.' });
 
