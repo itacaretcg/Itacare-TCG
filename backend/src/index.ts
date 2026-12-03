@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
-import { installErrorAlerts } from './devAlert.js';
+import { installErrorAlerts, recordCorsBlocked } from './devAlert.js';
 
 installErrorAlerts();
 import {
@@ -126,18 +126,22 @@ app.use(
 );
 
 app.use(
+  '/api',
   cors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
       if (
         origin === config.siteUrl ||
         origin === config.apiUrl ||
+        origin === 'https://itacaretcg.com.br' ||
+        origin === 'https://www.itacaretcg.com.br' ||
         origin.endsWith('.onrender.com') ||
         /^http:\/\/localhost:\d+$/.test(origin)
       ) {
         return cb(null, true);
       }
-      return cb(new Error('Origem não permitida'));
+      recordCorsBlocked(origin);
+      return cb(null, false);
     },
     credentials: true,
   }),
