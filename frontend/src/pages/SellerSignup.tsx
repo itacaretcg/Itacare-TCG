@@ -18,6 +18,14 @@ const PIX_KEY_TYPE_LABEL: Record<PixKeyType, string> = {
   cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', phone: 'Telefone', random: 'Chave aleatória',
 };
 
+const PIX_KEY_PLACEHOLDER: Record<PixKeyType, string> = {
+  cpf: '000.000.000-00',
+  cnpj: '00.000.000/0000-00',
+  email: 'seuemail@exemplo.com',
+  phone: '(73) 99999-8888 (com DDD)',
+  random: 'Chave aleatória (UUID)',
+};
+
 /**
  * Abrir loja exige conta (protegida pelo <RequireAuth> em App.tsx): a loja fica vinculada
  * ao usuário logado e vira o dono do painel de vendedor.
@@ -94,7 +102,7 @@ export default function SellerSignup() {
             </label>
             <label>
               Chave Pix
-              <input value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} placeholder="CPF, e-mail, telefone ou chave aleatória" />
+              <input value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} placeholder={PIX_KEY_PLACEHOLDER[form.pixKeyType]} />
             </label>
           </div>
           <small className="muted">Pra receber o Pix de carta avulsa direto na sua conta — se preferir, configure depois no seu painel.</small>

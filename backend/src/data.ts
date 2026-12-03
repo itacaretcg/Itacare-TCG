@@ -386,8 +386,8 @@ export const CARD_VARIANTS = [
   'normal', 'reverse_holo', 'foil', 'poke_ball', 'master_ball', 'dusk_ball', 'friend_ball', 'energy_symbol',
 ] as const;
 export const ORDER_STATUSES = ['pendente', 'confirmado', 'a_caminho', 'entregue', 'cancelado'] as const;
-// Chave Pix do vendedor: só muda o rótulo/máscara mostrado no formulário, a geração do BR Code
-// usa a chave crua igual pra qualquer tipo.
+// Chave Pix do vendedor: usada tanto para validação quanto para normalizar o formato exigido
+// pelo BR Code (ex.: telefone em E.164 com +55; CPF/CNPJ só dígitos).
 export const PIX_KEY_TYPES = ['cpf', 'cnpj', 'email', 'phone', 'random'] as const;
 // "mercadopago": item da loja oficial, cobrado pelo Checkout Pro (dinheiro cai na conta da plataforma).
 // "pix_direto": item de vendedor comum, BR Code gerado com a chave Pix do próprio vendedor.

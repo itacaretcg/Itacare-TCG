@@ -449,6 +449,14 @@ function InfoTooltip({ text }: { text: string }) {
   );
 }
 
+const PIX_KEY_PLACEHOLDER: Record<PixKeyType, string> = {
+  cpf: '000.000.000-00',
+  cnpj: '00.000.000/0000-00',
+  email: 'seuemail@exemplo.com',
+  phone: '(73) 99999-8888 (com DDD)',
+  random: 'Chave aleatória (UUID)',
+};
+
 /** Painel separado do resto do dashboard: é o que o checkout usa pra gerar o QR Pix do vendedor. */
 function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [pixKey, setPixKey] = useState(seller.pixKey);
@@ -464,6 +472,8 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
     setNotice('');
     try {
       const updated = await api.updateMySeller({ pixKey: pixKey.trim(), pixKeyType });
+      setPixKey(updated.pixKey);
+      setPixKeyType(updated.pixKeyType);
       onSaved(updated);
       setNotice('Chave Pix salva.');
     } catch (err) {
@@ -491,7 +501,7 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
           </label>
           <label>
             Chave Pix
-            <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="CPF, e-mail, telefone ou chave aleatória" />
+            <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder={PIX_KEY_PLACEHOLDER[pixKeyType]} />
           </label>
         </div>
         {error && <p className="error">{error}</p>}

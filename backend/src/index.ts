@@ -53,6 +53,7 @@ import {
   GAME_IDS,
   LANGUAGES,
   ORDER_STATUSES,
+  type PixKeyType,
   PIX_KEY_TYPES,
   PRODUCT_STATUSES,
   RARITIES,
@@ -70,7 +71,7 @@ import { sentKeysOnly } from './patch.js';
 import { notificationsRouter } from './notifications.js';
 import { notify } from './notify.js';
 import { paymentsRouter } from './payments.js';
-import { buildPixPayload, isValidPixKey } from './pix.js';
+import { buildPixPayload, isValidPixKey, normalizePixKey, pixKeyValidationMessage } from './pix.js';
 import { buyShippingLabel, checkShipmentStatus, quoteCorreios } from './melhorEnvio.js';
 import { computeOverallStars, recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
@@ -251,21 +252,51 @@ async function enrichOrderItems<T extends Record<string, any>>(items: T[]): Prom
 // "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
 const presentOrder = async (doc: InstanceType<typeof Order>) => {
   const json = doc.toJSON() as unknown as ReturnType<typeof doc.toJSON> & {
-    paymentGroups: { seller: string; method: string; pixPayload?: string; mpPixQrCode?: string }[];
+    status: string;
+    paymentGroups: {
+      seller: string;
+      sellerName: string;
+      method: string;
+      status: string;
+      amount: number;
+      pixKey?: string;
+      pixPayload?: string;
+      mpPixQrCode?: string;
+    }[];
     items: Array<any>;
   };
   const sellerIds = [...new Set(json.paymentGroups.map((g) => g.seller))];
-  const sellers = sellerIds.length ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl') : [];
-  const logoBySeller = new Map(sellers.map((s) => [String(s._id), s.logoUrl]));
+  const sellers = sellerIds.length ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl name city pixKeyType') : [];
+  const sellerById = new Map(sellers.map((s) => [String(s._id), s]));
   const items = await enrichOrderItems(json.items || []);
   const paymentGroups = await Promise.all(
     json.paymentGroups.map(async (g) => {
+      const seller = sellerById.get(String(g.seller));
+      let pixKey = g.pixKey;
+      let pixPayload = g.pixPayload;
+      // Pedidos pendentes antigos podem ter sido gravados com telefone sem +55 ou CPF/CNPJ com
+      // pontuação — normaliza na leitura para destravar o pagamento sem precisar refazer o pedido.
+      if (json.status !== 'cancelado' && g.method === 'pix_direto' && g.status === 'pendente' && pixKey) {
+        const normalizedKey = normalizePixKey(pixKey, seller?.pixKeyType);
+        if (normalizedKey && normalizedKey !== pixKey) {
+          pixKey = normalizedKey;
+          pixPayload = buildPixPayload({
+            pixKey: normalizedKey,
+            pixKeyType: seller?.pixKeyType,
+            merchantName: g.sellerName || seller?.name || 'Loja',
+            merchantCity: seller?.city || 'Brasil',
+            amount: g.amount,
+          });
+        }
+      }
       let result: typeof g & { sellerLogoUrl: string; pixQrDataUrl?: string; mpPixQrDataUrl?: string } = {
         ...g,
-        sellerLogoUrl: logoBySeller.get(g.seller) ?? '',
+        ...(pixKey !== undefined ? { pixKey } : {}),
+        ...(pixPayload !== undefined ? { pixPayload } : {}),
+        sellerLogoUrl: seller?.logoUrl ?? '',
       };
-      if (g.method === 'pix_direto' && g.pixPayload) {
-        const pixQrDataUrl = await QRCode.toDataURL(g.pixPayload).catch(() => undefined);
+      if (g.method === 'pix_direto' && pixPayload) {
+        const pixQrDataUrl = await QRCode.toDataURL(pixPayload).catch(() => undefined);
         result = { ...result, pixQrDataUrl };
       }
       // Pix via Mercado Pago: o QR visual é sempre gerado na hora a partir do código "copia e
@@ -616,7 +647,7 @@ const sellerSchema = z.object({
   city: z.string().trim().min(2, 'Informe sua cidade').max(80),
   state: z.string().trim().max(2).default(''),
   bio: z.string().trim().max(400).default(''),
-  pixKey: z.string().trim().max(80).refine((v) => v === '' || isValidPixKey(v), 'Chave Pix inválida').default(''),
+  pixKey: z.string().trim().max(80).default(''),
   pixKeyType: z.enum(PIX_KEY_TYPES).default('random'),
 });
 const sellerNameSchema = z.string().trim().min(2, 'O nome da loja precisa ter pelo menos 2 caracteres').max(60);
@@ -627,6 +658,9 @@ app.post(
   wrap(async (req, res) => {
     const parsed = sellerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    if (parsed.data.pixKey && !isValidPixKey(parsed.data.pixKey, parsed.data.pixKeyType)) {
+      return res.status(400).json({ message: pixKeyValidationMessage(parsed.data.pixKeyType) });
+    }
     const user = req.currentUser!;
     if (await Seller.exists({ userId: user._id })) {
       return res.status(409).json({ message: 'Você já tem uma loja cadastrada' });
@@ -640,7 +674,7 @@ app.post(
       city: parsed.data.city,
       state: parsed.data.state,
       bio: parsed.data.bio,
-      pixKey: parsed.data.pixKey,
+      pixKey: parsed.data.pixKey ? normalizePixKey(parsed.data.pixKey, parsed.data.pixKeyType) : '',
       pixKeyType: parsed.data.pixKeyType,
       userId: user._id,
     });
@@ -703,8 +737,15 @@ app.patch(
     if (sent.city !== undefined) seller.city = sent.city;
     if (sent.state !== undefined) seller.state = sent.state;
     if (sent.bio !== undefined) seller.bio = sent.bio;
-    if (sent.pixKey !== undefined) seller.pixKey = sent.pixKey;
-    if (sent.pixKeyType !== undefined) seller.pixKeyType = sent.pixKeyType;
+    if (sent.pixKey !== undefined || sent.pixKeyType !== undefined) {
+      const nextType = sent.pixKeyType ?? seller.pixKeyType;
+      const nextRawKey = sent.pixKey !== undefined ? sent.pixKey : seller.pixKey;
+      if (nextRawKey !== '' && !isValidPixKey(nextRawKey, nextType)) {
+        return res.status(400).json({ message: pixKeyValidationMessage(nextType) });
+      }
+      seller.pixKeyType = nextType;
+      seller.pixKey = nextRawKey ? normalizePixKey(nextRawKey, nextType) : '';
+    }
     await seller.save();
     res.json(seller);
   }),
@@ -1499,7 +1540,7 @@ app.post(
     const decremented: { id: string; qty: number }[] = [];
     const resolvedItems: {
       product: string; name: string; price: number; qty: number; category: Category; seller: string; sellerName: string;
-      sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string;
+      sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string; sellerPixKeyType: PixKeyType;
       cardNumber: string; setName: string; imageUrl: string; imageZoomUrl: string; game: string; rarity: string; condition: string;
     }[] = [];
 
@@ -1508,7 +1549,7 @@ app.post(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         stockSalePipeline(qty),
         { returnDocument: 'after', updatePipeline: true },
-      ).populate('seller', 'name email userId city isOfficial pixKey');
+      ).populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
       if (!updated) {
         // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
         await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
@@ -1516,7 +1557,7 @@ app.post(
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
       decremented.push({ id: String(updated._id), qty });
-      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string };
+      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
         product: String(updated._id),
@@ -1531,6 +1572,7 @@ app.post(
         sellerCity: seller.city,
         sellerIsOfficial: seller.isOfficial,
         sellerPixKey: seller.pixKey,
+        sellerPixKeyType: seller.pixKeyType ?? 'random',
         cardNumber: updated.cardNumber || '',
         setName: updated.setName || '',
         imageUrl: updated.imageUrl || '',
@@ -1564,9 +1606,9 @@ app.post(
     // Um grupo de pagamento por vendedor: o dinheiro de cada um vai pra um lugar diferente
     // (Mercado Pago da plataforma, ou Pix direto do próprio vendedor), então cada grupo carrega
     // sua fatia proporcional do frete e, se for o caso, já sai com o BR Code Pix pronto.
-    const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; items: typeof resolvedItems }>();
+    const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType: PixKeyType; items: typeof resolvedItems }>();
     for (const i of resolvedItems) {
-      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, pixKey: i.sellerPixKey, items: [] };
+      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, pixKey: i.sellerPixKey, pixKeyType: i.sellerPixKeyType, items: [] };
       entry.items.push(i);
       bySeller.set(i.seller, entry);
     }
@@ -1593,10 +1635,11 @@ app.post(
       const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, discount: 0, amount };
       const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category) || (i as any).isAuction);
       if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
-      const pixPayload = g.info.pixKey
-        ? buildPixPayload({ pixKey: g.info.pixKey, merchantName: g.info.name, merchantCity: g.info.city, amount })
+      const normalizedPixKey = g.info.pixKey ? normalizePixKey(g.info.pixKey, g.info.pixKeyType) : '';
+      const pixPayload = normalizedPixKey
+        ? buildPixPayload({ pixKey: normalizedPixKey, pixKeyType: g.info.pixKeyType, merchantName: g.info.name, merchantCity: g.info.city, amount })
         : '';
-      return { ...base, method: 'pix_direto' as const, pixKey: g.info.pixKey, pixPayload };
+      return { ...base, method: 'pix_direto' as const, pixKey: normalizedPixKey, pixPayload };
     });
 
     // Cupom: só os grupos da loja oficial levam desconto (sempre Mercado Pago, sem Pix pronto pra
@@ -1631,7 +1674,7 @@ app.post(
 
     const order = await Order.create({
       buyer: req.currentUser!._id,
-      items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, ...i }) => i),
+      items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, sellerPixKeyType, ...i }) => i),
       deliveryId: delivery.id,
       deliveryRegion: delivery.region,
       deliveryFee,

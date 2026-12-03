@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPixPayload, isValidPixKey } from '../src/pix.js';
+import { buildPixPayload, isValidPixKey, normalizePixKey } from '../src/pix.js';
 
 describe('Pix EMV & BR Code Payload', () => {
   it('deve validar tamanhos permitidos de chaves Pix', () => {
@@ -10,6 +10,31 @@ describe('Pix EMV & BR Code Payload', () => {
     assert.equal(isValidPixKey('a'.repeat(77)), true);
     assert.equal(isValidPixKey('ab'), false); // menos de 3
     assert.equal(isValidPixKey('a'.repeat(78)), false); // mais de 77
+  });
+
+  it('deve validar e normalizar chaves Pix por tipo no padrão DICT/BR Code', () => {
+    // Telefone: E.164 com +55 (sem isso os bancos rejeitam o QR/copia-e-cola)
+    assert.equal(normalizePixKey('73999998888', 'phone'), '+5573999998888');
+    assert.equal(normalizePixKey('(73) 99999-8888', 'phone'), '+5573999998888');
+    assert.equal(normalizePixKey('073999998888', 'phone'), '+5573999998888');
+    assert.equal(normalizePixKey('5573999998888', 'phone'), '+5573999998888');
+    assert.equal(normalizePixKey('+55 (73) 99999-8888', 'phone'), '+5573999998888');
+    assert.equal(normalizePixKey('7332511234', 'phone'), '+557332511234');
+    assert.equal(isValidPixKey('(73) 99999-8888', 'phone'), true);
+    assert.equal(isValidPixKey('99998888', 'phone'), false); // faltando DDD
+    assert.equal(isValidPixKey('00999998888', 'phone'), false); // DDD inválido
+
+    // CPF / CNPJ: somente dígitos
+    assert.equal(normalizePixKey('529.982.247-25', 'cpf'), '52998224725');
+    assert.equal(normalizePixKey('11.222.333/0001-81', 'cnpj'), '11222333000181');
+    assert.equal(isValidPixKey('529.982.247-25', 'cpf'), true);
+    assert.equal(isValidPixKey('52998224726', 'cpf'), false);
+    assert.equal(isValidPixKey('11.222.333/0001-81', 'cnpj'), true);
+
+    // E-mail
+    assert.equal(normalizePixKey(' Contato@ItacareTCG.com.br ', 'email'), 'contato@itacaretcg.com.br');
+    assert.equal(isValidPixKey('Contato@ItacareTCG.com.br', 'email'), true);
+    assert.equal(isValidPixKey('invalido', 'email'), false);
   });
 
   it('deve gerar payload Pix EMV estático completo', () => {
@@ -31,6 +56,20 @@ describe('Pix EMV & BR Code Payload', () => {
     assert.match(payload, /5911ITACARE TCG/); // Nome do comerciante sanear (sem acentos, maiúsculas)
     assert.match(payload, /6007ITACARE/); // Cidade
     assert.match(payload, /6304[A-F0-9]{4}$/); // CRC16 com 4 caracteres hexadecimais
+  });
+
+  it('deve incluir +55 automaticamente no BR Code quando a chave for telefone', () => {
+    const payload = buildPixPayload({
+      pixKey: '(73) 99999-8888',
+      pixKeyType: 'phone',
+      merchantName: 'Loja do Sul',
+      merchantCity: 'Itacaré',
+      amount: 25,
+    });
+
+    assert.match(payload, /26360014br\.gov\.bcb\.pix0114\+5573999998888/);
+    assert.match(payload, /540525\.00/);
+    assert.match(payload, /6304[A-F0-9]{4}$/);
   });
 
   it('deve sanear acentos e caracteres especiais no nome da loja', () => {
