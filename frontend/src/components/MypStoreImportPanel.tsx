@@ -407,7 +407,7 @@ export default function MypStoreImportPanel({
   const startSync = async (overrideInput?: string) => {
     const raw = (overrideInput ?? mypInput).trim();
     if (!raw && !archive?.mypUsername) {
-      setError('Cole o link ou usuário da sua loja no MYP Cards (ex: https://mypcards.com/Wallax).');
+      setError('Cole o link ou usuário da sua loja no MYP Cards (ex: https://mypcards.com/SuaLoja).');
       return;
     }
 
@@ -762,7 +762,7 @@ export default function MypStoreImportPanel({
               type="text"
               value={mypInput}
               onChange={(e) => setMypInput(e.target.value)}
-              placeholder="Ex: https://mypcards.com/Wallax ou Wallax"
+              placeholder="Ex: https://mypcards.com/SuaLoja ou SuaLoja"
               aria-label="Link ou usuário da loja no MYP Cards"
               required
             />
