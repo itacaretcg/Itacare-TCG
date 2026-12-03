@@ -1,3 +1,7 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MypArchivedItem, Product, Seller } from './models.js';
 import type { GameId, MypSyncState } from './data.js';
 import {
@@ -15,6 +19,203 @@ const PAGE_DELAY_MS = 400;
 const MAX_PAGES_PER_GAME = 100;
 const MAX_TOTAL_ITEMS = 5000;
 const MAX_REDIRECT_HOPS = 3;
+const CURL_TIMEOUT_MS = 12_000;
+const CURL_MAX_BUFFER = 15 * 1024 * 1024;
+
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const IMPERSONATE_BIN = path.resolve(MODULE_DIR, '..', 'bin', 'curl-impersonate-chrome');
+const CURL_IMPERSONATE_AVAILABLE = fs.existsSync(IMPERSONATE_BIN);
+const MYP_CURL_BIN = CURL_IMPERSONATE_AVAILABLE
+  ? IMPERSONATE_BIN
+  : process.platform === 'win32'
+    ? 'curl.exe'
+    : 'curl';
+
+function getMypProxyCurlArgs(): string[] {
+  const host = process.env.MYP_PROXY_HOST?.trim() || '';
+  const port = process.env.MYP_PROXY_PORT?.trim() || '';
+  const user = process.env.MYP_PROXY_USER?.trim() || '';
+  const pass = process.env.MYP_PROXY_PASS?.trim() || '';
+  if (!host || !port || !user || !pass) return [];
+  return ['-x', `${host}:${port}`, '-U', `${user}:${pass}`];
+}
+
+function getMypImpersonateArgs(): string[] {
+  if (!CURL_IMPERSONATE_AVAILABLE) return [];
+  return [
+    '--ciphers',
+    'TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20_POLY1305,ECDHE-RSA-CHACHA20_POLY1305,ECDHE-RSA-AES128-SHA,ECDHE-RSA-AES256-SHA,AES128-GCM-SHA256,AES256-GCM-SHA384,AES128-SHA,AES256-SHA',
+    '--http2',
+    '--http2-no-server-push',
+    '--tlsv1.2',
+    '--alps',
+    '--tls-permute-extensions',
+    '--cert-compression',
+    'brotli',
+    '-H',
+    'sec-ch-ua: "Chromium";v="116", "Not)A;Brand";v="24", "Google Chrome";v="116"',
+    '-H',
+    'sec-ch-ua-mobile: ?0',
+    '-H',
+    'sec-ch-ua-platform: "Windows"',
+  ];
+}
+
+/**
+ * Parseia saída bruta de `curl -i` (sem `-L`), ignorando blocos intermediários como
+ * `HTTP/1.1 200 Connection established` (proxy CONNECT) ou `HTTP/1.1 100 Continue`.
+ */
+export function parseCurlHttpResponse(raw: string): {
+  status: number;
+  location: string | null;
+  body: string;
+} {
+  let rest = raw;
+  let status = 0;
+  let location: string | null = null;
+
+  while (rest.startsWith('HTTP/')) {
+    const crlfIdx = rest.indexOf('\r\n\r\n');
+    const lfIdx = rest.indexOf('\n\n');
+    let sepIdx = -1;
+    let sepLen = 0;
+    if (crlfIdx !== -1 && (lfIdx === -1 || crlfIdx < lfIdx)) {
+      sepIdx = crlfIdx;
+      sepLen = 4;
+    } else if (lfIdx !== -1) {
+      sepIdx = lfIdx;
+      sepLen = 2;
+    }
+    if (sepIdx === -1) break;
+
+    const headerBlock = rest.slice(0, sepIdx);
+    const lines = headerBlock.split(/\r?\n/);
+    const statusLine = lines[0] || '';
+    const m = statusLine.match(/^HTTP\/[0-9.]+\s+(\d{3})(?:\s+(.*))?$/i);
+    const parsedStatus = m ? Number.parseInt(m[1]!, 10) : 0;
+    const statusText = (m?.[2] || '').toLowerCase();
+
+    rest = rest.slice(sepIdx + sepLen);
+
+    // Bloco intermediário de túnel proxy CONNECT ou 1xx Continue — segue pro bloco HTTP real
+    const isProxyConnect = parsedStatus === 200 && statusText.includes('connection established');
+    if (isProxyConnect || (parsedStatus >= 100 && parsedStatus < 200)) {
+      continue;
+    }
+
+    status = parsedStatus;
+    location = null;
+    for (let i = 1; i < lines.length; i++) {
+      const colon = lines[i]!.indexOf(':');
+      if (colon === -1) continue;
+      const name = lines[i]!.slice(0, colon).trim().toLowerCase();
+      if (name === 'location') {
+        location = lines[i]!.slice(colon + 1).trim();
+      }
+    }
+    break;
+  }
+
+  return { status, location, body: rest };
+}
+
+/**
+ * O Cloudflare do MYP Cards bloqueia com 403 o fingerprint TLS/HTTP2 do `fetch` nativo do Node
+ * (mesmo comportamento documentado no app irmão poke-folio). Usar `curl` via `execFile` (sem
+ * shell, sem `-L` e com validação anti-SSRF prévia) passa com HTTP 200 preservando os redirects
+ * manuais validados pelo `fetchMypHtml`.
+ */
+async function curlMypFetcher(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  if (!isAllowedMypUrl(url)) {
+    throw new Error('URL de destino inválida para o MYP Cards.');
+  }
+
+  const signal = init?.signal ?? undefined;
+  if (signal?.aborted) {
+    throw new Error('Sincronização cancelada.');
+  }
+
+  const args: string[] = [
+    '-sS',
+    '-i',
+    '--compressed',
+    '--max-time',
+    String(Math.ceil(CURL_TIMEOUT_MS / 1000)),
+    ...getMypImpersonateArgs(),
+    '-A',
+    BROWSER_UA,
+    '-H',
+    'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    '-H',
+    'Accept-Language: pt-BR,pt;q=0.9,en;q=0.8',
+    '-H',
+    'Referer: https://mypcards.com/',
+    ...getMypProxyCurlArgs(),
+    '--',
+    url,
+  ];
+
+  const stdout = await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const child = execFile(
+      MYP_CURL_BIN,
+      args,
+      {
+        encoding: 'utf8',
+        maxBuffer: CURL_MAX_BUFFER,
+        windowsHide: true,
+      },
+      (err, out) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(hardTimer);
+        signal?.removeEventListener('abort', onAbort);
+        if (err) {
+          if (signal?.aborted) return reject(new Error('Sincronização cancelada.'));
+          return reject(new Error(`Falha ao conectar no MYP Cards (${err.message}).`));
+        }
+        resolve(out);
+      },
+    );
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimer);
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      reject(new Error('Sincronização cancelada.'));
+    };
+
+    const hardTimer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      reject(new Error('Tempo limite esgotado ao acessar o MYP Cards.'));
+    }, CURL_TIMEOUT_MS + 2500);
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+  const parsed = parseCurlHttpResponse(stdout);
+  if (!parsed.status) {
+    throw new Error('Resposta inválida recebida do MYP Cards.');
+  }
+
+  const headers = new Headers();
+  if (parsed.location) headers.set('location', parsed.location);
+  const body = parsed.status === 204 || parsed.status === 304 ? null : parsed.body;
+  return new Response(body, { status: parsed.status, headers });
+}
 
 const activeSyncControllers = new Map<string, AbortController>();
 
@@ -218,7 +419,7 @@ async function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
 export async function fetchMypHtml(
   url: string,
   signal: AbortSignal,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = curlMypFetcher,
 ): Promise<{ status: number; html: string }> {
   if (!isAllowedMypUrl(url)) {
     throw new Error('URL de destino inválida para o MYP Cards.');
@@ -293,7 +494,7 @@ export async function syncMypStoreToArchive(params: {
   fetcher?: typeof fetch;
 }): Promise<SyncSummary> {
   const { sellerId, signal, onEvent } = params;
-  const fetcher = params.fetcher ?? fetch;
+  const fetcher = params.fetcher ?? curlMypFetcher;
   const normalizedUser = parseMypUsername(params.mypUsername);
   if (!normalizedUser) {
     throw new Error('Link ou usuário do MYP Cards inválido.');

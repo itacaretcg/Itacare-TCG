@@ -4,6 +4,7 @@ import {
   computeArchiveDiff,
   fetchMypHtml,
   isAllowedMypUrl,
+  parseCurlHttpResponse,
   type ExistingArchiveSnapshot,
 } from '../src/mypStoreImporter.js';
 import type { ParsedMypSingle } from '../src/mypStoreParser.js';
@@ -195,5 +196,33 @@ describe('anti-SSRF em redirects (Important #1)', () => {
     const res = await fetchMypHtml('https://mypcards.com/wallax', new AbortController().signal, fakeFetcher);
     assert.equal(res.status, 200);
     assert.equal(calls, 2);
+  });
+});
+
+describe('parseCurlHttpResponse (parser de headers/body do curl sem -L)', () => {
+  it('extrai status 200 e corpo HTML UTF-8 preservando quebras de linha', () => {
+    const raw =
+      'HTTP/2 200 \r\ncontent-type: text/html; charset=UTF-8\r\nserver: cloudflare\r\n\r\n<html>\n<body>Olá MYP</body>\n</html>';
+    const parsed = parseCurlHttpResponse(raw);
+    assert.equal(parsed.status, 200);
+    assert.equal(parsed.location, null);
+    assert.equal(parsed.body, '<html>\n<body>Olá MYP</body>\n</html>');
+  });
+
+  it('extrai status 302 e header location (case-insensitive)', () => {
+    const raw = 'HTTP/1.1 302 Found\r\nLocation: /Wallax/pokemon\r\nContent-Length: 0\r\n\r\n';
+    const parsed = parseCurlHttpResponse(raw);
+    assert.equal(parsed.status, 302);
+    assert.equal(parsed.location, '/Wallax/pokemon');
+    assert.equal(parsed.body, '');
+  });
+
+  it('ignora bloco inicial HTTP/1.1 200 Connection established de proxy CONNECT', () => {
+    const raw =
+      'HTTP/1.1 200 Connection established\r\n\r\n' +
+      'HTTP/2 200 \r\ncontent-type: text/html\r\n\r\n<h2 class="nome-vendedor">Wallax</h2>';
+    const parsed = parseCurlHttpResponse(raw);
+    assert.equal(parsed.status, 200);
+    assert.equal(parsed.body, '<h2 class="nome-vendedor">Wallax</h2>');
   });
 });

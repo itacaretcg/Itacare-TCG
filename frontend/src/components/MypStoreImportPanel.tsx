@@ -149,7 +149,7 @@ export function MypStoreConfigCard({
       )}
 
       <div className="myp-config-actions">
-        <button type="button" className="btn btn-primary btn-sm" onClick={onOpenPanel}>
+        <button type="button" className="btn btn-blue btn-sm" onClick={onOpenPanel}>
           <CloudDownloadSvg />
           {seller.mypUsername ? 'Abrir estoque arquivado' : 'Importar minha loja do MYP'}
         </button>
@@ -723,7 +723,7 @@ export default function MypStoreImportPanel({
               aria-label="Link ou usuário da loja no MYP Cards"
               required
             />
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-blue">
               <CloudDownloadSvg /> Buscar minha loja no MYP
             </button>
           </form>
@@ -773,7 +773,7 @@ export default function MypStoreImportPanel({
               </span>
             </div>
             <div className="myp-archive-top-actions">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => void startSync(archive.mypUsername || '')}>
+              <button type="button" className="btn btn-blue btn-sm" onClick={() => void startSync(archive.mypUsername || '')}>
                 <RefreshSvg /> Sincronizar novamente
               </button>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setUnlinkOpen(true)}>
@@ -910,7 +910,7 @@ export default function MypStoreImportPanel({
               {eligibleSelectedIds.length > 0 && filterState !== 'removido_myp' && filterState !== 'publicado' && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-blue btn-sm"
                   onClick={() =>
                     setPublishConfirm({
                       mode: 'selected',
@@ -932,7 +932,7 @@ export default function MypStoreImportPanel({
               {(filterState === 'arquivado' || filterState === 'all') && summary.arquivado > 0 && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-blue btn-sm"
                   onClick={() =>
                     setPublishConfirm({
                       mode: 'all_arquivado',
@@ -948,7 +948,7 @@ export default function MypStoreImportPanel({
               {filterState === 'alterado' && summary.alterado > 0 && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-blue btn-sm"
                   onClick={() =>
                     setPublishConfirm({
                       mode: 'all_alterado',
@@ -1068,7 +1068,7 @@ export default function MypStoreImportPanel({
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-blue"
                 disabled={publishing}
                 onClick={() => void executePublish()}
               >
