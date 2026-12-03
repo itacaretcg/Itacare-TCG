@@ -282,6 +282,7 @@ export interface DiffPlan {
     alteradas: number;
     iguais: number;
     removidas: number;
+    newStockUnits: number;
   };
 }
 
@@ -299,6 +300,7 @@ export interface SyncSummary {
   alteradas: number;
   iguais: number;
   removidas: number;
+  newStockUnits: number;
   skippedNonSingles: number;
   skippedNoImage: number;
   games: { game: GameId; count: number }[];
@@ -325,7 +327,7 @@ export function computeArchiveDiff(
   const seenKeys = new Set<string>();
   const toInsert: DiffInsertItem[] = [];
   const toUpdate: DiffUpdateItem[] = [];
-  const counts = { novas: 0, alteradas: 0, iguais: 0, removidas: 0 };
+  const counts = { novas: 0, alteradas: 0, iguais: 0, removidas: 0, newStockUnits: 0 };
 
   for (const item of scanned) {
     if (seenKeys.has(item.mypStockKey)) continue;
@@ -358,15 +360,22 @@ export function computeArchiveDiff(
       continue;
     }
 
-    // Já foi publicado na vitrine: compara MYP atual contra o que está publicado
-    const priceChanged = !sameNum(prev.publishedPrice, item.mypPrice);
+    // Já foi publicado na vitrine: compara MYP atual contra o que está publicado.
+    // Se o preço NO MYP não mudou (ex.: lojista aplicou -5% ou -10% intencional na vitrine),
+    // não gera falso positivo e preserva o preço customizado da vitrine quando só o estoque muda.
+    const mypPriceChanged = !sameNum(prev.mypPrice, item.mypPrice);
+    const priceChanged = mypPriceChanged && !sameNum(prev.publishedPrice, item.mypPrice);
     const stockChanged = prev.publishedStock !== item.mypStock;
 
     if (priceChanged || stockChanged) {
+      if (typeof prev.publishedStock === 'number' && item.mypStock > prev.publishedStock) {
+        counts.newStockUnits += item.mypStock - prev.publishedStock;
+      }
+      const nextPrice = mypPriceChanged ? item.mypPrice : (prev.publishedPrice ?? item.mypPrice);
       toUpdate.push({
         id: prev.id,
         item,
-        customPrice: item.mypPrice,
+        customPrice: nextPrice,
         customStock: item.mypStock,
         syncState: 'alterado',
       });
@@ -375,8 +384,8 @@ export function computeArchiveDiff(
       toUpdate.push({
         id: prev.id,
         item,
-        customPrice: item.mypPrice,
-        customStock: item.mypStock,
+        customPrice: prev.publishedPrice ?? item.mypPrice,
+        customStock: prev.publishedStock ?? item.mypStock,
         syncState: 'publicado',
       });
       counts.iguais++;
@@ -582,14 +591,13 @@ export async function syncMypStoreToArchive(params: {
       .map((d) => d.publishedProductId)
       .filter((id): id is NonNullable<typeof id> => Boolean(id));
 
-    const aliveProducts =
-      publishedIds.length > 0
-        ? new Set(
-            (await Product.find({ _id: { $in: publishedIds }, seller: sellerId }, '_id').lean()).map((p) =>
-              String(p._id),
-            ),
-          )
-        : new Set<string>();
+    const aliveProducts = new Map<string, { price: number; stock: number }>();
+    if (publishedIds.length > 0) {
+      const liveDocs = await Product.find({ _id: { $in: publishedIds }, seller: sellerId }, '_id price stock').lean();
+      for (const p of liveDocs) {
+        aliveProducts.set(String(p._id), { price: Number(p.price ?? 0), stock: Number(p.stock ?? 0) });
+      }
+    }
 
     // Proteção contra falso-positivo: se havia container de produtos no HTML mas 0 cartas/ignorados
     // foram lidos enquanto o vendedor já tinha estoque arquivado, aborta sem destruir o arquivo.
@@ -607,7 +615,7 @@ export async function syncMypStoreToArchive(params: {
 
     const snapshots: ExistingArchiveSnapshot[] = existingDocs.map((d) => {
       const pubId = d.publishedProductId ? String(d.publishedProductId) : null;
-      const isAlive = pubId ? aliveProducts.has(pubId) : false;
+      const live = pubId ? aliveProducts.get(pubId) : undefined;
       return {
         id: String(d._id),
         mypStockKey: d.mypStockKey,
@@ -615,10 +623,10 @@ export async function syncMypStoreToArchive(params: {
         mypStock: d.mypStock,
         customPrice: d.customPrice,
         customStock: d.customStock,
-        syncState: isAlive ? (d.syncState as MypSyncState) : 'arquivado',
-        publishedProductId: isAlive ? pubId : null,
-        publishedPrice: isAlive ? (d.publishedPrice ?? null) : null,
-        publishedStock: isAlive ? (d.publishedStock ?? null) : null,
+        syncState: live ? (d.syncState as MypSyncState) : 'arquivado',
+        publishedProductId: live ? pubId : null,
+        publishedPrice: live ? live.price : null,
+        publishedStock: live ? live.stock : null,
       };
     });
 
@@ -645,7 +653,8 @@ export async function syncMypStoreToArchive(params: {
     }
 
     for (const upd of diff.toUpdate) {
-      const prevAlive = snapshots.find((s) => s.id === upd.id)?.publishedProductId ?? null;
+      const prevSnap = snapshots.find((s) => s.id === upd.id);
+      const prevAlive = prevSnap?.publishedProductId ?? null;
       ops.push({
         updateOne: {
           filter: { _id: upd.id, seller: sellerId },
@@ -656,7 +665,9 @@ export async function syncMypStoreToArchive(params: {
               customPrice: upd.customPrice,
               customStock: upd.customStock,
               syncState: upd.syncState,
-              ...(prevAlive ? {} : { publishedProductId: null, publishedPrice: null, publishedStock: null }),
+              ...(prevAlive
+                ? { publishedPrice: prevSnap!.publishedPrice, publishedStock: prevSnap!.publishedStock }
+                : { publishedProductId: null, publishedPrice: null, publishedStock: null }),
               lastSeenAt: syncStartedAt,
             },
           },
@@ -708,6 +719,7 @@ export async function syncMypStoreToArchive(params: {
       alteradas: diff.counts.alteradas,
       iguais: diff.counts.iguais,
       removidas: diff.counts.removidas,
+      newStockUnits: diff.counts.newStockUnits,
       skippedNonSingles,
       skippedNoImage,
       games: [...gameCounts.entries()].map(([game, count]) => ({ game, count })),

@@ -7439,10 +7439,31 @@ tr.empty-row td,
   padding-top: 8px;
   border-top: 1px dashed rgba(18, 40, 59, 0.1);
 }
+.myp-price-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .myp-price-label {
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--ink);
+}
+.myp-price-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(11, 111, 214, 0.12);
+  color: var(--blue-dark);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.myp-price-active-pill svg {
+  width: 13px;
+  height: 13px;
 }
 .myp-price-chips {
   display: flex;
@@ -7451,6 +7472,9 @@ tr.empty-row td,
   flex-wrap: wrap;
 }
 .myp-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 6px 12px;
   border-radius: 10px;
   border: 1.5px solid rgba(18, 40, 59, 0.14);
@@ -7460,9 +7484,14 @@ tr.empty-row td,
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.12s;
 }
-.myp-chip-btn:hover:not(:disabled) {
+.myp-chip-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.myp-chip-btn:hover:not(:disabled):not(.is-active) {
   border-color: var(--blue);
   background: #f0f7ff;
 }
@@ -7470,6 +7499,30 @@ tr.empty-row td,
   border-color: rgba(34, 197, 139, 0.45);
   color: #0e704c;
   background: rgba(34, 197, 139, 0.08);
+}
+.myp-chip-btn.is-active {
+  border-color: var(--blue);
+  background: var(--grad-blue);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 6px 14px -8px rgba(11, 111, 214, 0.75);
+}
+.myp-chip-btn.myp-chip-highlight.is-active {
+  border-color: #16a36e;
+  background: linear-gradient(135deg, #16a36e, #22c58b);
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgba(22, 163, 110, 0.75);
+}
+.myp-qty-delta {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 139, 0.16);
+  color: #0e704c;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 .myp-custom-pct {
   display: inline-flex;

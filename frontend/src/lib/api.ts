@@ -603,6 +603,7 @@ export interface MypSyncSummary {
   alteradas: number;
   iguais: number;
   removidas: number;
+  newStockUnits?: number;
   skippedNonSingles: number;
   skippedNoImage: number;
   games: { game: GameId; count: number }[];

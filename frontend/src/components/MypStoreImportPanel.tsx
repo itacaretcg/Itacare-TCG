@@ -240,7 +240,14 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
               <span>Vitrine: <s>{brl(item.publishedPrice!)}</s> → <strong>{brl(item.customPrice)}</strong></span>
             )}
             {stockDiffersFromPublished && (
-              <span>Estoque: <s>{item.publishedStock}</s> → <strong>{item.customStock} un</strong></span>
+              <span>
+                Estoque: <s>{item.publishedStock}</s> → <strong>{item.customStock} un</strong>
+                {item.publishedStock !== null && item.customStock > item.publishedStock && (
+                  <span className="myp-qty-delta">
+                    +{item.customStock - item.publishedStock} nova{item.customStock - item.publishedStock === 1 ? '' : 's'}
+                  </span>
+                )}
+              </span>
             )}
           </div>
         )}
@@ -343,6 +350,7 @@ export default function MypStoreImportPanel({
   // Ajuste de preço em lote
   const [customPercent, setCustomPercent] = useState('-5');
   const [applyingPrice, setApplyingPrice] = useState(false);
+  const [appliedPercent, setAppliedPercent] = useState<number | null>(null);
 
   // Publicação manual / Pausa / Desvínculo
   const [publishConfirm, setPublishConfirm] = useState<{
@@ -431,10 +439,16 @@ export default function MypStoreImportPanel({
           } else if (ev.type === 'done') {
             setLastSyncSummary(ev.summary);
             const parts: string[] = [];
-            if (ev.summary.novas > 0) parts.push(`${ev.summary.novas} nova(s) arquivada(s)`);
-            if (ev.summary.alteradas > 0) parts.push(`${ev.summary.alteradas} alterada(s)`);
+            if (ev.summary.novas > 0) parts.push(`${ev.summary.novas} carta(s) nova(s) em "A publicar"`);
+            if (ev.summary.alteradas > 0) {
+              const qtyHint =
+                ev.summary.newStockUnits && ev.summary.newStockUnits > 0
+                  ? ` (+${ev.summary.newStockUnits} un. nova${ev.summary.newStockUnits === 1 ? '' : 's'})`
+                  : '';
+              parts.push(`${ev.summary.alteradas} alterada(s)${qtyHint}`);
+            }
             if (ev.summary.removidas > 0) parts.push(`${ev.summary.removidas} sumiram do MYP`);
-            if (parts.length === 0) parts.push(`${ev.summary.totalFound} carta(s) conferida(s), tudo já sincronizado`);
+            if (parts.length === 0) parts.push(`${ev.summary.totalFound} carta(s) conferida(s), tudo já sincronizado com a vitrine`);
             setNotice(`Sincronização concluída: ${parts.join(' · ')}. Nada foi publicado automaticamente — revise abaixo.`);
           } else if (ev.type === 'error') {
             setError(ev.message);
@@ -503,6 +517,7 @@ export default function MypStoreImportPanel({
 
   const handleSaveItem = async (id: string, customPrice: number, customStock: number) => {
     setError('');
+    setAppliedPercent(null);
     const updated = await api.mypImportUpdateItem(id, { customPrice, customStock });
     setArchive((prev) =>
       prev
@@ -546,6 +561,7 @@ export default function MypStoreImportPanel({
               game: filterGame || undefined,
             };
       const res = await api.mypImportBulkPrice(payload);
+      setAppliedPercent(percent);
       setNotice(
         percent === 0
           ? `Preço original do MYP restaurado em ${res.updatedCount} carta(s) do arquivo.`
@@ -651,6 +667,33 @@ export default function MypStoreImportPanel({
 
   const isLinked = Boolean(archive?.mypUsername);
   const summary = archive?.summary;
+
+  useEffect(() => {
+    setAppliedPercent(null);
+  }, [filterState, filterGame]);
+
+  const activePricePercent = useMemo<number | null>(() => {
+    if (appliedPercent !== null) return appliedPercent;
+    const editable = (archive?.items ?? []).filter(
+      (it) => it.syncState === 'arquivado' || it.syncState === 'alterado',
+    );
+    if (editable.length === 0) return null;
+    const matchesPreset = (pct: number) =>
+      editable.every((it) => {
+        const expected = Math.max(0.1, Math.round(it.mypPrice * (1 + pct / 100) * 100) / 100);
+        return Math.abs(it.customPrice - expected) < 0.01;
+      });
+    if (matchesPreset(0)) return 0;
+    if (matchesPreset(-5)) return -5;
+    if (matchesPreset(-10)) return -10;
+    return null;
+  }, [appliedPercent, archive]);
+
+  const isCustomPercentActive =
+    activePricePercent !== null &&
+    activePricePercent !== 0 &&
+    activePricePercent !== -5 &&
+    activePricePercent !== -10;
 
   return (
     <div className="panel myp-import-panel">
@@ -853,15 +896,48 @@ export default function MypStoreImportPanel({
 
             {filterState !== 'removido_myp' && filterState !== 'publicado' && (
               <div className="myp-price-tools">
-                <span className="myp-price-label">Ajuste em lote {selectedIds.size > 0 ? `(${selectedIds.size} sel.)` : '(aba atual)'}:</span>
-                <div className="myp-price-chips">
-                  <button type="button" className="myp-chip-btn" disabled={applyingPrice} onClick={() => void handleBulkPrice(0)}>
+                <div className="myp-price-label-row">
+                  <span className="myp-price-label">
+                    Ajuste em lote {selectedIds.size > 0 ? `(${selectedIds.size} sel.)` : '(aba atual)'}:
+                  </span>
+                  {activePricePercent !== null && (
+                    <span className="myp-price-active-pill">
+                      <CheckCircleSvg />
+                      {activePricePercent === 0
+                        ? 'Ativo: Preço MYP'
+                        : `Ativo: ${activePricePercent > 0 ? `+${activePricePercent}%` : `${activePricePercent}%`} sobre o MYP`}
+                    </span>
+                  )}
+                </div>
+                <div className="myp-price-chips" role="group" aria-label="Ajuste percentual de preço em lote">
+                  <button
+                    type="button"
+                    aria-pressed={activePricePercent === 0}
+                    className={`myp-chip-btn ${activePricePercent === 0 ? 'is-active' : ''}`}
+                    disabled={applyingPrice}
+                    onClick={() => void handleBulkPrice(0)}
+                  >
+                    {activePricePercent === 0 && <CheckCircleSvg />}
                     Preço MYP
                   </button>
-                  <button type="button" className="myp-chip-btn myp-chip-highlight" disabled={applyingPrice} onClick={() => void handleBulkPrice(-5)}>
+                  <button
+                    type="button"
+                    aria-pressed={activePricePercent === -5}
+                    className={`myp-chip-btn myp-chip-highlight ${activePricePercent === -5 ? 'is-active' : ''}`}
+                    disabled={applyingPrice}
+                    onClick={() => void handleBulkPrice(-5)}
+                  >
+                    {activePricePercent === -5 && <CheckCircleSvg />}
                     -5%
                   </button>
-                  <button type="button" className="myp-chip-btn myp-chip-highlight" disabled={applyingPrice} onClick={() => void handleBulkPrice(-10)}>
+                  <button
+                    type="button"
+                    aria-pressed={activePricePercent === -10}
+                    className={`myp-chip-btn myp-chip-highlight ${activePricePercent === -10 ? 'is-active' : ''}`}
+                    disabled={applyingPrice}
+                    onClick={() => void handleBulkPrice(-10)}
+                  >
+                    {activePricePercent === -10 && <CheckCircleSvg />}
                     -10%
                   </button>
                   <div className="myp-custom-pct">
@@ -877,10 +953,12 @@ export default function MypStoreImportPanel({
                     <span>%</span>
                     <button
                       type="button"
-                      className="myp-chip-btn"
+                      aria-pressed={isCustomPercentActive}
+                      className={`myp-chip-btn ${isCustomPercentActive ? 'is-active' : ''}`}
                       disabled={applyingPrice}
                       onClick={() => void handleBulkPrice(Number.parseFloat(customPercent))}
                     >
+                      {isCustomPercentActive && <CheckCircleSvg />}
                       Aplicar
                     </button>
                   </div>

@@ -146,6 +146,55 @@ describe('computeArchiveDiff (reconciliação inteligente)', () => {
     assert.equal(plan.counts.removidas, 1);
   });
 
+  it('preserva desconto da vitrine quando só a quantidade aumenta no MYP e contabiliza newStockUnits', () => {
+    const existing = [
+      // Carta publicada com -10% (MYP 20 -> vitrine 18) e estoque 1; agora MYP tem 3 (+2 unidades novas)
+      makeExisting({
+        id: 'pub-more-qty',
+        mypStockKey: '4001',
+        mypPrice: 20,
+        mypStock: 1,
+        customPrice: 18,
+        customStock: 1,
+        syncState: 'publicado',
+        publishedProductId: 'prod-4001',
+        publishedPrice: 18,
+        publishedStock: 1,
+      }),
+      // Carta publicada com -10% (MYP 20 -> vitrine 18) e estoque 2; nada mudou no MYP
+      makeExisting({
+        id: 'pub-discounted-same',
+        mypStockKey: '4002',
+        mypPrice: 20,
+        mypStock: 2,
+        customPrice: 18,
+        customStock: 2,
+        syncState: 'publicado',
+        publishedProductId: 'prod-4002',
+        publishedPrice: 18,
+        publishedStock: 2,
+      }),
+    ];
+
+    const scanned = [
+      makeScanned({ mypStockKey: '4001', mypPrice: 20, mypStock: 3 }),
+      makeScanned({ mypStockKey: '4002', mypPrice: 20, mypStock: 2 }),
+    ];
+
+    const plan = computeArchiveDiff(existing, scanned, { allowEmptyRemoval: false });
+    const moreQty = plan.toUpdate.find((u) => u.id === 'pub-more-qty')!;
+    const sameDiscounted = plan.toUpdate.find((u) => u.id === 'pub-discounted-same')!;
+
+    assert.equal(moreQty.syncState, 'alterado');
+    assert.equal(moreQty.customStock, 3);
+    assert.equal(moreQty.customPrice, 18); // manteve o desconto da vitrine porque preço MYP não mudou
+    assert.equal(sameDiscounted.syncState, 'publicado');
+    assert.equal(sameDiscounted.customPrice, 18);
+    assert.equal(plan.counts.alteradas, 1);
+    assert.equal(plan.counts.iguais, 1);
+    assert.equal(plan.counts.newStockUnits, 2);
+  });
+
   it('não marca publicados como removidos nem apaga rascunhos em scan vazio com allowEmptyRemoval=false (Review Focus #3)', () => {
     const existing = [
       makeExisting({ id: 'pub-1', mypStockKey: '3001', syncState: 'publicado', publishedProductId: 'prod-1', publishedPrice: 10, publishedStock: 1 }),
