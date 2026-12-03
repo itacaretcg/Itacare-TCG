@@ -56,6 +56,7 @@ const ADMIN_TABS: Tab[] = ['dashboard', 'analytics', 'produtos', 'pedidos', 'ven
 type ProductFilter = ProductStatus | 'todos';
 type OrderFilter = OrderStatus | 'todos';
 type ChannelFilter = 'todos' | 'online' | 'manual';
+type StoreFilter = 'todos' | 'oficial' | 'terceiros' | string;
 
 const PAGE_SIZE = 15;
 const ORDER_STATUSES: OrderStatus[] = ['pendente', 'confirmado', 'a_caminho', 'entregue', 'cancelado'];
@@ -2476,6 +2477,7 @@ function AdminPanel() {
   const [productFilter, setProductFilter] = useState<ProductFilter>('todos');
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('todos');
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('todos');
+  const [storeFilter, setStoreFilter] = useState<StoreFilter>('todos');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
@@ -2866,6 +2868,21 @@ function AdminPanel() {
 
   const productCount = (f: ProductFilter) => (f === 'todos' ? products.length : products.filter((p) => p.status === f).length);
   const orderCount = (f: OrderFilter) => (f === 'todos' ? orders.length : orders.filter((o) => o.status === f).length);
+  const officialSellerIds = new Set(sellers.filter((s) => s.isOfficial).map((s) => s.id));
+  const orderSellerIds = (o: Order) =>
+    [...new Set([...o.paymentGroups.map((g) => g.seller), ...o.items.map((i) => i.seller)].filter(Boolean))];
+  const matchesStore = (o: Order, filter: StoreFilter) => {
+    if (filter === 'todos') return true;
+    const ids = orderSellerIds(o);
+    if (filter === 'oficial') return ids.some((id) => officialSellerIds.has(id));
+    if (filter === 'terceiros') return ids.some((id) => !officialSellerIds.has(id));
+    return ids.includes(filter);
+  };
+  const orderCountBySeller = new Map<string, number>();
+  for (const o of orders) {
+    for (const sid of orderSellerIds(o)) orderCountBySeller.set(sid, (orderCountBySeller.get(sid) ?? 0) + 1);
+  }
+  const sellersSortedForFilter = [...sellers].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
   // Busca inteligente e avançada para o admin (cobre múltiplos campos por aba)
   const productRows = products.filter((p) => {
@@ -2888,6 +2905,7 @@ function AdminPanel() {
     const b = buyerObj(o);
     if (orderFilter !== 'todos' && o.status !== orderFilter) return false;
     if (channelFilter !== 'todos' && o.channel !== channelFilter) return false;
+    if (!matchesStore(o, storeFilter)) return false;
     if (!query.trim()) return true;
     const itemsNames = o.items.map((i) => i.name).join(' ');
     const trackingCodes = o.paymentGroups.map((g) => g.trackingCode || '').join(' ');
@@ -2909,7 +2927,7 @@ function AdminPanel() {
   const userRows = users.filter((u) => matches(query, u.name, u.nickname || '', u.email, u.city || '', u.role));
 
   const productsPage = usePaged(productRows, `p|${query}|${productFilter}`);
-  const ordersPage = usePaged(orderRows, `o|${query}|${orderFilter}|${channelFilter}`);
+  const ordersPage = usePaged(orderRows, `o|${query}|${orderFilter}|${channelFilter}|${storeFilter}`);
   const sellersPage = usePaged(sellerRows, `s|${query}`);
   const usersPage = usePaged(userRows, `u|${query}`);
 
@@ -3379,6 +3397,36 @@ function AdminPanel() {
                   value={orderFilter}
                   onChange={setOrderFilter}
                 />
+                <div className="chip-row" aria-label="Filtrar pedidos por loja">
+                  {[
+                    { id: 'todos', label: 'Todas as lojas', count: orders.length },
+                    { id: 'oficial', label: 'Loja Oficial', count: orders.filter((o) => matchesStore(o, 'oficial')).length },
+                    { id: 'terceiros', label: 'Vendedores terceiros', count: orders.filter((o) => matchesStore(o, 'terceiros')).length },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`chip${storeFilter === opt.id ? ' on' : ''}`}
+                      onClick={() => setStoreFilter(opt.id)}
+                    >
+                      {opt.label}
+                      <span className="chip-count">{opt.count}</span>
+                    </button>
+                  ))}
+                  <select
+                    className={`chip admin-store-select${storeFilter !== 'todos' && storeFilter !== 'oficial' && storeFilter !== 'terceiros' ? ' on' : ''}`}
+                    aria-label="Filtrar por loja específica"
+                    value={storeFilter !== 'todos' && storeFilter !== 'oficial' && storeFilter !== 'terceiros' ? storeFilter : ''}
+                    onChange={(e) => setStoreFilter(e.target.value || 'todos')}
+                  >
+                    <option value="">Filtrar loja específica…</option>
+                    {sellersSortedForFilter.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.isOfficial ? `⭐ ${s.name}` : s.name} ({orderCountBySeller.get(s.id) ?? 0})
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={setDeleteOrderTarget} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
                 <Pager page={ordersPage.page} pageCount={ordersPage.pageCount} onChange={ordersPage.setPage} total={orderRows.length} />
                 <p className="table-foot">Mostrando {ordersPage.items.length} de {orderRows.length} · {orders.length} no total</p>

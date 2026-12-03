@@ -648,6 +648,8 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
 .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chip-count { margin-left: 6px; font-size: 0.72rem; opacity: 0.75; }
+.admin-store-select { max-width: 240px; padding-right: 26px; }
+.admin-store-select.on option { background: #fff; color: var(--ink); }
 .table-actions { white-space: nowrap; }
 .table-btn { border: 1px solid #d5e3ee; background: #fff; color: var(--blue-dark); border-radius: 8px; padding: 3px 10px; font: inherit; font-size: 0.78rem; cursor: pointer; margin-right: 4px; }
 .table-btn:hover { background: #eef6fc; }
