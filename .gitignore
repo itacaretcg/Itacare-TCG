@@ -4,6 +4,7 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+backend/bin/
 
 # Segredos: nunca versionar. Só o .env.example (sem valores reais) vai para o repositório.
 .env

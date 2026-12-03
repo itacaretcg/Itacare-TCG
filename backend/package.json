@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start:dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json && node scripts/copy-assets.js",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.js && node scripts/install-curl-impersonate.mjs",
     "start": "node dist/index.js",
     "test": "tsx --test tests/*.test.ts",
     "upload-logo": "tsx scripts/upload-logo.ts",

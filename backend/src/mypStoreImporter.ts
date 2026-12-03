@@ -15,6 +15,8 @@ import {
 const MYP_BASE_URL = 'https://mypcards.com';
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const IMPERSONATE_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const PAGE_DELAY_MS = 400;
 const MAX_PAGES_PER_GAME = 100;
 const MAX_TOTAL_ITEMS = 5000;
@@ -23,8 +25,12 @@ const CURL_TIMEOUT_MS = 12_000;
 const CURL_MAX_BUFFER = 15 * 1024 * 1024;
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
-const IMPERSONATE_BIN = path.resolve(MODULE_DIR, '..', 'bin', 'curl-impersonate-chrome');
-const CURL_IMPERSONATE_AVAILABLE = fs.existsSync(IMPERSONATE_BIN);
+const IMPERSONATE_BIN =
+  [
+    path.resolve(MODULE_DIR, '..', 'bin', 'curl-impersonate-chrome'),
+    path.resolve(process.cwd(), 'bin', 'curl-impersonate-chrome'),
+  ].find((p) => fs.existsSync(p)) ?? '';
+const CURL_IMPERSONATE_AVAILABLE = Boolean(IMPERSONATE_BIN);
 const MYP_CURL_BIN = CURL_IMPERSONATE_AVAILABLE
   ? IMPERSONATE_BIN
   : process.platform === 'win32'
@@ -144,7 +150,7 @@ async function curlMypFetcher(input: string | URL | Request, init?: RequestInit)
     String(Math.ceil(CURL_TIMEOUT_MS / 1000)),
     ...getMypImpersonateArgs(),
     '-A',
-    BROWSER_UA,
+    CURL_IMPERSONATE_AVAILABLE ? IMPERSONATE_UA : BROWSER_UA,
     '-H',
     'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     '-H',
@@ -489,6 +495,9 @@ export async function fetchMypHtml(
       await sleepWithAbort(1500, signal);
       continue;
     }
+    console.warn(
+      `[mypStoreImporter] HTTP ${res.status} em ${currentUrl} (impersonate=${CURL_IMPERSONATE_AVAILABLE}, proxy=${Boolean(process.env.MYP_PROXY_HOST?.trim())})`,
+    );
     throw new Error(`O MYP Cards respondeu com status ${res.status}. Tente novamente em alguns instantes.`);
   }
   throw new Error(`Falha ao acessar o MYP Cards (status ${lastStatus}).`);
