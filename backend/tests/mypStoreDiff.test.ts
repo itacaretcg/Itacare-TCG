@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeArchiveDiff, type ExistingArchiveSnapshot } from '../src/mypStoreImporter.js';
+import {
+  computeArchiveDiff,
+  fetchMypHtml,
+  isAllowedMypUrl,
+  type ExistingArchiveSnapshot,
+} from '../src/mypStoreImporter.js';
 import type { ParsedMypSingle } from '../src/mypStoreParser.js';
 
 function makeScanned(overrides: Partial<ParsedMypSingle> = {}): ParsedMypSingle {
@@ -150,5 +155,45 @@ describe('computeArchiveDiff (reconciliação inteligente)', () => {
     assert.deepEqual(plan.toMarkRemovedIds, []);
     assert.deepEqual(plan.toDeleteIds, []);
     assert.equal(plan.counts.removidas, 0);
+  });
+});
+
+describe('anti-SSRF em redirects (Important #1)', () => {
+  it('isAllowedMypUrl permite apenas https://mypcards.com e https://www.mypcards.com', () => {
+    assert.equal(isAllowedMypUrl('https://mypcards.com/wallax'), true);
+    assert.equal(isAllowedMypUrl('https://www.mypcards.com/wallax/pokemon?page=2'), true);
+    assert.equal(isAllowedMypUrl('http://mypcards.com/wallax'), false);
+    assert.equal(isAllowedMypUrl('http://127.0.0.1/admin'), false);
+    assert.equal(isAllowedMypUrl('https://evil.com/wallax'), false);
+    assert.equal(isAllowedMypUrl('https://mypcards.com:8443/wallax'), false);
+  });
+
+  it('fetchMypHtml rejeita redirect HTTP 302 para host externo ou IP interno', async () => {
+    const fakeFetcher = (async () =>
+      new Response('', {
+        status: 302,
+        headers: { location: 'http://127.0.0.1/internal-secret' },
+      })) as unknown as typeof fetch;
+
+    await assert.rejects(
+      () => fetchMypHtml('https://mypcards.com/wallax', new AbortController().signal, fakeFetcher),
+      /redirecionamento inválido/i,
+    );
+  });
+
+  it('fetchMypHtml segue redirect relativo válido dentro do mypcards.com', async () => {
+    let calls = 0;
+    const fakeFetcher = (async (url: string) => {
+      calls++;
+      if (calls === 1) {
+        return new Response('', { status: 302, headers: { location: '/Wallax/pokemon' } });
+      }
+      assert.equal(url, 'https://mypcards.com/Wallax/pokemon');
+      return new Response('<h2 class="nome-vendedor">Wallax</h2>', { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const res = await fetchMypHtml('https://mypcards.com/wallax', new AbortController().signal, fakeFetcher);
+    assert.equal(res.status, 200);
+    assert.equal(calls, 2);
   });
 });

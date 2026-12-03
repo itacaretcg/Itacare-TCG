@@ -1167,7 +1167,9 @@ export default function SellerDashboard() {
             onSummaryChanged={(summary, mypUsername) => {
               setMypSummary(summary);
               setSeller((prev) =>
-                prev && prev !== 'none' ? { ...prev, mypUsername } : prev,
+                prev && prev !== 'none' && (prev.mypUsername ?? null) !== mypUsername
+                  ? { ...prev, mypUsername }
+                  : prev,
               );
             }}
             onClose={() => setActiveTab(null)}

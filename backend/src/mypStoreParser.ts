@@ -138,7 +138,11 @@ export function parseMypUsername(input: string): string | null {
 
     const segments = parsed.pathname.split('/').filter(Boolean);
     if (segments.length === 0) return null;
-    candidate = decodeURIComponent(segments[0]!).trim();
+    try {
+      candidate = decodeURIComponent(segments[0]!).trim();
+    } catch {
+      return null;
+    }
   } else {
     candidate = trimmed.replace(/^@+/, '');
   }

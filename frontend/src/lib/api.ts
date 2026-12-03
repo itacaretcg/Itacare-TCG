@@ -1350,10 +1350,11 @@ export const api = {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let receivedTerminal = false;
 
     const flushFrame = (frame: string) => {
       const lines = frame.split(/\r?\n/);
-      let dataLines: string[] = [];
+      const dataLines: string[] = [];
       for (const line of lines) {
         if (line.startsWith('data:')) {
           dataLines.push(line.slice(5).trim());
@@ -1362,6 +1363,7 @@ export const api = {
       if (dataLines.length === 0) return;
       try {
         const parsed = JSON.parse(dataLines.join('\n')) as MypSyncEvent;
+        if (parsed.type === 'done' || parsed.type === 'error') receivedTerminal = true;
         onEvent(parsed);
       } catch {
         // ignora frame incompleto
@@ -1381,6 +1383,9 @@ export const api = {
       }
     }
     if (buffer.trim()) flushFrame(buffer);
+    if (!signal?.aborted && !receivedTerminal) {
+      throw new ApiError('A conexão foi interrompida antes de concluir a sincronização. Tente novamente.', 502);
+    }
   },
 
   mypImportArchive: (params: {

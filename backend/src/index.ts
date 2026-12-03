@@ -77,6 +77,7 @@ import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
 import { auctionRouter, adminAuctionRouter, sellerAuctionRouter } from './auctionRoutes.js';
 import { mypImportRouter } from './mypImportRoutes.js';
+import { abortSellerSync } from './mypStoreImporter.js';
 import { startAuctionWorker } from './auctionWorker.js';
 
 const app = express();
@@ -2705,6 +2706,7 @@ app.delete(
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Loja não encontrada' });
     const seller = await Seller.findById(id);
     if (!seller) return res.status(404).json({ message: 'Loja não encontrada' });
+    abortSellerSync(String(seller._id));
     await Promise.all([
       Seller.updateOne({ _id: seller._id }, { $unset: { mypUsername: 1, mypLastSyncedAt: 1 } }),
       MypArchivedItem.deleteMany({ seller: seller._id }),

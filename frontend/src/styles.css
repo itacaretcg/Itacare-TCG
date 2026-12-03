@@ -7743,3 +7743,14 @@ tr.empty-row td,
     flex-direction: column;
   }
 }
+
+.myp-published-readonly {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.86rem;
+}
+.myp-published-readonly small {
+  font-size: 0.72rem;
+}

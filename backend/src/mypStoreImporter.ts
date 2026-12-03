@@ -14,11 +14,32 @@ const BROWSER_UA =
 const PAGE_DELAY_MS = 400;
 const MAX_PAGES_PER_GAME = 100;
 const MAX_TOTAL_ITEMS = 5000;
+const MAX_REDIRECT_HOPS = 3;
 
-const activeSyncSellers = new Set<string>();
+const activeSyncControllers = new Map<string, AbortController>();
 
 export function isSellerSyncInProgress(sellerId: string): boolean {
-  return activeSyncSellers.has(sellerId);
+  return activeSyncControllers.has(sellerId);
+}
+
+export function abortSellerSync(sellerId: string): void {
+  const ctrl = activeSyncControllers.get(sellerId);
+  if (ctrl && !ctrl.signal.aborted) {
+    ctrl.abort();
+  }
+}
+
+export function isAllowedMypUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.port) return false;
+  const host = parsed.hostname.toLowerCase();
+  return host === 'mypcards.com' || host === 'www.mypcards.com';
 }
 
 export interface ExistingArchiveSnapshot {
@@ -194,25 +215,59 @@ async function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function fetchMypHtml(
+export async function fetchMypHtml(
   url: string,
   signal: AbortSignal,
-  fetcher: typeof fetch,
+  fetcher: typeof fetch = fetch,
 ): Promise<{ status: number; html: string }> {
+  if (!isAllowedMypUrl(url)) {
+    throw new Error('URL de destino inválida para o MYP Cards.');
+  }
+
   let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal.aborted) throw new Error('Sincronização cancelada.');
-    const combinedSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
-    const res = await fetcher(url, {
-      method: 'GET',
-      headers: {
-        'User-Agent': BROWSER_UA,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
-      },
-      redirect: 'follow',
-      signal: combinedSignal,
-    });
+
+    let currentUrl = url;
+    let res: Response | null = null;
+
+    for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+      const combinedSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+      res = await fetcher(currentUrl, {
+        method: 'GET',
+        headers: {
+          'User-Agent': BROWSER_UA,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+        },
+        redirect: 'manual',
+        signal: combinedSignal,
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) {
+          throw new Error('O MYP Cards retornou um redirecionamento inválido.');
+        }
+        let nextUrl: string;
+        try {
+          nextUrl = new URL(location, currentUrl).toString();
+        } catch {
+          throw new Error('O MYP Cards retornou um redirecionamento inválido.');
+        }
+        if (!isAllowedMypUrl(nextUrl)) {
+          throw new Error('O MYP Cards retornou um redirecionamento inválido.');
+        }
+        if (hop === MAX_REDIRECT_HOPS) {
+          throw new Error('Muitos redirecionamentos ao acessar o MYP Cards.');
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+
+    if (!res) throw new Error('Falha ao acessar o MYP Cards.');
     lastStatus = res.status;
     if (res.ok) {
       return { status: res.status, html: await res.text() };
@@ -232,6 +287,7 @@ async function fetchMypHtml(
 export async function syncMypStoreToArchive(params: {
   sellerId: string;
   mypUsername: string;
+  controller?: AbortController;
   signal: AbortSignal;
   onEvent: (ev: SyncProgressEvent) => void;
   fetcher?: typeof fetch;
@@ -243,11 +299,12 @@ export async function syncMypStoreToArchive(params: {
     throw new Error('Link ou usuário do MYP Cards inválido.');
   }
 
-  if (activeSyncSellers.has(sellerId)) {
+  if (activeSyncControllers.has(sellerId)) {
     throw new Error('Já existe uma sincronização em andamento para sua loja.');
   }
 
-  activeSyncSellers.add(sellerId);
+  const ownedController = params.controller ?? new AbortController();
+  activeSyncControllers.set(sellerId, ownedController);
   try {
     const syncStartedAt = new Date();
     const profileUrl = `${MYP_BASE_URL}/${encodeURIComponent(normalizedUser)}`;
@@ -416,11 +473,22 @@ export async function syncMypStoreToArchive(params: {
     }
 
     if (diff.toDeleteIds.length > 0) {
+      // diff.toDeleteIds contém somente itens sem Product vivo na vitrine (seja nunca publicado ou
+      // cujo Product foi excluído manualmente em Meus anúncios — ver aliveProducts acima).
       ops.push({
         deleteMany: {
-          filter: { _id: { $in: diff.toDeleteIds }, seller: sellerId, publishedProductId: null },
+          filter: { _id: { $in: diff.toDeleteIds }, seller: sellerId },
         },
       });
+    }
+
+    // Re-verifica antes de gravar: impede ressurreição se a loja foi desvinculada durante o scan.
+    if (signal.aborted) {
+      throw new Error('Sincronização cancelada.');
+    }
+    const stillLinked = await Seller.findOne({ _id: sellerId, mypUsername: normalizedUser }, '_id').lean();
+    if (!stillLinked) {
+      throw new Error('Vínculo com a loja MYP foi alterado durante a sincronização.');
     }
 
     if (ops.length > 0) {
@@ -428,8 +496,8 @@ export async function syncMypStoreToArchive(params: {
     }
 
     await Seller.updateOne(
-      { _id: sellerId },
-      { $set: { mypUsername: normalizedUser, mypLastSyncedAt: syncStartedAt } },
+      { _id: sellerId, mypUsername: normalizedUser },
+      { $set: { mypLastSyncedAt: syncStartedAt } },
     );
 
     const summary: SyncSummary = {
@@ -447,6 +515,6 @@ export async function syncMypStoreToArchive(params: {
     onEvent({ type: 'done', summary });
     return summary;
   } finally {
-    activeSyncSellers.delete(sellerId);
+    activeSyncControllers.delete(sellerId);
   }
 }

@@ -24,6 +24,7 @@ describe('parseMypUsername (anti-SSRF e normalização)', () => {
     assert.equal(parseMypUsername('pokemon'), null);
     assert.equal(parseMypUsername('api'), null);
     assert.equal(parseMypUsername('../etc/passwd'), null);
+    assert.equal(parseMypUsername('https://mypcards.com/%E0%A4%A'), null);
     assert.equal(parseMypUsername(''), null);
     assert.equal(parseMypUsername('a'), null);
   });

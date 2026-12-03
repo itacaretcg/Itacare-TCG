@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
 import {
   applyPercentAdjustment,
+  attachSseAbortListener,
   resolvePublishAction,
 } from '../src/mypImportRoutes.js';
 
@@ -36,5 +39,44 @@ describe('resolvePublishAction (Review Focus #5)', () => {
 
   it('pula item já publicado e sincronizado com produto existente', () => {
     assert.equal(resolvePublishAction({ syncState: 'publicado', publishedProductId: 'prod-1' }, true), 'skip');
+  });
+});
+
+describe('attachSseAbortListener com Express POST + express.json() (Critical #1)', () => {
+  it('não aborta controller após express.json() ler o body de uma requisição POST SSE', async () => {
+    const app = express();
+    app.use(express.json());
+    let abortedBeforeEnd = false;
+
+    app.post('/sse-test', (req, res) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.flushHeaders();
+      const controller = new AbortController();
+      attachSseAbortListener(res, controller);
+      setTimeout(() => {
+        abortedBeforeEnd = controller.signal.aborted;
+        res.write('event: done\ndata: {"ok":true}\n\n');
+        res.end();
+      }, 40);
+    });
+
+    const server = http.createServer(app);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const addr = server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/sse-test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: 'wallax' }),
+      });
+      const text = await response.text();
+      assert.equal(response.status, 200);
+      assert.equal(abortedBeforeEnd, false);
+      assert.ok(text.includes('"ok":true'));
+    } finally {
+      server.close();
+    }
   });
 });

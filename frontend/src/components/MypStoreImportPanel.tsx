@@ -252,7 +252,12 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
       </div>
 
       <div className="myp-item-controls">
-        {item.syncState !== 'removido_myp' && (
+        {item.syncState === 'publicado' ? (
+          <div className="myp-published-readonly">
+            <strong>{brl(item.publishedPrice ?? item.customPrice)}</strong>
+            <small className="muted">{item.publishedStock ?? item.customStock} un · Edite em Meus anúncios</small>
+          </div>
+        ) : item.syncState !== 'removido_myp' ? (
           <>
             <label className="myp-inline-field">
               <span>Preço (R$)</span>
@@ -281,7 +286,7 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
               />
             </label>
           </>
-        )}
+        ) : null}
         <div className="myp-item-row-actions">
           {savedFlash && <span className="myp-saved-ok">Salvo</span>}
           <button
@@ -349,6 +354,8 @@ export default function MypStoreImportPanel({
   const [publishProgress, setPublishProgress] = useState('');
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
+  const onSummaryChangedRef = useRef(onSummaryChanged);
+  onSummaryChangedRef.current = onSummaryChanged;
 
   const loadArchive = useCallback(
     async (opts?: { resetSelection?: boolean; overrideState?: MypSyncState | 'all'; overridePage?: number }) => {
@@ -364,7 +371,7 @@ export default function MypStoreImportPanel({
           limit: 50,
         });
         setArchive(res);
-        onSummaryChanged?.(res.summary, res.mypUsername);
+        onSummaryChangedRef.current?.(res.summary, res.mypUsername);
         if (opts?.resetSelection) setSelectedIds(new Set());
       } catch (err: any) {
         setError(err?.message || 'Não foi possível carregar o arquivo do MYP.');
@@ -372,7 +379,7 @@ export default function MypStoreImportPanel({
         setLoading(false);
       }
     },
-    [filterState, filterGame, searchQuery, page, onSummaryChanged],
+    [filterState, filterGame, searchQuery, page],
   );
 
   useEffect(() => {
@@ -552,6 +559,13 @@ export default function MypStoreImportPanel({
     }
   };
 
+  const eligibleSelectedIds = useMemo(() => {
+    if (!archive) return [];
+    return archive.items
+      .filter((it) => selectedIds.has(it.id) && (it.syncState === 'arquivado' || it.syncState === 'alterado'))
+      .map((it) => it.id);
+  }, [archive, selectedIds]);
+
   const executePublish = async () => {
     if (!publishConfirm) return;
     setPublishing(true);
@@ -570,7 +584,7 @@ export default function MypStoreImportPanel({
         loops++;
         const res = await api.mypImportPublish({
           mode: publishConfirm.mode,
-          itemIds: publishConfirm.mode === 'selected' ? [...selectedIds] : undefined,
+          itemIds: publishConfirm.mode === 'selected' ? eligibleSelectedIds : undefined,
           game: publishConfirm.mode !== 'selected' && filterGame ? filterGame : undefined,
         });
         totalPublished += res.publishedCount;
@@ -893,25 +907,25 @@ export default function MypStoreImportPanel({
             </label>
 
             <div className="myp-action-buttons">
-              {selectedIds.size > 0 && filterState !== 'removido_myp' && (
+              {eligibleSelectedIds.length > 0 && filterState !== 'removido_myp' && filterState !== 'publicado' && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() =>
                     setPublishConfirm({
                       mode: 'selected',
-                      count: selectedIds.size,
+                      count: eligibleSelectedIds.length,
                       label:
                         filterState === 'alterado'
-                          ? `Aplicar alterações de ${selectedIds.size} carta(s) na vitrine`
-                          : `Publicar ${selectedIds.size} carta(s) selecionada(s) na vitrine`,
+                          ? `Aplicar alterações de ${eligibleSelectedIds.length} carta(s) na vitrine`
+                          : `Publicar ${eligibleSelectedIds.length} carta(s) selecionada(s) na vitrine`,
                     })
                   }
                 >
                   <CheckCircleSvg />
                   {filterState === 'alterado'
-                    ? `Aplicar selecionadas (${selectedIds.size})`
-                    : `Publicar selecionadas (${selectedIds.size})`}
+                    ? `Aplicar selecionadas (${eligibleSelectedIds.length})`
+                    : `Publicar selecionadas (${eligibleSelectedIds.length})`}
                 </button>
               )}
 

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireAuth } from './auth.js';
 import { GAME_IDS, MYP_SYNC_STATES } from './data.js';
 import { MypArchivedItem, Product, Seller } from './models.js';
-import { isSellerSyncInProgress, syncMypStoreToArchive } from './mypStoreImporter.js';
+import { abortSellerSync, isSellerSyncInProgress, syncMypStoreToArchive } from './mypStoreImporter.js';
 import { parseMypUsername } from './mypStoreParser.js';
 
 export const mypImportRouter = Router();
@@ -85,6 +85,17 @@ function writeSse(res: Response, event: string, payload: unknown) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
 }
 
+/**
+ * Conecta abort ao fechamento do socket de resposta (NÃO `req.on('close')`, porque no Node 26 +
+ * Express 4 após `express.json()` consumir o body do POST, `req` emite 'close' imediatamente
+ * enquanto a resposta SSE ainda está aberta).
+ */
+export function attachSseAbortListener(res: Response, controller: AbortController): void {
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+}
+
 // POST /api/seller/myp-import/sync (SSE)
 // Escaneia a vitrine pública do MYP e grava APENAS em MypArchivedItem (nunca publica automaticamente).
 mypImportRouter.post('/sync', requireAuth, async (req, res) => {
@@ -127,6 +138,31 @@ mypImportRouter.post('/sync', requireAuth, async (req, res) => {
       });
     }
 
+    // Reserva atômica do vínculo 1-para-1 ANTES de iniciar o scan (elimina race condition entre
+    // dois vendedores tentando vincular o mesmo usuário MYP simultaneamente).
+    const wasUnlinked = !seller.mypUsername;
+    if (wasUnlinked) {
+      try {
+        const reserved = await Seller.findOneAndUpdate(
+          { _id: seller._id, $or: [{ mypUsername: { $exists: false } }, { mypUsername: null }] },
+          { $set: { mypUsername } },
+          { new: true },
+        );
+        if (!reserved) {
+          return res.status(409).json({
+            message: 'Sua loja já foi vinculada a uma conta do MYP. Recarregue a página.',
+          });
+        }
+      } catch (err: any) {
+        if (err?.code === 11000) {
+          return res.status(409).json({
+            message: 'Esta loja do MYP já está vinculada a outro vendedor no ItacaréTCG. Fale com o suporte se ela for sua.',
+          });
+        }
+        throw err;
+      }
+    }
+
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
@@ -134,18 +170,24 @@ mypImportRouter.post('/sync', requireAuth, async (req, res) => {
     res.flushHeaders?.();
 
     const controller = new AbortController();
-    req.on('close', () => {
-      if (!res.writableEnded) controller.abort();
-    });
+    attachSseAbortListener(res, controller);
 
     try {
       await syncMypStoreToArchive({
         sellerId,
         mypUsername,
+        controller,
         signal: controller.signal,
         onEvent: (ev) => writeSse(res, ev.type, ev),
       });
     } catch (err: any) {
+      // Se era o primeiro vínculo e falhou antes de encontrar/sincronizar qualquer coisa, libera o slot
+      if (wasUnlinked) {
+        const hasAnyArchived = await MypArchivedItem.exists({ seller: seller._id });
+        if (!hasAnyArchived) {
+          await Seller.updateOne({ _id: seller._id, mypUsername }, { $unset: { mypUsername: 1 } });
+        }
+      }
       if (!controller.signal.aborted) {
         writeSse(res, 'error', { type: 'error', message: err?.message || 'Erro ao sincronizar loja do MYP.' });
       }
@@ -340,6 +382,9 @@ mypImportRouter.post('/publish', requireAuth, async (req, res) => {
 
     const seller = await ownSeller(req);
     if (!seller) return res.status(404).json({ message: 'Loja não encontrada.' });
+    if (!seller.mypUsername) {
+      return res.status(400).json({ message: 'Nenhuma loja MYP vinculada no momento.' });
+    }
 
     const filter: Record<string, unknown> = { seller: seller._id };
     if (parsed.data.mode === 'selected') {
@@ -505,6 +550,7 @@ mypImportRouter.delete('/unlink', requireAuth, async (req, res) => {
     const seller = await ownSeller(req);
     if (!seller) return res.status(404).json({ message: 'Loja não encontrada.' });
 
+    abortSellerSync(String(seller._id));
     await Promise.all([
       Seller.updateOne({ _id: seller._id }, { $unset: { mypUsername: 1, mypLastSyncedAt: 1 } }),
       MypArchivedItem.deleteMany({ seller: seller._id }),
