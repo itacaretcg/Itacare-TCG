@@ -63,7 +63,7 @@ import {
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { CommissionLedgerEntry, Coupon, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { CommissionLedgerEntry, Coupon, MypArchivedItem, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
 import { hasOpenOrApprovedPayment, mpEnabled } from './mercadopago.js';
 import { sentKeysOnly } from './patch.js';
@@ -76,6 +76,7 @@ import { computeOverallStars, recomputeSellerRating } from './reviews.js';
 import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
 import { auctionRouter, adminAuctionRouter, sellerAuctionRouter } from './auctionRoutes.js';
+import { mypImportRouter } from './mypImportRoutes.js';
 import { startAuctionWorker } from './auctionWorker.js';
 
 const app = express();
@@ -147,6 +148,7 @@ app.use('/api/payments', paymentsRouter);
 app.use('/api/auctions', auctionRouter);
 app.use('/api/admin/auctions', adminAuctionRouter);
 app.use('/api/seller/auctions', sellerAuctionRouter);
+app.use('/api/seller/myp-import', mypImportRouter);
 
 app.post('/api/internal/security/quarantine', async (req, res) => {
   const authHeader = req.headers.authorization;
@@ -2685,11 +2687,29 @@ app.delete(
       for (const order of orders) await reverseAndDeleteOrder(order);
     }
     await Product.deleteMany({ seller: seller._id });
+    await MypArchivedItem.deleteMany({ seller: seller._id });
     await Review.deleteMany({ seller: seller._id });
     await CommissionLedgerEntry.deleteMany({ seller: seller._id });
     await WithdrawalRequest.deleteMany({ seller: seller._id });
     await seller.deleteOne();
     res.json({ deleted: true });
+  }),
+);
+
+// Permite ao admin desvincular a conta MYP de um lojista (ex: disputa de posse) sem tocar nos
+// produtos já publicados na vitrine.
+app.delete(
+  '/api/admin/sellers/:id/myp-link',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Loja não encontrada' });
+    const seller = await Seller.findById(id);
+    if (!seller) return res.status(404).json({ message: 'Loja não encontrada' });
+    await Promise.all([
+      Seller.updateOne({ _id: seller._id }, { $unset: { mypUsername: 1, mypLastSyncedAt: 1 } }),
+      MypArchivedItem.deleteMany({ seller: seller._id }),
+    ]);
+    res.json({ ok: true });
   }),
 );
 
