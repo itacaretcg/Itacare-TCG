@@ -9,6 +9,7 @@ import { Auction, Bid, User, AuctionSpoiler, Order, Seller } from './models.js';
 import { requireAuth, requireAdmin, requireAuctioneer, getAuctioneerQualification } from './auth.js';
 import { evaluateProxyBid, calculateAntiSniping, getMinIncrement } from './biddingEngine.js';
 import { auctionEvents } from './auctionEvents.js';
+import { backfillEndedAuctionNotifications } from './auctionWorker.js';
 
 export const auctionRouter = Router();
 export const adminAuctionRouter = Router();
@@ -347,6 +348,26 @@ auctionRouter.post('/:id/bid', requireAuth, async (req: Request, res: Response) 
 // EXCLUSIVO PARA O ADMINISTRADOR DA PLATAFORMA
 // ==========================================
 adminAuctionRouter.use(requireAdmin);
+
+/**
+ * Reenvia notificações (sino + e-mail) e gera/corrige QR Code Pix para todos os leilões
+ * já encerrados que ainda estão com pagamento pendente, além de avisar os 2º colocados.
+ */
+adminAuctionRouter.post('/notify-pending-winners', async (_req: Request, res: Response) => {
+  try {
+    const result = await backfillEndedAuctionNotifications();
+    res.json({
+      message:
+        result.processedAuctions === 0
+          ? 'Nenhum leilão encerrado com pagamento pendente encontrado.'
+          : `${result.winnersNotified} vencedor(es) notificado(s), ${result.runnerUpsNotified} 2º colocado(s) avisado(s) e ${result.qrGeneratedCount} QR Code(s) Pix gerado(s).`,
+      ...result,
+    });
+  } catch (err: any) {
+    console.error('[AdminAuctions] Erro ao notificar vencedores pendentes:', err);
+    res.status(500).json({ message: err?.message || 'Erro ao notificar vencedores dos leilões.' });
+  }
+});
 
 /**
  * Listagem de todos os leilões da plataforma para o Admin geral

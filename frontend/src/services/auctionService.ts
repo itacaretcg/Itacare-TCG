@@ -230,6 +230,18 @@ export async function deleteAdminAuctionSpoiler(id: string): Promise<{ message: 
   });
 }
 
+export async function notifyPendingAuctionWinners(): Promise<{
+  message: string;
+  processedAuctions: number;
+  winnersNotified: number;
+  runnerUpsNotified: number;
+  qrGeneratedCount: number;
+}> {
+  return apiRequest('/admin/auctions/notify-pending-winners', {
+    method: 'POST',
+  });
+}
+
 // ==========================================
 // MÉTODOS DO PAINEL DO LOJISTA (/seller/auctions)
 // ISOLAMENTO TOTAL: LOJISTA SÓ CONSOME SEUS PRÓPRIOS DADOS

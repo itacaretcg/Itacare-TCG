@@ -186,6 +186,196 @@ async function createAuctionWinnerOrderAndNotify(params: {
   return order;
 }
 
+/**
+ * Notifica o 2º colocado no sino quando o leilão encerra, informando que ele tem prioridade
+ * na Segunda Chance caso o 1º colocado não pague dentro do prazo.
+ */
+async function notifyAuctionRunnerUp(params: {
+  auction: IAuction;
+  winnerId: unknown;
+  windowHours: number;
+}): Promise<boolean> {
+  const { auction, winnerId, windowHours } = params;
+  const secondPlaceBid = await Bid.findOne({
+    auctionId: auction._id,
+    userId: { $ne: String(winnerId) },
+  }).sort({ maxBid: -1, createdAt: 1 });
+  if (!secondPlaceBid?.userId) return false;
+
+  await notify(String(secondPlaceBid.userId), {
+    icon: '🥈',
+    title: 'Você ficou em 2º lugar no leilão!',
+    body: `"${auction.title}" encerrou. Caso o vencedor não pague em ${windowHours}h, o lote passará para você na Segunda Chance.`,
+    link: `/leiloes/${auction._id}`,
+  });
+  return true;
+}
+
+/**
+ * Backfill sob demanda (acionado pelo Admin): para todos os leilões já encerrados com pagamento
+ * pendente, garante o pedido + QR Code Pix (MP para Loja Oficial, Pix direto para vendedor normal),
+ * notifica o vencedor (sino + e-mail com Pix) e notifica o 2º colocado (sino).
+ */
+export async function backfillEndedAuctionNotifications(): Promise<{
+  processedAuctions: number;
+  winnersNotified: number;
+  runnerUpsNotified: number;
+  qrGeneratedCount: number;
+  details: { auctionId: string; title: string; orderId: string; method: string; hasPixQr: boolean; runnerUpNotified: boolean }[];
+}> {
+  const pendingEnded = await Auction.find({
+    status: 'ended',
+    paymentStatus: 'pending',
+    finalWinner: { $ne: null },
+  }).sort({ endTime: -1 });
+
+  let winnersNotified = 0;
+  let runnerUpsNotified = 0;
+  let qrGeneratedCount = 0;
+  const details: { auctionId: string; title: string; orderId: string; method: string; hasPixQr: boolean; runnerUpNotified: boolean }[] = [];
+
+  for (const auction of pendingEnded) {
+    const windowHours = (auction as any).paymentWindowHours || 48;
+    const winnerId = auction.finalWinner;
+    if (!winnerId) continue;
+
+    let lotSeller: any = null;
+    if (auction.seller) {
+      lotSeller = await Seller.findById(auction.seller);
+    }
+    if (!lotSeller) {
+      lotSeller = (await Seller.findOne({ isOfficial: true })) || (await Seller.findOne());
+    }
+    const sellerId = lotSeller?._id || auction.createdBy;
+    const sellerName = lotSeller?.name || auction.sellerName || 'Itacaré TCG Oficial';
+    const sellerCity = lotSeller?.city || 'Itacaré';
+    const isOfficialLot = Boolean(lotSeller?.isOfficial);
+    const paymentMethod: 'mercadopago' | 'pix_direto' = isOfficialLot ? 'mercadopago' : 'pix_direto';
+
+    let order = auction.orderId ? await Order.findById(auction.orderId) : null;
+    let pixCode = '';
+    let generatedQrNow = false;
+
+    if (!order || order.status === 'cancelado') {
+      // Ainda não tinha pedido válido: cria já com QR + notificações + e-mail
+      order = await createAuctionWinnerOrderAndNotify({
+        auction,
+        winnerId,
+        amount: auction.currentPrice,
+        windowHours,
+        isSecondChance: false,
+      });
+      auction.orderId = order._id;
+      await auction.save();
+      const grp = order.paymentGroups[0];
+      pixCode = grp?.mpPixQrCode || grp?.pixPayload || '';
+      if (pixCode) generatedQrNow = true;
+      winnersNotified++;
+    } else {
+      // Já tinha pedido: garante método correto (Pix direto vs MP) e QR Code Pix pronto
+      const grp = order.paymentGroups[0];
+      const winner = await User.findById(winnerId, 'name email cpf').lean();
+      if (grp && grp.status === 'pendente') {
+        if (!isOfficialLot) {
+          const pixKeyType = (lotSeller?.pixKeyType || 'random') as PixKeyType;
+          const normalizedPixKey = lotSeller?.pixKey ? normalizePixKey(lotSeller.pixKey, pixKeyType) : '';
+          const pixPayload = normalizedPixKey
+            ? buildPixPayload({
+                pixKey: normalizedPixKey,
+                pixKeyType,
+                merchantName: sellerName,
+                merchantCity: sellerCity,
+                amount: grp.amount,
+              })
+            : '';
+          grp.method = 'pix_direto';
+          grp.pixKey = normalizedPixKey;
+          grp.pixPayload = pixPayload;
+          if (pixPayload) {
+            pixCode = pixPayload;
+            generatedQrNow = true;
+          }
+          await order.save();
+        } else {
+          grp.method = 'mercadopago';
+          const existingValid =
+            Boolean(grp.mpPixQrCode) &&
+            Boolean(grp.mpPixExpiresAt) &&
+            new Date(grp.mpPixExpiresAt!).getTime() > Date.now() + 5 * 60 * 1000;
+          if (existingValid) {
+            pixCode = grp.mpPixQrCode!;
+          } else if (mpEnabled && winner?.email && winner?.cpf) {
+            try {
+              const [firstName, ...restName] = (winner.name || 'Cliente').trim().split(/\s+/);
+              const pix = await createPixPayment({
+                externalReference: `${order._id}:${sellerId}`,
+                amount: grp.amount,
+                description: `Leilão Itacaré TCG — ${auction.title}`.slice(0, 120),
+                payerEmail: winner.email,
+                payerFirstName: firstName || 'Cliente',
+                payerLastName: restName.join(' ') || firstName || 'Cliente',
+                payerCpf: winner.cpf,
+                expirationMinutes: Math.min(windowHours, 48) * 60,
+              });
+              grp.mpPixPaymentId = pix.paymentId;
+              grp.mpPixQrCode = pix.qrCode;
+              grp.mpPixExpiresAt = new Date(pix.expiresAt);
+              await order.save();
+              pixCode = pix.qrCode;
+              generatedQrNow = true;
+            } catch (err: any) {
+              console.warn(`[AuctionWorker] Backfill MP Pix falhou para pedido ${order._id}:`, err?.message ?? err);
+            }
+          }
+        }
+      }
+
+      // Dispara notificação no sino + e-mail para o vencedor
+      await notify(String(winnerId), {
+        icon: '🏆',
+        title: 'Você venceu o leilão!',
+        body: `${auction.title} por ${brl(auction.currentPrice)}. ${pixCode ? 'Seu QR Code Pix já está pronto — ' : ''}acesse o pedido para concluir o pagamento.`,
+        link: `/pedido/${order._id}`,
+      });
+      if (winner?.email) {
+        void mails.auctionWon(winner.email, winner.name || 'Colecionador', {
+          orderId: String(order._id),
+          auctionTitle: auction.title,
+          sellerName,
+          amount: auction.currentPrice,
+          windowHours,
+          paymentMethod,
+          pixCode: pixCode || undefined,
+          isSecondChance: false,
+        });
+      }
+      winnersNotified++;
+    }
+
+    if (generatedQrNow) qrGeneratedCount++;
+
+    const runnerUpOk = await notifyAuctionRunnerUp({ auction, winnerId, windowHours });
+    if (runnerUpOk) runnerUpsNotified++;
+
+    details.push({
+      auctionId: String(auction._id),
+      title: auction.title,
+      orderId: String(order._id),
+      method: paymentMethod,
+      hasPixQr: Boolean(pixCode),
+      runnerUpNotified: runnerUpOk,
+    });
+  }
+
+  return {
+    processedAuctions: pendingEnded.length,
+    winnersNotified,
+    runnerUpsNotified,
+    qrGeneratedCount,
+    details,
+  };
+}
+
 export function shouldActivateAuction(
   auction: { status: string; startTime: Date },
   now: Date = new Date()
@@ -263,6 +453,9 @@ export async function processExpiredAuctions(now: Date = new Date()): Promise<nu
 
       auction.orderId = order._id;
       await auction.save();
+
+      // Notifica o 2º colocado sobre a prioridade na Segunda Chance
+      void notifyAuctionRunnerUp({ auction, winnerId: auction.finalWinner, windowHours }).catch(() => undefined);
 
       // Transmite evento de encerramento via SSE
       auctionEvents.emitAuctionUpdate(auction._id.toString(), {

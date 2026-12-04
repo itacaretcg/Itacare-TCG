@@ -14,6 +14,7 @@ import {
   createAdminAuctionSpoiler,
   updateAdminAuctionSpoiler,
   deleteAdminAuctionSpoiler,
+  notifyPendingAuctionWinners,
   type PublicAuction,
   type PublicAuctionSpoiler,
 } from '../services/auctionService';
@@ -44,6 +45,8 @@ export default function AdminAuctionsSection() {
 
   const [auctions, setAuctions] = useState<PublicAuction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notifyingWinners, setNotifyingWinners] = useState(false);
+  const [notifyBanner, setNotifyBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'scheduled' | 'ended' | 'cancelled'>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   
@@ -541,16 +544,51 @@ export default function AdminAuctionsSection() {
 
         {/* Botão de ação (+ Novo Leilão / + Novo Spoiler) rigorosamente centralizado */}
         {(adminTab === 'auctions' || adminTab === 'spoilers') && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, width: '100%' }}>
             {adminTab === 'auctions' ? (
-              <button
-                type="button"
-                className="btn btn-gold"
-                onClick={() => setIsModalOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: '0 auto' }}
-              >
-                <PackagePlusIcon /> + Novo Leilão
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-gold"
+                  onClick={() => setIsModalOpen(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                >
+                  <PackagePlusIcon /> + Novo Leilão
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="btn btn-blue"
+                    disabled={notifyingWinners}
+                    onClick={() =>
+                      setConfirmModal({
+                        isOpen: true,
+                        title: 'Notificar vencedores e 2º colocados?',
+                        message:
+                          'Para todos os leilões encerrados com pagamento pendente, o sistema vai gerar o QR Code Pix (Mercado Pago na loja oficial / Pix direto em vendedores), enviar notificação no sino + e-mail aos vencedores e avisar os 2º colocados sobre a Segunda Chance.',
+                        confirmText: 'Gerar Pix e notificar agora',
+                        confirmTone: 'blue',
+                        onConfirm: async () => {
+                          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+                          setNotifyingWinners(true);
+                          setNotifyBanner(null);
+                          try {
+                            const res = await notifyPendingAuctionWinners();
+                            setNotifyBanner({ type: 'ok', text: res.message });
+                          } catch (err: any) {
+                            setNotifyBanner({ type: 'err', text: err?.message || 'Erro ao notificar vencedores.' });
+                          } finally {
+                            setNotifyingWinners(false);
+                          }
+                        },
+                      })
+                    }
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    {notifyingWinners ? 'Enviando notificações e gerando Pix...' : '🔔 Notificar vencedores e gerar Pix'}
+                  </button>
+                )}
+              </>
             ) : (
               <button
                 type="button"
@@ -562,6 +600,14 @@ export default function AdminAuctionsSection() {
               </button>
             )}
           </div>
+        )}
+        {notifyBanner && (
+          <p
+            className={notifyBanner.type === 'ok' ? 'success center' : 'error center'}
+            style={{ margin: '10px auto 0', maxWidth: 680 }}
+          >
+            {notifyBanner.text}
+          </p>
         )}
       </div>
 
