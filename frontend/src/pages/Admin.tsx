@@ -3537,7 +3537,12 @@ function AdminPanel() {
                             <td className="user-cell"><Avatar name={s.name} src={s.logoUrl} size="sm" /><span>{s.name}</span></td>
                             <td>{s.email}</td>
                             <td>{s.city}</td>
-                            <td>{s.products}</td>
+                            <td>
+                              {s.products}
+                              {s.totalProducts != null && s.totalProducts !== s.products && (
+                                <small className="muted"> ({s.totalProducts} total)</small>
+                              )}
+                            </td>
                             <td>
                               {s.isOfficial ? (
                                 '—'

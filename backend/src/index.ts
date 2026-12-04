@@ -2278,15 +2278,25 @@ app.get(
   wrap(async (_req, res) => {
     const [sellers, counts] = await Promise.all([
       Seller.find().sort({ createdAt: -1 }),
-      Product.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: '$seller', n: { $sum: 1 } } }]),
+      Product.aggregate<{ _id: unknown; active: number; total: number }>([
+        {
+          $group: {
+            _id: '$seller',
+            active: { $sum: { $cond: [{ $eq: ['$status', 'ativo'] }, 1, 0] } },
+            total: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
-    const byId = new Map(counts.map((c) => [String(c._id), c.n]));
+    const byId = new Map(counts.map((c) => [String(c._id), c]));
     res.json(
       sellers.map((s) => {
         const commission = resolveSellerCommission(s);
+        const count = byId.get(String(s._id));
         return {
           ...s.toJSON(),
-          products: byId.get(String(s._id)) ?? 0,
+          products: count?.active ?? 0,
+          totalProducts: count?.total ?? 0,
           commissionRatePercent: commission.rate,
           isCustomCommission: commission.isCustom,
         };

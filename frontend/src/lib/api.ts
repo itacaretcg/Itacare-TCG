@@ -500,6 +500,7 @@ export interface AdminSeller {
   city: string;
   createdAt: string;
   products: number;
+  totalProducts?: number;
   isOfficial: boolean;
   commissionRatePercent: number;
   customCommissionRate?: number | null;
