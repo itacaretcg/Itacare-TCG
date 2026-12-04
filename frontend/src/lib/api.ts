@@ -575,6 +575,7 @@ export interface MypArchivedItem {
   publishedPrice: number | null;
   publishedStock: number | null;
   soldOutInStore?: boolean;
+  inactiveInStore?: boolean;
   soldPendingMypQty?: number;
   lastSeenAt: string;
 }
@@ -583,6 +584,7 @@ export interface MypArchiveSummary {
   total: number;
   totalOnMyp?: number;
   inStore?: number;
+  baixarMyp?: number;
   arquivado: number;
   publicado: number;
   alterado: number;
@@ -1414,7 +1416,7 @@ export const api = {
   },
 
   mypImportArchive: (params: {
-    syncState?: MypSyncState;
+    syncState?: MypSyncState | 'baixar_myp';
     game?: GameId;
     q?: string;
     page?: number;

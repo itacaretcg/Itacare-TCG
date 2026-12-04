@@ -141,6 +141,11 @@ export function MypStoreConfigCard({
           <span className="myp-mini-stat myp-mini-stat-accent">
             <strong>{pendingCount}</strong> para revisar
           </span>
+          {(summary.baixarMyp ?? 0) > 0 && (
+            <span className="myp-mini-stat myp-mini-stat-accent">
+              <strong>{summary.baixarMyp}</strong> baixar no MYP
+            </span>
+          )}
         </div>
       ) : (
         <p className="muted" style={{ margin: '10px 0 0', fontSize: '.84rem', lineHeight: 1.45 }}>
@@ -224,6 +229,8 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
           <span className={`myp-pill ${stateMeta.badgeClass}`}>{stateMeta.label}</span>
           {item.syncState === 'publicado' && item.soldOutInStore ? (
             <span className="myp-pill myp-pill-changed">Vendida no Itacaré</span>
+          ) : item.syncState === 'publicado' && item.inactiveInStore ? (
+            <span className="myp-pill myp-pill-changed">Pausada no Itacaré</span>
           ) : item.syncState === 'publicado' && (item.soldPendingMypQty ?? 0) > 0 ? (
             <span className="myp-pill myp-pill-changed">
               Vendeu {item.soldPendingMypQty} un. no Itacaré
@@ -262,12 +269,42 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
           <div className="myp-diff-callout">
             <span>
               Esta carta já esgotou na sua loja do Itacaré (0 un.), mas ainda aparece com <strong>{item.mypStock} un.</strong> no MYP — lembre de remover lá.
+              {item.mypUrl && (
+                <>
+                  {' '}
+                  <a href={`https://mypcards.com${item.mypUrl}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 700 }}>
+                    Abrir no MYP ↗
+                  </a>
+                </>
+              )}
+            </span>
+          </div>
+        ) : item.syncState === 'publicado' && item.inactiveInStore ? (
+          <div className="myp-diff-callout">
+            <span>
+              Esta carta está pausada/zerada na sua loja do Itacaré, mas ainda aparece com <strong>{item.mypStock} un.</strong> no MYP — remova lá se não estiver mais disponível.
+              {item.mypUrl && (
+                <>
+                  {' '}
+                  <a href={`https://mypcards.com${item.mypUrl}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 700 }}>
+                    Abrir no MYP ↗
+                  </a>
+                </>
+              )}
             </span>
           </div>
         ) : item.syncState === 'publicado' && (item.soldPendingMypQty ?? 0) > 0 ? (
           <div className="myp-diff-callout">
             <span>
               Você vendeu <strong>{item.soldPendingMypQty} un.</strong> desta carta no Itacaré (restam <strong>{item.publishedStock ?? 0} un.</strong> aqui), mas o MYP ainda mostra <strong>{item.mypStock} un.</strong> — lembre de dar baixa lá.
+              {item.mypUrl && (
+                <>
+                  {' '}
+                  <a href={`https://mypcards.com${item.mypUrl}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', fontWeight: 700 }}>
+                    Abrir no MYP ↗
+                  </a>
+                </>
+              )}
             </span>
           </div>
         ) : null}
@@ -348,7 +385,7 @@ export default function MypStoreImportPanel({
   const [notice, setNotice] = useState('');
 
   // Filtros
-  const [filterState, setFilterState] = useState<MypSyncState | 'all'>('arquivado');
+  const [filterState, setFilterState] = useState<MypSyncState | 'baixar_myp' | 'all'>('arquivado');
   const [filterGame, setFilterGame] = useState<GameId | ''>('');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -386,7 +423,7 @@ export default function MypStoreImportPanel({
   onSummaryChangedRef.current = onSummaryChanged;
 
   const loadArchive = useCallback(
-    async (opts?: { resetSelection?: boolean; overrideState?: MypSyncState | 'all'; overridePage?: number }) => {
+    async (opts?: { resetSelection?: boolean; overrideState?: MypSyncState | 'baixar_myp' | 'all'; overridePage?: number }) => {
       const targetState = opts?.overrideState ?? filterState;
       const targetPage = opts?.overridePage ?? page;
       setLoading(true);
@@ -856,13 +893,15 @@ export default function MypStoreImportPanel({
             </div>
           )}
 
-          {(filterState === 'alterado' || filterState === 'removido_myp') && (
+          {(filterState === 'alterado' || filterState === 'removido_myp' || filterState === 'baixar_myp') && (
             <div className="myp-info-strip">
               <InfoIcon />
               <span>
                 {filterState === 'removido_myp'
                   ? 'Vendas no MYP não removem estoque da sua loja Itacaré automaticamente. Use "Pausar" abaixo para tirar da vitrine as cartas que já vendeu lá.'
-                  : 'Alterações de preço ou estoque no MYP não sobrescrevem sua loja Itacaré automaticamente. Revise abaixo e clique em "Aplicar" só no que quiser atualizar.'}
+                  : filterState === 'baixar_myp'
+                    ? 'Estas cartas já venderam ou foram pausadas na sua loja do Itacaré, mas ainda aparecem com estoque no MYP. Remova/baixe lá no MYP e depois clique em "Sincronizar novamente".'
+                    : 'Alterações de preço ou estoque no MYP não sobrescrevem sua loja Itacaré automaticamente. Revise abaixo e clique em "Aplicar" só no que quiser atualizar.'}
               </span>
             </div>
           )}
@@ -871,11 +910,12 @@ export default function MypStoreImportPanel({
           <div className="myp-state-tabs" role="tablist" aria-label="Filtrar arquivo por status">
             {(
               [
-                { id: 'arquivado', label: 'Novas (a publicar)', count: summary.arquivado },
-                { id: 'alterado', label: 'Alteradas no MYP', count: summary.alterado },
-                { id: 'removido_myp', label: 'Sumiram do MYP', count: summary.removido_myp },
-                { id: 'publicado', label: 'Já na loja Itacaré', count: summary.publicado },
-                { id: 'all', label: 'Todas', count: summary.total },
+                { id: 'arquivado', label: 'Novas (a publicar)', count: summary.arquivado, styleId: 'arquivado' },
+                { id: 'alterado', label: 'Alteradas no MYP', count: summary.alterado, styleId: 'alterado' },
+                { id: 'removido_myp', label: 'Sumiram do MYP', count: summary.removido_myp, styleId: 'removido_myp' },
+                { id: 'baixar_myp', label: 'Baixar no MYP', count: summary.baixarMyp ?? 0, styleId: 'alterado' },
+                { id: 'publicado', label: 'Já na loja Itacaré', count: summary.publicado, styleId: 'publicado' },
+                { id: 'all', label: 'Todas', count: summary.total, styleId: 'all' },
               ] as const
             ).map((tab) => (
               <button
@@ -883,7 +923,7 @@ export default function MypStoreImportPanel({
                 type="button"
                 role="tab"
                 aria-selected={filterState === tab.id}
-                className={`myp-state-tab ${filterState === tab.id ? 'is-active' : ''} myp-state-tab-${tab.id}`}
+                className={`myp-state-tab ${filterState === tab.id ? 'is-active' : ''} myp-state-tab-${tab.styleId}`}
                 onClick={() => {
                   setFilterState(tab.id);
                   setPage(1);
@@ -926,7 +966,7 @@ export default function MypStoreImportPanel({
               )}
             </div>
 
-            {filterState !== 'removido_myp' && filterState !== 'publicado' && (
+            {filterState !== 'removido_myp' && filterState !== 'publicado' && filterState !== 'baixar_myp' && (
               <div className="myp-price-tools">
                 <div className="myp-price-label-row">
                   <span className="myp-price-label">
@@ -1017,7 +1057,7 @@ export default function MypStoreImportPanel({
             </label>
 
             <div className="myp-action-buttons">
-              {eligibleSelectedIds.length > 0 && filterState !== 'removido_myp' && filterState !== 'publicado' && (
+              {eligibleSelectedIds.length > 0 && filterState !== 'removido_myp' && filterState !== 'publicado' && filterState !== 'baixar_myp' && (
                 <button
                   type="button"
                   className="btn btn-blue btn-sm"
@@ -1106,7 +1146,9 @@ export default function MypStoreImportPanel({
                       ? 'Nenhuma alteração de preço ou estoque detectada no último sync.'
                       : filterState === 'removido_myp'
                         ? 'Nenhuma carta publicada sumiu do MYP.'
-                        : 'Nenhuma carta nesta aba.'}
+                        : filterState === 'baixar_myp'
+                          ? 'Tudo em dia! Nenhuma carta vendida/pausada no Itacaré está sobrando no MYP.'
+                          : 'Nenhuma carta nesta aba.'}
               </p>
             </div>
           ) : (

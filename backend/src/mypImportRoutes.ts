@@ -208,14 +208,63 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
     if (!seller) return res.status(404).json({ message: 'Cadastre sua loja antes.' });
 
     const q = req.query as Record<string, string | undefined>;
-    const syncState = q.syncState && (MYP_SYNC_STATES as readonly string[]).includes(q.syncState) ? q.syncState : undefined;
+    const isBaixarMypTab = q.syncState === 'baixar_myp';
+    const syncState = !isBaixarMypTab && q.syncState && (MYP_SYNC_STATES as readonly string[]).includes(q.syncState)
+      ? q.syncState
+      : undefined;
     const game = q.game && (GAME_IDS as readonly string[]).includes(q.game) ? q.game : undefined;
     const search = (q.q || '').trim();
     const page = Math.max(1, Number.parseInt(q.page || '1', 10) || 1);
     const limit = Math.min(100, Math.max(1, Number.parseInt(q.limit || '50', 10) || 50));
 
+    // Identifica cartas publicadas que ainda estão no MYP, mas já venderam (total/parcial) ou foram
+    // pausadas/zeradas na loja Itacaré — lista exata do que falta o vendedor dar baixa lá no MYP.
+    const publishedMeta = await MypArchivedItem.find(
+      { seller: seller._id, syncState: 'publicado', publishedProductId: { $ne: null } },
+      '_id publishedProductId mypStock',
+    ).lean();
+
+    const allPubIds = publishedMeta
+      .map((it) => it.publishedProductId)
+      .filter((id): id is NonNullable<typeof id> => Boolean(id));
+
+    const liveById = new Map<string, { stock: number; status: string; soldCount: number; price: number }>();
+    if (allPubIds.length > 0) {
+      const liveDocs = await Product.find(
+        { _id: { $in: allPubIds }, seller: seller._id },
+        '_id stock status soldCount price',
+      ).lean();
+      for (const p of liveDocs) {
+        liveById.set(String(p._id), {
+          stock: Number(p.stock ?? 0),
+          status: p.status || 'ativo',
+          soldCount: Number(p.soldCount ?? 0),
+          price: Number(p.price ?? 0),
+        });
+      }
+    }
+
+    const baixarMypIds: mongoose.Types.ObjectId[] = [];
+    for (const meta of publishedMeta) {
+      const pubId = meta.publishedProductId ? String(meta.publishedProductId) : null;
+      const live = pubId ? liveById.get(pubId) : undefined;
+      const mypStock = Number(meta.mypStock ?? 0);
+      const needsMypDeduction =
+        !live ||
+        live.status !== 'ativo' ||
+        live.stock === 0 ||
+        (live.soldCount > 0 && mypStock > live.stock);
+      if (needsMypDeduction) {
+        baixarMypIds.push(meta._id as mongoose.Types.ObjectId);
+      }
+    }
+
     const filter: Record<string, unknown> = { seller: seller._id };
-    if (syncState) filter.syncState = syncState;
+    if (isBaixarMypTab) {
+      filter._id = { $in: baixarMypIds };
+    } else if (syncState) {
+      filter.syncState = syncState;
+    }
     if (game) filter.game = game;
     if (search) {
       const rx = new RegExp(escapeRegex(search), 'i');
@@ -256,14 +305,16 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
       }
     }
 
-    // Enriquece itens vinculados com o estado real na loja Itacaré (ex.: já vendida aqui com estoque 0)
-    const pubIds = items
+    // Garante dados ao vivo também para itens de outras abas (ex.: 'alterado', 'removido_myp')
+    const missingPubIds = items
       .map((it) => it.publishedProductId)
-      .filter((id): id is NonNullable<typeof id> => Boolean(id));
-    const liveById = new Map<string, { stock: number; status: string; soldCount: number; price: number }>();
-    if (pubIds.length > 0) {
-      const liveDocs = await Product.find({ _id: { $in: pubIds }, seller: seller._id }, '_id stock status soldCount price').lean();
-      for (const p of liveDocs) {
+      .filter((id): id is NonNullable<typeof id> => Boolean(id) && !liveById.has(String(id)));
+    if (missingPubIds.length > 0) {
+      const extraDocs = await Product.find(
+        { _id: { $in: missingPubIds }, seller: seller._id },
+        '_id stock status soldCount price',
+      ).lean();
+      for (const p of extraDocs) {
         liveById.set(String(p._id), {
           stock: Number(p.stock ?? 0),
           status: p.status || 'ativo',
@@ -284,12 +335,13 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
               publishedStock: live.stock,
               publishedPrice: live.price,
               soldOutInStore: live.stock === 0 && live.soldCount > 0,
+              inactiveInStore: (live.status !== 'ativo' || live.stock === 0) && live.soldCount === 0,
               soldPendingMypQty:
                 live.soldCount > 0 && Number(doc.mypStock ?? 0) > live.stock
                   ? Math.max(0, Number(doc.mypStock ?? 0) - live.stock)
                   : 0,
             }
-          : { soldOutInStore: false, soldPendingMypQty: 0 }),
+          : { soldOutInStore: false, inactiveInStore: false, soldPendingMypQty: 0 }),
       };
     });
 
@@ -303,6 +355,7 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
         total,
         totalOnMyp,
         inStore,
+        baixarMyp: baixarMypIds.length,
         arquivado: counts.arquivado,
         publicado: counts.publicado,
         alterado: counts.alterado,
