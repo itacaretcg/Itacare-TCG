@@ -39,6 +39,12 @@ import {
   releaseOverdueOrders,
   resolveSellerCommission,
 } from './commission.js';
+import {
+  deductOrderStockIfNeeded,
+  restoreOrderStockIfDeducted,
+  stockRestorePipeline,
+  stockSalePipeline,
+} from './orderStock.js';
 import { config } from './config.js';
 import { buildOffersFilter } from './offersFilter.js';
 import { groupEditionsByNormalizedSetName } from './sellerEditions.js';
@@ -1364,33 +1370,7 @@ app.delete(
   }),
 );
 
-// Baixa `qty` do estoque e credita em soldCount; se o estoque zerar, desativa o anúncio
-// (GET /api/products só lista status 'ativo' — assim o produto some do catálogo sozinho
-// em vez de ficar "esgotado" esperando alguém notar e pausar manualmente).
-const stockSalePipeline = (qty: number) => [
-  {
-    $set: {
-      status: { $cond: [{ $and: [{ $eq: ['$stock', qty] }, { $eq: ['$status', 'ativo'] }] }, 'inativo', '$status'] },
-      stock: { $subtract: ['$stock', qty] },
-      soldCount: { $add: ['$soldCount', qty] },
-    },
-  },
-];
-
-// Devolve `qty` ao estoque (pedido cancelado/estornado/revertido); só reativa automaticamente
-// quando o estoque tinha zerado por venda — nunca reativa um 'inativo' que já estava com
-// estoque positivo (pausado de propósito pelo vendedor/admin por outro motivo).
-const stockRestorePipeline = (qty: number) => [
-  {
-    $set: {
-      status: { $cond: [{ $and: [{ $eq: ['$stock', 0] }, { $eq: ['$status', 'inativo'] }] }, 'ativo', '$status'] },
-      stock: { $add: ['$stock', qty] },
-      soldCount: { $subtract: ['$soldCount', qty] },
-    },
-  },
-];
-
-// Mesma regra das pipelines acima, mas pra edição manual direta do campo estoque (painel do
+// Mesma regra das pipelines de orderStock.ts, mas pra edição manual direta do campo estoque (painel do
 // vendedor/admin): zerar desativa, repor a partir de zero reativa — nunca derruba um
 // 'inativo' que o próprio vendedor/admin já tinha escolhido com estoque positivo.
 function syncStatusWithStockEdit(doc: { stock: number; status: string }, previousStock: number) {
@@ -1398,18 +1378,16 @@ function syncStatusWithStockEdit(doc: { stock: number; status: string }, previou
   else if (doc.stock > 0 && previousStock === 0 && doc.status === 'inativo') doc.status = 'ativo';
 }
 
-// Sentinela de retirada na loja: "retirada" com Pix pessoal não tem confirmação automática, então
-// só cancela pedidos abandonados após 24h (mesmo prazo do Mercado Pago) — e NUNCA cancela se o
-// comprador já clicou em "Já paguei, avisar vendedor" (`buyerMarkedPaidAt`).
+// Sentinela de pedidos pendentes sem confirmação de pagamento (24h).
+// Como o estoque NÃO é mais travado na criação do pedido (só após confirmação do pagamento),
+// pedidos abandonados não prendem cartas na vitrine — este job só limpa pedidos esquecidos.
 const PICKUP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
-
-// Pedido com entrega pago pelo Mercado Pago: sem isso ficava "pendente" pra sempre se o comprador
-// desistisse — prendendo estoque e o uso do cupom (limite por pessoa conta pedido não cancelado).
 const MP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
+const DIRECT_PIX_ABANDON_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
-/** Cancela um pedido não pago: devolve estoque (e, por consequência, o uso do cupom) e avisa o comprador. */
+/** Cancela um pedido não pago: devolve estoque (somente se já havia sido baixado) e avisa o comprador. */
 async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
-  await Promise.all(order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })));
+  await restoreOrderStockIfDeducted(order);
   order.status = 'cancelado';
   for (const g of order.paymentGroups) if (g.status === 'pendente') g.status = 'falhou';
   await order.save();
@@ -1417,7 +1395,7 @@ async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
     void notify(order.buyer, {
       icon: '⏰',
       title: 'Pedido cancelado por falta de pagamento',
-      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em ${deadlineLabel}. Os produtos voltaram para a vitrine.`,
+      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em ${deadlineLabel}.`,
       link: `/pedido/${order._id}`,
     });
     const buyer = await User.findById(order.buyer, 'name email');
@@ -1429,6 +1407,33 @@ async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
       });
     }
   }
+}
+
+/**
+ * Limpa pedidos Pix direto abandonados após 24h SOMENTE quando o comprador nunca clicou em
+ * "Já fiz o Pix" (`buyerMarkedPaidAt` vazio). Se o comprador avisou que pagou, nunca cancela
+ * sozinho — fica aguardando a conferência e confirmação do vendedor.
+ */
+async function cancelAbandonedDirectPixOrders(): Promise<number> {
+  const cutoff = new Date(Date.now() - DIRECT_PIX_ABANDON_DEADLINE_MS);
+  const orders = await Order.find({
+    status: 'pendente',
+    createdAt: { $lte: cutoff },
+    channel: { $ne: 'manual' },
+    'items.isAuction': { $ne: true },
+  });
+  let cancelled = 0;
+  for (const order of orders) {
+    if (
+      order.paymentGroups.length === 0 ||
+      order.paymentGroups.some((g) => g.method !== 'pix_direto' || g.status === 'pago' || Boolean(g.buyerMarkedPaidAt))
+    ) {
+      continue;
+    }
+    await cancelUnpaidOrder(order, '24 horas');
+    cancelled++;
+  }
+  return cancelled;
 }
 
 async function cancelUnpaidPickupOrders(): Promise<number> {
@@ -1500,6 +1505,11 @@ function schedulePickupPaymentDeadline() {
         if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Mercado Pago cancelado(s) por falta de pagamento em 24h.`);
       })
       .catch((err) => console.error('[orders] falha ao cancelar pedidos Mercado Pago sem pagamento:', err.message ?? err));
+    cancelAbandonedDirectPixOrders()
+      .then((cancelled) => {
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Pix direto abandonado(s) sem aviso de pagamento em 24h.`);
+      })
+      .catch((err) => console.error('[orders] falha ao limpar pedidos Pix direto abandonados:', err.message ?? err));
   };
   run();
   setInterval(run, 5 * 60 * 1000);
@@ -1612,34 +1622,30 @@ app.post(
     const merged = new Map<string, number>();
     for (const it of parsed.data.items) merged.set(it.productId, (merged.get(it.productId) ?? 0) + it.qty);
 
-    const decremented: { id: string; qty: number }[] = [];
     const resolvedItems: {
       product: string; name: string; price: number; qty: number; category: Category; seller: string; sellerName: string;
       sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string; sellerPixKeyType: PixKeyType;
       cardNumber: string; setName: string; imageUrl: string; imageZoomUrl: string; game: string; rarity: string; condition: string;
     }[] = [];
 
+    // Trava de vitrine: no checkout apenas validamos disponibilidade — o estoque SÓ é baixado
+    // quando o pagamento for realmente confirmado (vendedor confirma Pix direto ou webhook MP).
+    // Assim quem monta carrinho e não paga nunca trava a carta na vitrine.
     for (const [productId, qty] of merged) {
-      const updated = await Product.findOneAndUpdate(
-        { _id: productId, status: 'ativo', stock: { $gte: qty } },
-        stockSalePipeline(qty),
-        { returnDocument: 'after', updatePipeline: true },
-      ).populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
-      if (!updated) {
-        // Desfaz o que já foi debitado antes de falhar, para não perder estoque de graça.
-        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
+      const prod = await Product.findOne({ _id: productId, status: 'ativo', stock: { $gte: qty } })
+        .populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
+      if (!prod) {
         const failed = await Product.findById(productId);
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
-      decremented.push({ id: String(updated._id), qty });
-      const seller = updated.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType };
+      const seller = prod.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
-        product: String(updated._id),
-        name: updated.name,
-        price: updated.price,
+        product: String(prod._id),
+        name: prod.name,
+        price: prod.price,
         qty,
-        category: updated.category,
+        category: prod.category,
         seller: String(seller._id),
         sellerName: seller.name,
         sellerEmail: seller.email,
@@ -1648,13 +1654,13 @@ app.post(
         sellerIsOfficial: seller.isOfficial,
         sellerPixKey: seller.pixKey,
         sellerPixKeyType: seller.pixKeyType ?? 'random',
-        cardNumber: updated.cardNumber || '',
-        setName: updated.setName || '',
-        imageUrl: updated.imageUrl || '',
-        imageZoomUrl: updated.imageZoomUrl || updated.imageUrl || '',
-        game: updated.game || 'pokemon',
-        rarity: updated.rarity || '',
-        condition: updated.condition || '',
+        cardNumber: prod.cardNumber || '',
+        setName: prod.setName || '',
+        imageUrl: prod.imageUrl || '',
+        imageZoomUrl: prod.imageZoomUrl || prod.imageUrl || '',
+        game: prod.game || 'pokemon',
+        rarity: prod.rarity || '',
+        condition: prod.condition || '',
       });
     }
 
@@ -1722,10 +1728,7 @@ app.post(
     let couponCode = '';
     let couponDiscount = 0;
     if (parsed.data.couponCode) {
-      const rejectCoupon = async (message: string) => {
-        await Promise.all(decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })));
-        return res.status(400).json({ message });
-      };
+      const rejectCoupon = (message: string) => res.status(400).json({ message });
       const check = await checkCoupon(parsed.data.couponCode, req.currentUser!._id, round2(subtotal));
       if (!check.ok) return rejectCoupon(check.message);
       const officialIdx = groupsRaw.flatMap((g, i) => (g.info.isOfficial ? [i] : []));
@@ -1759,6 +1762,7 @@ app.post(
       paymentGroups,
       couponCode,
       couponDiscount,
+      stockDeducted: false,
     });
 
     // O saldo "a liberar" só é creditado quando o Mercado Pago confirmar o pagamento de verdade
@@ -1954,32 +1958,26 @@ app.patch(
     if (group.status === 'pago') return res.status(400).json({ message: 'Esse pagamento já foi confirmado' });
 
     const wasCancelled = order.status === 'cancelado';
-    // Se o pedido havia sido cancelado pelo prazo automático antes de o vendedor conferir o banco,
-    // reativa atomicamente descontando o estoque de volta (se ainda disponível).
+    if (!wasCancelled && group.status !== 'pendente') {
+      return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
+    }
+
+    // Baixa o estoque na vitrine agora (no momento em que o vendedor confirma o Pix recebido)
+    // tanto para pedidos novos (`stockDeducted === false`) quanto para pedidos cancelados reativados.
     if (wasCancelled) {
-      const decremented: { id: unknown; qty: number }[] = [];
-      for (const it of order.items) {
-        const updated = await Product.findOneAndUpdate(
-          { _id: it.product, stock: { $gte: it.qty } },
-          stockSalePipeline(it.qty),
-          { returnDocument: 'after', updatePipeline: true },
-        );
-        if (!updated) {
-          await Promise.all(
-            decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })),
-          );
-          return res.status(409).json({
-            message: `Não foi possível reativar: "${it.name}" não tem mais estoque suficiente.`,
-          });
-        }
-        decremented.push({ id: it.product, qty: it.qty });
-      }
+      order.stockDeducted = false;
+    }
+    const stockRes = await deductOrderStockIfNeeded(order);
+    if (!stockRes.ok) {
+      return res.status(409).json({
+        message: `Não foi possível confirmar: "${stockRes.failedName}" não tem mais estoque suficiente na vitrine.`,
+      });
+    }
+    if (wasCancelled) {
       for (const g of order.paymentGroups) {
         if (g.status === 'falhou') g.status = 'pendente';
       }
       order.status = 'pendente';
-    } else if (group.status !== 'pendente') {
-      return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
     }
 
     group.status = 'pago';
@@ -2640,6 +2638,17 @@ app.patch(
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
     const wasDelivered = order.status === 'entregue';
+    const wasCancelled = order.status === 'cancelado';
+    if (status.data === 'cancelado' && !wasCancelled) {
+      await restoreOrderStockIfDeducted(order);
+    } else if (status.data !== 'pendente' && status.data !== 'cancelado' && order.stockDeducted === false) {
+      const stockRes = await deductOrderStockIfNeeded(order);
+      if (!stockRes.ok) {
+        return res.status(409).json({
+          message: `Não foi possível avançar o pedido: "${stockRes.failedName}" não tem mais estoque suficiente.`,
+        });
+      }
+    }
     order.status = status.data;
     await order.save();
     // "released" por grupo garante que isso é seguro mesmo se o PATCH repetir — só processa de
@@ -2890,9 +2899,7 @@ async function reverseAndDeleteOrder(order: OrderDoc) {
     await Review.deleteMany({ order: order._id });
     for (const sellerId of new Set(reviews.map((r) => String(r.seller)))) await recomputeSellerRating(sellerId);
   }
-  await Promise.all(
-    order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })),
-  );
+  await restoreOrderStockIfDeducted(order);
   await order.deleteOne();
 }
 

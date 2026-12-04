@@ -301,6 +301,9 @@ const orderSchema = new Schema(
     // Snapshot do cupom (por código, não ref) — excluir o cupom depois não mexe no histórico.
     couponCode: { type: String, default: '', trim: true, uppercase: true },
     couponDiscount: { type: Number, default: 0, min: 0 },
+    // true = estoque já baixado na vitrine (pedidos antigos, vendas manuais, leilões e pedidos
+    // já pagos). false = pedido online aguardando confirmação de pagamento sem travar a vitrine.
+    stockDeducted: { type: Boolean, default: true },
   },
   { timestamps: true, toJSON },
 );

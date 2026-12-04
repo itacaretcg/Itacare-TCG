@@ -420,13 +420,17 @@ function SalesPanel({
                     <div className="seller-order-actions">
                       {canConfirmPix && (
                         <>
-                          {o.group.buyerMarkedPaidAt && <span className="pill order-entregue">Comprador avisou que pagou</span>}
+                          {o.group.buyerMarkedPaidAt ? (
+                            <span className="pill order-entregue">Comprador avisou que pagou</span>
+                          ) : (
+                            <span className="pill pendente">Aguardando Pix · estoque livre na vitrine</span>
+                          )}
                           <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
                             {busyId === o.id
                               ? 'Confirmando...'
                               : o.status === 'cancelado'
                                 ? 'Confirmar Pix e reativar pedido'
-                                : 'Marcar Pix como recebido'}
+                                : 'Confirmar Pix e reservar pedido'}
                           </button>
                         </>
                       )}

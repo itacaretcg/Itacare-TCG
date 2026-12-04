@@ -6,6 +6,7 @@ import { Order, Seller, User } from './models.js';
 import { createOfficialPreference, createPixPayment, fetchPayment, mpEnabled } from './mercadopago.js';
 import { notify } from './notify.js';
 import { maybeConfirmOrder, releasePaymentGroupCommission } from './commission.js';
+import { deductOrderStockIfNeeded } from './orderStock.js';
 import { mails } from './mail.js';
 import { notifyDev } from './devAlert.js';
 
@@ -139,6 +140,7 @@ paymentsRouter.post(
       if (!order || !group || group.status === 'pago') return res.json({ ok: true });
 
       if (payment.status === 'approved') {
+        const stockRes = await deductOrderStockIfNeeded(order);
         group.status = 'pago';
         group.mpPaymentId = payment.id;
         group.paidAt = new Date();
@@ -151,6 +153,12 @@ paymentsRouter.post(
         if (order.status === 'entregue') await releasePaymentGroupCommission(order, group);
         maybeConfirmOrder(order);
         await order.save();
+        if (!stockRes.ok) {
+          console.error(`[payments] Pagamento ${payment.id} aprovado mas sem estoque para "${stockRes.failedName}" no pedido ${order._id}`);
+          void notifyDev(
+            `<b>⚠️ Pagamento aprovado sem estoque suficiente</b>\nPedido #${String(order._id).slice(-6).toUpperCase()} — ${group.sellerName} — R$ ${group.amount.toFixed(2)}\nItem esgotado: ${stockRes.failedName}\nPagamento MP ${payment.id}. Conferir ou estornar.`,
+          );
+        }
         // Dinheiro caiu num pedido já cancelado (estoque já devolvido à vitrine): precisa de
         // decisão humana — separar o produto se ainda houver, ou estornar pelo painel do MP.
         if (order.status === 'cancelado') {
