@@ -284,8 +284,12 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
               publishedStock: live.stock,
               publishedPrice: live.price,
               soldOutInStore: live.stock === 0 && live.soldCount > 0,
+              soldPendingMypQty:
+                live.soldCount > 0 && Number(doc.mypStock ?? 0) > live.stock
+                  ? Math.max(0, Number(doc.mypStock ?? 0) - live.stock)
+                  : 0,
             }
-          : { soldOutInStore: false }),
+          : { soldOutInStore: false, soldPendingMypQty: 0 }),
       };
     });
 

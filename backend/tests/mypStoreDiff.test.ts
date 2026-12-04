@@ -390,6 +390,132 @@ describe('computeArchiveDiff (reconciliação inteligente)', () => {
     assert.deepEqual(plan.toMarkRemovedIds, ['doc-still-active']);
     assert.equal(plan.counts.removidas, 1);
   });
+
+  it('não gera falso "+X novas" em Alteradas no MYP quando houve venda parcial no Itacaré ainda não baixada no MYP', () => {
+    // Tinha 2 no MYP e 2 no Itacaré; vendeu 1 no Itacaré (stock=1, soldCount=1), MYP ainda mostra 2
+    const storeProducts: ExistingStoreProduct[] = [
+      {
+        id: 'prod-partial',
+        mypStockKey: '8001',
+        game: 'pokemon',
+        name: 'Gengar ex',
+        catalogRef: 'card:myp:gengar__8001',
+        cardNumber: '104/162',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        price: 25,
+        stock: 1,
+        soldCount: 1,
+        status: 'ativo',
+      },
+    ];
+
+    const scanned = [
+      makeScanned({
+        mypStockKey: '8001',
+        name: 'Gengar ex',
+        catalogRef: 'card:myp:gengar__8001',
+        cardNumber: '104/162',
+        mypPrice: 25,
+        mypStock: 2,
+      }),
+    ];
+
+    // Caso 1: recém-vinculado (sem prev no arquivo)
+    const planFresh = computeArchiveDiff([], scanned, { allowEmptyRemoval: false, storeProducts });
+    assert.equal(planFresh.toInsert[0]?.syncState, 'publicado');
+    assert.equal(planFresh.counts.alteradas, 0);
+    assert.equal(planFresh.counts.newStockUnits, 0);
+
+    // Caso 2: já existente no arquivo com prev.mypStock = 2
+    const existing = [
+      makeExisting({
+        id: 'doc-8001',
+        mypStockKey: '8001',
+        mypPrice: 25,
+        mypStock: 2,
+        customPrice: 25,
+        customStock: 1,
+        syncState: 'publicado',
+        publishedProductId: 'prod-partial',
+        publishedPrice: 25,
+        publishedStock: 1,
+        publishedStatus: 'ativo',
+        publishedSoldCount: 1,
+      }),
+    ];
+    const planUpdate = computeArchiveDiff(existing, scanned, { allowEmptyRemoval: false, storeProducts });
+    assert.equal(planUpdate.toUpdate[0]?.syncState, 'publicado');
+    assert.equal(planUpdate.counts.alteradas, 0);
+    assert.equal(planUpdate.counts.newStockUnits, 0);
+  });
+
+  it('detecta em Sumiram do MYP cartas ativas de origem MYP na loja Itacaré que sumiram do MYP mesmo sem registro prévio no arquivo', () => {
+    const storeProducts: ExistingStoreProduct[] = [
+      // Carta ativa que veio do MYP (tem mypStockKey) mas sumiu do MYP (vendida lá)
+      {
+        id: 'prod-gone-myp',
+        mypStockKey: '9001',
+        game: 'pokemon',
+        name: 'Lugias V',
+        catalogRef: 'card:myp:lugia__9001',
+        cardNumber: '138/195',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        imageUrl: 'https://img.mypcards.com/lugia.jpg',
+        price: 40,
+        stock: 1,
+        soldCount: 0,
+        status: 'ativo',
+      },
+      // Carta cadastrada manualmente na loja Itacaré (sem mypStockKey e sem card:myp:) => NÃO pode virar removido_myp
+      {
+        id: 'prod-manual',
+        mypStockKey: null,
+        game: 'pokemon',
+        name: 'Carta Manual',
+        catalogRef: 'card:tcgdex:swsh1-1',
+        cardNumber: '001/202',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        imageUrl: 'https://example.com/manual.jpg',
+        price: 10,
+        stock: 1,
+        soldCount: 0,
+        status: 'ativo',
+      },
+      // Carta já pausada no Itacaré (inativo, stock 0) => NÃO pode virar removido_myp
+      {
+        id: 'prod-already-paused',
+        mypStockKey: '9002',
+        game: 'pokemon',
+        name: 'Carta Pausada',
+        catalogRef: 'card:myp:paused__9002',
+        cardNumber: '010/100',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        imageUrl: 'https://img.mypcards.com/paused.jpg',
+        price: 10,
+        stock: 0,
+        soldCount: 0,
+        status: 'inativo',
+      },
+    ];
+
+    const scanned = [makeScanned({ mypStockKey: '9999', name: 'Outra Carta' })];
+
+    const plan = computeArchiveDiff([], scanned, { allowEmptyRemoval: false, storeProducts });
+
+    const removed = plan.toInsert.filter((i) => i.syncState === 'removido_myp');
+    assert.equal(removed.length, 1);
+    assert.equal(removed[0]?.publishedProductId, 'prod-gone-myp');
+    assert.equal(removed[0]?.item.mypStockKey, '9001');
+    assert.equal(plan.counts.removidas, 1);
+  });
 });
 
 describe('anti-SSRF em redirects (Important #1)', () => {

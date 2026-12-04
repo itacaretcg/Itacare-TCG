@@ -575,6 +575,7 @@ export interface MypArchivedItem {
   publishedPrice: number | null;
   publishedStock: number | null;
   soldOutInStore?: boolean;
+  soldPendingMypQty?: number;
   lastSeenAt: string;
 }
 

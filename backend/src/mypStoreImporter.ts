@@ -275,6 +275,8 @@ export interface ExistingStoreProduct {
   variant: CardVariant;
   catalogRef: string;
   mypStockKey?: string | null;
+  imageUrl?: string;
+  imageZoomUrl?: string;
   price: number;
   stock: number;
   status: string;
@@ -342,6 +344,27 @@ export interface SyncSummary {
 
 const sameNum = (a: number | null | undefined, b: number) =>
   typeof a === 'number' && Math.abs(a - b) < 0.005;
+
+/**
+ * Detecta quando a diferença (mypStock > storeStock) NÃO é adição de estoque no MYP,
+ * mas sim venda (parcial ou total) no Itacaré que o vendedor ainda não baixou lá no MYP.
+ */
+function isPendingMypDeductionFromItacareSale(params: {
+  storeStock: number;
+  storeSoldCount: number;
+  mypStock: number;
+  prevMypStock?: number;
+}): boolean {
+  const { storeStock, storeSoldCount, mypStock, prevMypStock } = params;
+  if (storeSoldCount <= 0) return false;
+  if (mypStock <= storeStock) return false;
+  if (typeof prevMypStock === 'number' && mypStock <= prevMypStock) return true;
+  return storeStock + storeSoldCount >= mypStock;
+}
+
+function isMypOriginatedProduct(prod: ExistingStoreProduct): boolean {
+  return Boolean(prod.mypStockKey?.trim()) || (prod.catalogRef || '').startsWith('card:myp:');
+}
 
 function normCardText(raw: string): string {
   return (raw || '')
@@ -485,8 +508,12 @@ export function computeArchiveDiff(
           hadMypStockKey: Boolean(matched.mypStockKey),
         });
         counts.jaNaLoja++;
-        const soldOutInItacare = matched.stock === 0 && matched.soldCount > 0;
-        const stockChanged = !soldOutInItacare && matched.stock !== item.mypStock;
+        const pendingMypDeduction = isPendingMypDeductionFromItacareSale({
+          storeStock: matched.stock,
+          storeSoldCount: matched.soldCount,
+          mypStock: item.mypStock,
+        });
+        const stockChanged = !pendingMypDeduction && matched.stock !== item.mypStock;
         if (stockChanged) {
           if (item.mypStock > matched.stock) counts.newStockUnits += item.mypStock - matched.stock;
           toInsert.push({
@@ -563,16 +590,22 @@ export function computeArchiveDiff(
     }
 
     counts.jaNaLoja++;
-    const soldOutInItacare = linkedStock === 0 && linkedSoldCount > 0;
+    const effectiveStoreStock = linkedStock ?? 0;
+    const pendingMypDeduction = isPendingMypDeductionFromItacareSale({
+      storeStock: effectiveStoreStock,
+      storeSoldCount: linkedSoldCount,
+      mypStock: item.mypStock,
+      prevMypStock: prev.mypStock,
+    });
 
-    // Carta já vendida/esgotada no Itacaré (mas ainda visível no MYP porque falta remover lá):
-    // não marca como "alterado" a menos que o estoque NO MYP tenha subido acima do último lido.
-    if (soldOutInItacare && item.mypStock <= prev.mypStock) {
+    // Carta já vendida (total ou parcialmente) no Itacaré, mas ainda com quantidade maior no MYP
+    // porque falta baixar lá: não marca como "alterado" nem inventa "+X novas".
+    if (pendingMypDeduction) {
       toUpdate.push({
         id: prev.id,
         item,
         customPrice: linkedPrice ?? item.mypPrice,
-        customStock: 0,
+        customStock: effectiveStoreStock,
         syncState: 'publicado',
         publishedProductId: linkedProdId,
         publishedPrice: linkedPrice,
@@ -657,6 +690,7 @@ export function computeArchiveDiff(
 
   const toMarkRemovedIds: string[] = [];
   const toDeleteIds: string[] = [];
+  const deletedIdSet = new Set<string>();
 
   if (scanned.length > 0 || options.allowEmptyRemoval) {
     for (const prev of existing) {
@@ -669,12 +703,65 @@ export function computeArchiveDiff(
           (prev.publishedStock ?? 0) === 0;
         if (alreadyPausedInItacare) {
           toDeleteIds.push(prev.id);
+          deletedIdSet.add(prev.id);
         } else {
           toMarkRemovedIds.push(prev.id);
           counts.removidas++;
         }
       } else {
         toDeleteIds.push(prev.id);
+        deletedIdSet.add(prev.id);
+      }
+    }
+
+    // Detecta anúncios ativos na loja do Itacaré que vieram do MYP (possuem mypStockKey ou
+    // catalogRef 'card:myp:'), não apareceram mais no scan do MYP e não tinham registro ativo
+    // em MypArchivedItem (ex.: foram desvinculados ou limpos num sync anterior).
+    if (options.storeProducts && options.storeProducts.length > 0) {
+      const reservedArchiveKeys = new Set<string>(seenKeys);
+      for (const prev of existing) {
+        if (!deletedIdSet.has(prev.id)) reservedArchiveKeys.add(prev.mypStockKey);
+      }
+
+      for (const prod of options.storeProducts) {
+        if (claimedProductIds.has(prod.id)) continue;
+        if (prod.status !== 'ativo' || prod.stock <= 0) continue;
+        if (!isMypOriginatedProduct(prod)) continue;
+
+        claimedProductIds.add(prod.id);
+        const preferredKey = prod.mypStockKey?.trim() || '';
+        const archiveKey = preferredKey && !reservedArchiveKeys.has(preferredKey) ? preferredKey : `orphan:${prod.id}`;
+        reservedArchiveKeys.add(archiveKey);
+
+        toInsert.push({
+          item: {
+            mypStockKey: archiveKey,
+            mypProductId: '',
+            mypCardCode: '',
+            mypUrl: '',
+            game: prod.game,
+            name: prod.name,
+            originalName: prod.name,
+            setName: prod.setName || '',
+            editionCode: '',
+            cardNumber: prod.cardNumber || '',
+            condition: prod.condition,
+            cardLanguage: prod.cardLanguage,
+            variant: prod.variant,
+            imageUrl: prod.imageUrl || 'https://itacaretcg.com.br/placeholder.png',
+            imageZoomUrl: prod.imageZoomUrl || prod.imageUrl || '',
+            catalogRef: prod.catalogRef || '',
+            mypPrice: prod.price,
+            mypStock: 0,
+          },
+          customPrice: prod.price,
+          customStock: 0,
+          syncState: 'removido_myp',
+          publishedProductId: prod.id,
+          publishedPrice: prod.price,
+          publishedStock: prod.stock,
+        });
+        counts.removidas++;
       }
     }
   }
@@ -866,7 +953,7 @@ export async function syncMypStoreToArchive(params: {
       MypArchivedItem.find({ seller: sellerId }).lean(),
       Product.find(
         { seller: sellerId, category: 'single' },
-        '_id name game setName cardNumber condition cardLanguage variant catalogRef mypStockKey price stock status soldCount',
+        '_id name game setName cardNumber condition cardLanguage variant catalogRef mypStockKey imageUrl imageZoomUrl price stock status soldCount',
       ).lean(),
     ]);
 
@@ -881,6 +968,8 @@ export async function syncMypStoreToArchive(params: {
       variant: (p.variant || 'normal') as CardVariant,
       catalogRef: p.catalogRef || '',
       mypStockKey: p.mypStockKey,
+      imageUrl: p.imageUrl || '',
+      imageZoomUrl: p.imageZoomUrl || '',
       price: Number(p.price ?? 0),
       stock: Number(p.stock ?? 0),
       status: p.status || 'ativo',
@@ -978,16 +1067,6 @@ export async function syncMypStoreToArchive(params: {
       });
     }
 
-    if (diff.toDeleteIds.length > 0) {
-      // diff.toDeleteIds contém somente itens sem Product vivo na vitrine (seja nunca publicado ou
-      // cujo Product foi excluído manualmente em Meus anúncios — ver aliveProducts acima).
-      ops.push({
-        deleteMany: {
-          filter: { _id: { $in: diff.toDeleteIds }, seller: sellerId },
-        },
-      });
-    }
-
     // Re-verifica antes de gravar: impede ressurreição se a loja foi desvinculada durante o scan.
     if (signal.aborted) {
       throw new Error('Sincronização cancelada.');
@@ -995,6 +1074,12 @@ export async function syncMypStoreToArchive(params: {
     const stillLinked = await Seller.findOne({ _id: sellerId, mypUsername: normalizedUser }, '_id').lean();
     if (!stillLinked) {
       throw new Error('Vínculo com a loja MYP foi alterado durante a sincronização.');
+    }
+
+    // Executa deleções antes dos inserts/updates para evitar colisão de índice único { seller, mypStockKey }
+    // quando um item desvinculado removido é recriado como `removido_myp` vinculado ao Product ativo.
+    if (diff.toDeleteIds.length > 0) {
+      await MypArchivedItem.deleteMany({ _id: { $in: diff.toDeleteIds }, seller: sellerId });
     }
 
     if (ops.length > 0) {

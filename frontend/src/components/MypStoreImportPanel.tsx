@@ -222,9 +222,13 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
         <div className="myp-item-title-row">
           <strong className="myp-item-name">{item.name}</strong>
           <span className={`myp-pill ${stateMeta.badgeClass}`}>{stateMeta.label}</span>
-          {item.syncState === 'publicado' && item.soldOutInStore && (
+          {item.syncState === 'publicado' && item.soldOutInStore ? (
             <span className="myp-pill myp-pill-changed">Vendida no Itacaré</span>
-          )}
+          ) : item.syncState === 'publicado' && (item.soldPendingMypQty ?? 0) > 0 ? (
+            <span className="myp-pill myp-pill-changed">
+              Vendeu {item.soldPendingMypQty} un. no Itacaré
+            </span>
+          ) : null}
         </div>
         <div className="myp-item-meta">
           <span className="myp-tag-game">{gameLabel(item.game)}</span>
@@ -254,13 +258,19 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
             )}
           </div>
         )}
-        {item.syncState === 'publicado' && item.soldOutInStore && (
+        {item.syncState === 'publicado' && item.soldOutInStore ? (
           <div className="myp-diff-callout">
             <span>
               Esta carta já esgotou na sua loja do Itacaré (0 un.), mas ainda aparece com <strong>{item.mypStock} un.</strong> no MYP — lembre de remover lá.
             </span>
           </div>
-        )}
+        ) : item.syncState === 'publicado' && (item.soldPendingMypQty ?? 0) > 0 ? (
+          <div className="myp-diff-callout">
+            <span>
+              Você vendeu <strong>{item.soldPendingMypQty} un.</strong> desta carta no Itacaré (restam <strong>{item.publishedStock ?? 0} un.</strong> aqui), mas o MYP ainda mostra <strong>{item.mypStock} un.</strong> — lembre de dar baixa lá.
+            </span>
+          </div>
+        ) : null}
         {item.syncState === 'removido_myp' && (
           <div className="myp-removed-callout">
             Esta carta sumiu da sua loja no MYP (provavelmente vendida lá). O estoque aqui não é baixado sozinho — clique em Pausar para tirar da vitrine.
