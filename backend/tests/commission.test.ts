@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { commissionTierForUnits, isFeeCategory } from '../src/commission.js';
+import { commissionTierForUnits, isFeeCategory, resolveSellerCommission } from '../src/commission.js';
 
 describe('Commission Logic & Tiers', () => {
   it('deve identificar corretamente categorias tarifadas e isentas', () => {
@@ -37,5 +37,25 @@ describe('Commission Logic & Tiers', () => {
     assert.equal(tier250.rate, 0.05);
     assert.equal(tier250.nextTierAt, null);
     assert.equal(tier250.nextRate, null);
+  });
+
+  it('deve respeitar taxa personalizada do admin (0%, promoção 5%) e voltar ao automático quando null', () => {
+    const partner = resolveSellerCommission({ feeUnitsSold: 0, customCommissionRate: 0 });
+    assert.equal(partner.rate, 0);
+    assert.equal(partner.isCustom, true);
+    assert.equal(partner.nextTierAt, null);
+
+    const promo = resolveSellerCommission({ feeUnitsSold: 0, customCommissionRate: 0.05 });
+    assert.equal(promo.rate, 0.05);
+    assert.equal(promo.isCustom, true);
+
+    const fractional = resolveSellerCommission({ feeUnitsSold: 0, customCommissionRate: 0.025 });
+    assert.equal(fractional.rate, 0.025);
+    assert.equal(fractional.isCustom, true);
+
+    const auto = resolveSellerCommission({ feeUnitsSold: 15, customCommissionRate: null });
+    assert.equal(auto.rate, 0.09);
+    assert.equal(auto.isCustom, false);
+    assert.equal(auto.nextTierAt, 25);
   });
 });

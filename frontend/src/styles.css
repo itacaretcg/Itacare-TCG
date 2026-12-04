@@ -650,6 +650,54 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .chip-count { margin-left: 6px; font-size: 0.72rem; opacity: 0.75; }
 .admin-store-select { max-width: 240px; padding-right: 26px; }
 .admin-store-select.on option { background: #fff; color: var(--ink); }
+.admin-commission-promo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #f5f9ff;
+  border: 1px solid #dbe9f8;
+}
+.admin-commission-promo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.admin-commission-promo-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+.admin-commission-promo-field input,
+.admin-seller-commission-edit input {
+  width: 66px;
+  padding: 5px 8px;
+  border: 1px solid #d5e3ee;
+  border-radius: 8px;
+  font: inherit;
+  text-align: center;
+}
+.admin-seller-commission-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.admin-seller-commission-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.admin-seller-commission-edit .table-btn {
+  margin-right: 0;
+}
 .table-actions { white-space: nowrap; }
 .table-btn { border: 1px solid #d5e3ee; background: #fff; color: var(--blue-dark); border-radius: 8px; padding: 3px 10px; font: inherit; font-size: 0.78rem; cursor: pointer; margin-right: 4px; }
 .table-btn:hover { background: #eef6fc; }

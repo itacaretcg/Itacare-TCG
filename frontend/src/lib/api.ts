@@ -502,6 +502,8 @@ export interface AdminSeller {
   products: number;
   isOfficial: boolean;
   commissionRatePercent: number;
+  customCommissionRate?: number | null;
+  isCustomCommission?: boolean;
   logoUrl: string;
 }
 
@@ -647,6 +649,7 @@ export interface ReviewPage {
 
 export interface SellerCommission {
   ratePercent: number;
+  isCustom?: boolean;
   unitsSold: number;
   nextTierAt: number | null;
   nextRatePercent: number | null;
@@ -1548,6 +1551,13 @@ export const api = {
     request<{ labelUrl: string }>(`/admin/orders/${orderId}/payment-groups/${sellerId}/label-url`, { method: 'POST' }),
   setSellerOfficial: (id: string, isOfficial: boolean) =>
     request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ isOfficial }) }),
+  setSellerCommission: (id: string, customCommissionRate: number | null) =>
+    request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ customCommissionRate }) }),
+  bulkSetSellerCommission: (customCommissionRate: number | null) =>
+    request<{ ok: true; updatedCount: number }>('/admin/sellers/commission-bulk', {
+      method: 'PATCH',
+      body: JSON.stringify({ customCommissionRate }),
+    }),
   adminDeleteSeller: (id: string, opts?: { force?: boolean }) =>
     request<{ hasOrders?: boolean; deleted?: boolean }>(`/admin/sellers/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
   adminCommissionLedger: (sellerId?: string) =>

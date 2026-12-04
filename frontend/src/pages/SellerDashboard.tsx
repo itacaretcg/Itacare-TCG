@@ -151,13 +151,20 @@ function CommissionPanel({ seller }: { seller: Seller }) {
 
   if (!info) return null;
   const progressPct = info.nextTierAt ? Math.min(100, (info.unitsSold / info.nextTierAt) * 100) : 100;
+  const rateDisplay = `${Number((info.ratePercent * 100).toFixed(2))}%`;
 
   return (
     <div className="panel">
       <div className="panel-head centered"><h3>Comissão e saldo</h3></div>
       <p className="muted small">Taxa só em produto lacrado e deck — carta avulsa nunca paga comissão.</p>
       <div className="stats">
-        <div className="stat"><span className="stat-head">Sua taxa atual</span><strong>{(info.ratePercent * 100).toFixed(0)}%</strong></div>
+        <div className="stat">
+          <span className="stat-head">Sua taxa atual</span>
+          <strong>{rateDisplay}</strong>
+          {info.isCustom && (
+            <small className="muted">{info.ratePercent === 0 ? 'Parceiro isento' : 'Taxa personalizada'}</small>
+          )}
+        </div>
         <div className="stat"><span className="stat-head">Vendidos (lacrado/deck)</span><strong>{info.unitsSold}</strong></div>
         <div className="stat"><span className="stat-head">A liberar</span><strong>{brl(info.balancePending)}</strong></div>
         <div className="stat"><span className="stat-head">Disponível pra saque</span><strong>{brl(info.balanceAvailable)}</strong></div>

@@ -53,6 +53,9 @@ const sellerSchema = new Schema(
     // Soma vitalícia de unidades de produto lacrado/deck já entregues — é o que define o degrau
     // de comissão atual do vendedor (commissionTierForUnits em commission.ts).
     feeUnitsSold: { type: Number, default: 0, min: 0 },
+    // Taxa personalizada definida pelo admin (0 a 1, ex.: 0.05 = 5%, 0 = isento). null = usa
+    // automaticamente a tabela progressiva por volume (commissionTierForUnits).
+    customCommissionRate: { type: Number, default: null, min: 0, max: 1 },
     // Média/contagem mantidas em cache (recalculadas a cada nova avaliação, ver Review abaixo) —
     // evita reagregar todas as avaliações toda vez que a loja é exibida.
     ratingAvg: { type: Number, default: 0, min: 0, max: 5 },

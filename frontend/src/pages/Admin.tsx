@@ -2137,7 +2137,7 @@ function CommissionLedgerPanel() {
                 <td>{e.productName} <small className="muted">({CATEGORY_LABEL_SHORT[e.category]})</small></td>
                 <td>{e.qty}</td>
                 <td>{brl(e.grossAmount)}</td>
-                <td>{(e.ratePercent * 100).toFixed(0)}%</td>
+                <td>{Number((e.ratePercent * 100).toFixed(2))}%</td>
                 <td>{brl(e.commissionAmount)}</td>
                 <td>{dateBR(e.createdAt)}</td>
               </tr>
@@ -2478,6 +2478,8 @@ function AdminPanel() {
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('todos');
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('todos');
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('todos');
+  const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
+  const [bulkCommissionInput, setBulkCommissionInput] = useState('5');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
@@ -2813,6 +2815,40 @@ function AdminPanel() {
       await api.setSellerOfficial(id, isOfficial);
       setSellers(await api.adminSellers());
     });
+
+  const saveSellerCommission = (s: AdminSeller, customRate: number | null) =>
+    run(async () => {
+      await api.setSellerCommission(s.id, customRate);
+      setCommissionDrafts((prev) => {
+        const next = { ...prev };
+        delete next[s.id];
+        return next;
+      });
+      setSellers(await api.adminSellers());
+      setNotice(
+        customRate === null
+          ? `Comissão de ${s.name} voltou para a tabela automática por volume.`
+          : `Comissão de ${s.name} definida para ${Number((customRate * 100).toFixed(2))}%.`,
+      );
+    });
+
+  const applyBulkCommission = (customRate: number | null) => {
+    const label =
+      customRate === null
+        ? 'restaurar a tabela automática por volume em TODAS as lojas comuns'
+        : `definir ${Number((customRate * 100).toFixed(2))}% de comissão em TODAS as lojas comuns (não-oficiais)`;
+    if (!confirm(`Tem certeza que deseja ${label}?`)) return;
+    void run(async () => {
+      const res = await api.bulkSetSellerCommission(customRate);
+      setCommissionDrafts({});
+      setSellers(await api.adminSellers());
+      setNotice(
+        customRate === null
+          ? `Tabela automática restaurada (${res.updatedCount} loja(s) atualizada(s)).`
+          : `Promoção aplicada: ${Number((customRate * 100).toFixed(2))}% em ${res.updatedCount} loja(s) comum(ns).`,
+      );
+    });
+  };
 
   const performDeleteSeller = async (force = false) => {
     if (!deleteSellerTarget) return;
@@ -3439,30 +3475,122 @@ function AdminPanel() {
                   <h3>Vendedores</h3>
                   {search}
                 </div>
+                <div className="admin-commission-promo">
+                  <span className="muted small">
+                    <strong>Promoção / ajuste global:</strong> defina uma taxa fixa para todas as lojas comuns ou restaure a tabela progressiva (10%→5%).
+                  </span>
+                  <div className="admin-commission-promo-controls">
+                    <label className="admin-commission-promo-field">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        value={bulkCommissionInput}
+                        onChange={(e) => setBulkCommissionInput(e.target.value)}
+                        aria-label="Porcentagem global de comissão"
+                      />
+                      <span>%</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-blue btn-sm"
+                      onClick={() => {
+                        const pct = Number(bulkCommissionInput.replace(',', '.'));
+                        if (!Number.isFinite(pct) || pct < 0 || pct > 100) return setError('Informe uma porcentagem entre 0% e 100%.');
+                        applyBulkCommission(pct / 100);
+                      }}
+                    >
+                      Aplicar em todas
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => applyBulkCommission(0)}
+                      title="Zerar comissão de todas as lojas comuns"
+                    >
+                      Zerar todas (0%)
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => applyBulkCommission(null)}
+                    >
+                      Voltar p/ automático
+                    </button>
+                  </div>
+                </div>
                 <div className="table-wrap">
                   <table>
                     <thead>
-                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Comissão</th><th>Desde</th><th>Loja oficial</th><th /></tr>
+                      <tr><th>Nome</th><th>E-mail</th><th>Cidade</th><th>Anúncios</th><th>Comissão (lacrado/deck)</th><th>Desde</th><th>Loja oficial</th><th /></tr>
                     </thead>
                     <tbody>
-                      {sellersPage.items.map((s) => (
-                        <tr key={s.id}>
-                          <td className="user-cell"><Avatar name={s.name} src={s.logoUrl} size="sm" /><span>{s.name}</span></td>
-                          <td>{s.email}</td>
-                          <td>{s.city}</td>
-                          <td>{s.products}</td>
-                          <td>{s.isOfficial ? '—' : `${(s.commissionRatePercent * 100).toFixed(0)}%`}</td>
-                          <td>{dateBR(s.createdAt)}</td>
-                          <td>
-                            <input type="checkbox" checked={s.isOfficial} aria-label={`Loja oficial: ${s.name}`} onChange={(e) => toggleOfficial(s.id, e.target.checked)} />
-                          </td>
-                          <td>
-                            <button type="button" className="icon-btn" onClick={() => openDeleteSeller(s)} aria-label={`Excluir loja ${s.name}`} title="Excluir loja">
-                              <TrashIcon />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {sellersPage.items.map((s) => {
+                        const currentPctStr = String(Number((s.commissionRatePercent * 100).toFixed(2)));
+                        const draftStr = commissionDrafts[s.id] ?? currentPctStr;
+                        const parsedPct = Number(draftStr.replace(',', '.'));
+                        const validPct = draftStr.trim() !== '' && Number.isFinite(parsedPct) && parsedPct >= 0 && parsedPct <= 100;
+                        const isDirty = draftStr !== currentPctStr;
+                        return (
+                          <tr key={s.id}>
+                            <td className="user-cell"><Avatar name={s.name} src={s.logoUrl} size="sm" /><span>{s.name}</span></td>
+                            <td>{s.email}</td>
+                            <td>{s.city}</td>
+                            <td>{s.products}</td>
+                            <td>
+                              {s.isOfficial ? (
+                                '—'
+                              ) : (
+                                <div className="admin-seller-commission-cell">
+                                  <div className="admin-seller-commission-edit">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={100}
+                                      step="0.5"
+                                      value={draftStr}
+                                      aria-label={`Porcentagem de comissão para ${s.name}`}
+                                      onChange={(e) => setCommissionDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                                    />
+                                    <span>%</span>
+                                    <button
+                                      type="button"
+                                      className="table-btn ok"
+                                      disabled={!validPct || !isDirty}
+                                      onClick={() => saveSellerCommission(s, parsedPct / 100)}
+                                    >
+                                      Salvar
+                                    </button>
+                                    {s.isCustomCommission && (
+                                      <button
+                                        type="button"
+                                        className="table-btn"
+                                        title="Voltar para a tabela automática por volume"
+                                        onClick={() => saveSellerCommission(s, null)}
+                                      >
+                                        Auto
+                                      </button>
+                                    )}
+                                  </div>
+                                  <span className={`pill ${s.isCustomCommission ? 'pendente' : 'ativo'}`}>
+                                    {s.isCustomCommission ? (s.commissionRatePercent === 0 ? 'Parceiro 0%' : 'Personalizada') : 'Automática'}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
+                            <td>{dateBR(s.createdAt)}</td>
+                            <td>
+                              <input type="checkbox" checked={s.isOfficial} aria-label={`Loja oficial: ${s.name}`} onChange={(e) => toggleOfficial(s.id, e.target.checked)} />
+                            </td>
+                            <td>
+                              <button type="button" className="icon-btn" onClick={() => openDeleteSeller(s)} aria-label={`Excluir loja ${s.name}`} title="Excluir loja">
+                                <TrashIcon />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                       {sellersPage.items.length === 0 && <tr><td colSpan={8} className="empty">Nenhum vendedor encontrado.</td></tr>}
                     </tbody>
                   </table>

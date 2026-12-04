@@ -35,6 +35,25 @@ export function commissionTierForUnits(units: number): CommissionTier {
   return { rate: current.rate, unitsForCurrent: current.minUnits, nextTierAt: next?.minUnits ?? null, nextRate: next?.rate ?? null };
 }
 
+export type ResolvedSellerCommission = CommissionTier & { isCustom: boolean };
+
+export function resolveSellerCommission(seller: {
+  feeUnitsSold: number;
+  customCommissionRate?: number | null;
+}): ResolvedSellerCommission {
+  if (typeof seller.customCommissionRate === 'number' && Number.isFinite(seller.customCommissionRate)) {
+    const clamped = Math.min(1, Math.max(0, Math.round(seller.customCommissionRate * 10000) / 10000));
+    return {
+      rate: clamped,
+      isCustom: true,
+      unitsForCurrent: seller.feeUnitsSold,
+      nextTierAt: null,
+      nextRate: null,
+    };
+  }
+  return { ...commissionTierForUnits(seller.feeUnitsSold), isCustom: false };
+}
+
 /**
  * Libera o saldo de UM grupo de pagamento (produto lacrado/deck de vendedor comum), descontando
  * a comissão e gravando o extrato — só quando as duas condições já aconteceram: o Mercado Pago
@@ -55,7 +74,7 @@ export async function releasePaymentGroupCommission(order: OrderDoc, group: Orde
   const feeItems = order.items.filter(
     (it) => String(it.seller) === String(group.seller) && (isFeeCategory(it.category as Category) || Boolean((it as any).isAuction)),
   );
-  const tier = commissionTierForUnits(seller.feeUnitsSold);
+  const tier = resolveSellerCommission(seller);
 
   let totalCommission = 0;
   for (const it of feeItems) {

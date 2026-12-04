@@ -32,12 +32,12 @@ import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
   autoConfirmOverdueDeliveries,
-  commissionTierForUnits,
   isFeeCategory,
   maybeConfirmOrder,
   maybeShipOrder,
   releaseDeliveredOrderGroups,
   releaseOverdueOrders,
+  resolveSellerCommission,
 } from './commission.js';
 import { config } from './config.js';
 import { buildOffersFilter } from './offersFilter.js';
@@ -846,9 +846,10 @@ app.get(
   wrap(async (req, res) => {
     const seller = await ownSeller(req);
     if (!seller) return res.status(404).json({ message: 'Você ainda não tem uma loja' });
-    const tier = commissionTierForUnits(seller.feeUnitsSold);
+    const tier = resolveSellerCommission(seller);
     res.json({
       ratePercent: tier.rate,
+      isCustom: tier.isCustom,
       unitsSold: seller.feeUnitsSold,
       nextTierAt: tier.nextTierAt,
       nextRatePercent: tier.nextRate,
@@ -2281,11 +2282,15 @@ app.get(
     ]);
     const byId = new Map(counts.map((c) => [String(c._id), c.n]));
     res.json(
-      sellers.map((s) => ({
-        ...s.toJSON(),
-        products: byId.get(String(s._id)) ?? 0,
-        commissionRatePercent: commissionTierForUnits(s.feeUnitsSold).rate,
-      })),
+      sellers.map((s) => {
+        const commission = resolveSellerCommission(s);
+        return {
+          ...s.toJSON(),
+          products: byId.get(String(s._id)) ?? 0,
+          commissionRatePercent: commission.rate,
+          isCustomCommission: commission.isCustom,
+        };
+      }),
     );
   }),
 );
@@ -2451,20 +2456,55 @@ app.delete(
   }),
 );
 
+const adminSellerCommissionValue = z.number().min(0).max(1).nullable();
+
+app.patch(
+  '/api/admin/sellers/commission-bulk',
+  wrap(async (req, res) => {
+    const parsed = z.object({ customCommissionRate: adminSellerCommissionValue }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Porcentagem inválida (use 0% a 100%)' });
+    const rate =
+      parsed.data.customCommissionRate === null
+        ? null
+        : Math.round(parsed.data.customCommissionRate * 10000) / 10000;
+    const result = await Seller.updateMany({ isOfficial: { $ne: true } }, { $set: { customCommissionRate: rate } });
+    res.json({ ok: true, updatedCount: result.modifiedCount });
+  }),
+);
+
 app.patch(
   '/api/admin/sellers/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id);
-    const isOfficial = z.boolean().safeParse(req.body?.isOfficial);
-    if (!isOfficial.success) return res.status(400).json({ message: 'Dados inválidos' });
+    const parsed = z
+      .object({
+        isOfficial: z.boolean().optional(),
+        customCommissionRate: adminSellerCommissionValue.optional(),
+      })
+      .refine((v) => v.isOfficial !== undefined || v.customCommissionRate !== undefined, 'Dados inválidos')
+      .safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
     const seller = await Seller.findById(id);
     if (!seller) return res.status(404).json({ message: 'Vendedor não encontrado' });
-    // Só pode existir um vendedor oficial por vez — desliga qualquer outro antes de ligar este.
-    if (isOfficial.data) await Seller.updateMany({ _id: { $ne: id }, isOfficial: true }, { isOfficial: false });
-    seller.isOfficial = isOfficial.data;
+    if (parsed.data.isOfficial !== undefined) {
+      // Só pode existir um vendedor oficial por vez — desliga qualquer outro antes de ligar este.
+      if (parsed.data.isOfficial) await Seller.updateMany({ _id: { $ne: id }, isOfficial: true }, { isOfficial: false });
+      seller.isOfficial = parsed.data.isOfficial;
+    }
+    if (parsed.data.customCommissionRate !== undefined) {
+      seller.customCommissionRate =
+        parsed.data.customCommissionRate === null
+          ? null
+          : Math.round(parsed.data.customCommissionRate * 10000) / 10000;
+    }
     await seller.save();
-    res.json(seller.toJSON());
+    const commission = resolveSellerCommission(seller);
+    res.json({
+      ...seller.toJSON(),
+      commissionRatePercent: commission.rate,
+      isCustomCommission: commission.isCustom,
+    });
   }),
 );
 
