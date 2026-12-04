@@ -54,10 +54,12 @@ export async function createPixPayment(order: {
   payerFirstName: string;
   payerLastName: string;
   payerCpf: string;
+  expirationMinutes?: number;
 }): Promise<{ paymentId: string; qrCode: string; expiresAt: string }> {
   if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
   const payment = new Payment(client);
-  const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  const ttlMinutes = Math.max(15, Math.min(order.expirationMinutes ?? 30, 48 * 60));
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
   const result = await payment.create({
     body: {
       transaction_amount: Math.round(order.amount * 100) / 100,

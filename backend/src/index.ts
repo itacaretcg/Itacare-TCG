@@ -70,7 +70,7 @@ import {
   type Category,
 } from './data.js';
 import { brl, mails } from './mail.js';
-import { CommissionLedgerEntry, Coupon, MypArchivedItem, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
+import { Auction, CommissionLedgerEntry, Coupon, MypArchivedItem, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
 import { onlyDigits } from './cpf.js';
 import { hasOpenOrApprovedPayment, mpEnabled } from './mercadopago.js';
@@ -1984,6 +1984,9 @@ app.patch(
     group.paidAt = new Date();
     maybeConfirmOrder(order);
     await order.save();
+    if (order.items.some((i) => Boolean((i as { isAuction?: boolean }).isAuction))) {
+      await Auction.updateMany({ orderId: order._id }, { $set: { paymentStatus: 'paid' } });
+    }
     if (order.buyer) {
       void notify(order.buyer, {
         icon: '💳',

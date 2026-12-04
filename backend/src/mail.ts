@@ -464,4 +464,62 @@ export const mails = {
       ),
     });
   },
+
+  auctionWon: (
+    buyerEmail: string,
+    buyerName: string,
+    data: {
+      orderId: string;
+      auctionTitle: string;
+      sellerName: string;
+      amount: number;
+      windowHours: number;
+      paymentMethod: 'mercadopago' | 'pix_direto';
+      pixCode?: string;
+      isSecondChance?: boolean;
+    },
+  ) => {
+    const orderUrl = `${config.siteUrl}/pedido/${data.orderId}`;
+    const title = data.isSecondChance ? 'Segunda chance: o lote agora é seu!' : 'Parabéns! Você venceu o leilão!';
+    const subject = data.isSecondChance
+      ? `⚡ Segunda chance no leilão: ${data.auctionTitle} — Itacaré TCG`
+      : `🏆 Você venceu o leilão: ${data.auctionTitle} — Itacaré TCG`;
+    const methodText =
+      data.paymentMethod === 'pix_direto'
+        ? `Pix direto para ${escapeHtml(data.sellerName)}`
+        : 'Pix ou Mercado Pago (Loja Oficial Itacaré TCG)';
+
+    return sendEmail({
+      to: { email: buyerEmail, name: buyerName },
+      subject,
+      html: layout(
+        `Você arrematou "${data.auctionTitle}" por ${brl(data.amount)}. Pague em até ${data.windowHours}h para garantir o lote.`,
+        heading(data.isSecondChance ? '⚡' : '🏆', COLORS.gold, COLORS.orange, title),
+        p(
+          `Olá, ${escapeHtml(buyerName)}! ${
+            data.isSecondChance
+              ? 'O vencedor anterior não concluiu o pagamento a tempo e o lote passou para você como 2º colocado:'
+              : 'Seu lance foi o vencedor do leilão abaixo:'
+          }`,
+        ) +
+          itemsTable([{ name: data.auctionTitle, qty: 1, price: data.amount }], [
+            { label: 'Vendedor', value: escapeHtml(data.sellerName) },
+            { label: 'Forma de pagamento', value: methodText },
+            { label: 'Prazo para pagamento', value: `${data.windowHours} horas` },
+            { label: 'Total a pagar', value: brl(data.amount) },
+          ]) +
+          (data.pixCode
+            ? infoBox(
+                `<strong>📱 Pix Copia e Cola já gerado:</strong><br/><span style="font-family:monospace;font-size:12px;word-break:break-all;">${escapeHtml(data.pixCode)}</span><br/><br/>Você também pode escanear o QR Code direto na página do pedido.`,
+              )
+            : infoBox(
+                `<strong>📱 Pagamento pronto na página do pedido:</strong> clique no botão abaixo para abrir o QR Code Pix e finalizar o pagamento.`,
+              )) +
+          centered(button('Abrir pedido e pagar agora', orderUrl)) +
+          hint(
+            `Conclua o pagamento dentro do prazo de ${data.windowHours}h para evitar cancelamento automático e strike na conta.`,
+          ),
+      ),
+    });
+  },
 };

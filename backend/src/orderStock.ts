@@ -40,6 +40,7 @@ export async function deductOrderStockIfNeeded(
 
   const decremented: { id: unknown; qty: number }[] = [];
   for (const it of order.items) {
+    if ((it as { isAuction?: boolean }).isAuction) continue;
     const updated = await Product.findOneAndUpdate(
       { _id: it.product, stock: { $gte: it.qty } },
       stockSalePipeline(it.qty),
@@ -66,7 +67,9 @@ export async function deductOrderStockIfNeeded(
 export async function restoreOrderStockIfDeducted(order: OrderDoc): Promise<boolean> {
   if (order.stockDeducted === false) return false;
   await Promise.all(
-    order.items.map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })),
+    order.items
+      .filter((it) => !(it as { isAuction?: boolean }).isAuction)
+      .map((it) => Product.updateOne({ _id: it.product }, stockRestorePipeline(it.qty), { updatePipeline: true })),
   );
   order.stockDeducted = false;
   return true;

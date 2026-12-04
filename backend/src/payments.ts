@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type RequestHandler, type Resp
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { limiter, requireAuth } from './auth.js';
-import { Order, Seller, User } from './models.js';
+import { Auction, Order, Seller, User } from './models.js';
 import { createOfficialPreference, createPixPayment, fetchPayment, mpEnabled } from './mercadopago.js';
 import { notify } from './notify.js';
 import { maybeConfirmOrder, releasePaymentGroupCommission } from './commission.js';
@@ -153,6 +153,9 @@ paymentsRouter.post(
         if (order.status === 'entregue') await releasePaymentGroupCommission(order, group);
         maybeConfirmOrder(order);
         await order.save();
+        if (order.items.some((i) => Boolean((i as { isAuction?: boolean }).isAuction))) {
+          await Auction.updateMany({ orderId: order._id }, { $set: { paymentStatus: 'paid' } });
+        }
         if (!stockRes.ok) {
           console.error(`[payments] Pagamento ${payment.id} aprovado mas sem estoque para "${stockRes.failedName}" no pedido ${order._id}`);
           void notifyDev(
