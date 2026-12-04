@@ -136,7 +136,7 @@ export function MypStoreConfigCard({
             <strong>{summary.totalOnMyp ?? (summary.arquivado + summary.publicado + summary.alterado)}</strong> no MYP
           </span>
           <span className="myp-mini-stat myp-mini-stat-ok">
-            <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong> já na loja
+            <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong> ativas no Itacaré
           </span>
           <span className="myp-mini-stat myp-mini-stat-accent">
             <strong>{pendingCount}</strong> para revisar
@@ -870,7 +870,7 @@ export default function MypStoreImportPanel({
                 <ShopIcon /> mypcards.com/{archive.mypUsername}
               </a>
               <span className="muted" style={{ fontSize: '.84rem' }}>
-                No MYP agora: <strong>{summary.totalOnMyp ?? (summary.arquivado + summary.publicado + summary.alterado)}</strong> · Já na loja Itacaré: <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong> · Novas p/ publicar: <strong>{summary.arquivado}</strong> · Última leitura: {formatDateTime(archive.lastSyncedAt)}
+                No MYP agora: <strong>{summary.totalOnMyp ?? (summary.arquivado + summary.publicado + summary.alterado)}</strong> · Ativas no Itacaré: <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong>{(summary.baixarMyp ?? 0) > 0 ? <> · Baixar no MYP: <strong>{summary.baixarMyp}</strong></> : null} · Novas p/ publicar: <strong>{summary.arquivado}</strong> · Última leitura: {formatDateTime(archive.lastSyncedAt)}
               </span>
             </div>
             <div className="myp-archive-top-actions">
@@ -914,7 +914,7 @@ export default function MypStoreImportPanel({
                 { id: 'alterado', label: 'Alteradas no MYP', count: summary.alterado, styleId: 'alterado' },
                 { id: 'removido_myp', label: 'Sumiram do MYP', count: summary.removido_myp, styleId: 'removido_myp' },
                 { id: 'baixar_myp', label: 'Baixar no MYP', count: summary.baixarMyp ?? 0, styleId: 'alterado' },
-                { id: 'publicado', label: 'Já na loja Itacaré', count: summary.publicado, styleId: 'publicado' },
+                { id: 'publicado', label: 'Ativas no Itacaré', count: summary.publicado, styleId: 'publicado' },
                 { id: 'all', label: 'Todas', count: summary.total, styleId: 'all' },
               ] as const
             ).map((tab) => (

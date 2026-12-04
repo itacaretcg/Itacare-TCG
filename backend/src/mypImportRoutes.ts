@@ -245,15 +245,18 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
     }
 
     const baixarMypIds: mongoose.Types.ObjectId[] = [];
+    const inactivePublishedIds: mongoose.Types.ObjectId[] = [];
     for (const meta of publishedMeta) {
       const pubId = meta.publishedProductId ? String(meta.publishedProductId) : null;
       const live = pubId ? liveById.get(pubId) : undefined;
       const mypStock = Number(meta.mypStock ?? 0);
+      const isInactiveInStore = !live || live.status !== 'ativo' || live.stock === 0;
       const needsMypDeduction =
-        !live ||
-        live.status !== 'ativo' ||
-        live.stock === 0 ||
+        isInactiveInStore ||
         (live.soldCount > 0 && mypStock > live.stock);
+      if (isInactiveInStore) {
+        inactivePublishedIds.push(meta._id as mongoose.Types.ObjectId);
+      }
       if (needsMypDeduction) {
         baixarMypIds.push(meta._id as mongoose.Types.ObjectId);
       }
@@ -264,6 +267,11 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
       filter._id = { $in: baixarMypIds };
     } else if (syncState) {
       filter.syncState = syncState;
+      // Aba "Ativas no Itacaré" mostra somente cartas ativas na vitrine (batendo com o Dashboard);
+      // cartas vendidas/pausadas que ainda estão no MYP ficam na aba "Baixar no MYP".
+      if (syncState === 'publicado' && inactivePublishedIds.length > 0) {
+        filter._id = { $nin: inactivePublishedIds };
+      }
     }
     if (game) filter.game = game;
     if (search) {
@@ -346,7 +354,8 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
     });
 
     const totalOnMyp = counts.arquivado + counts.publicado + counts.alterado;
-    const inStore = counts.publicado + counts.alterado;
+    const activePublished = Math.max(0, counts.publicado - inactivePublishedIds.length);
+    const inStore = activePublished + counts.alterado;
 
     res.json({
       mypUsername: seller.mypUsername ?? null,
@@ -357,7 +366,7 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
         inStore,
         baixarMyp: baixarMypIds.length,
         arquivado: counts.arquivado,
-        publicado: counts.publicado,
+        publicado: activePublished,
         alterado: counts.alterado,
         removido_myp: counts.removido_myp,
         totalValue: round2(totalValue),
