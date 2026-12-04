@@ -256,11 +256,49 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
       }
     }
 
+    // Enriquece itens vinculados com o estado real na loja Itacaré (ex.: já vendida aqui com estoque 0)
+    const pubIds = items
+      .map((it) => it.publishedProductId)
+      .filter((id): id is NonNullable<typeof id> => Boolean(id));
+    const liveById = new Map<string, { stock: number; status: string; soldCount: number; price: number }>();
+    if (pubIds.length > 0) {
+      const liveDocs = await Product.find({ _id: { $in: pubIds }, seller: seller._id }, '_id stock status soldCount price').lean();
+      for (const p of liveDocs) {
+        liveById.set(String(p._id), {
+          stock: Number(p.stock ?? 0),
+          status: p.status || 'ativo',
+          soldCount: Number(p.soldCount ?? 0),
+          price: Number(p.price ?? 0),
+        });
+      }
+    }
+
+    const enrichedItems = items.map((doc) => {
+      const json = doc.toJSON() as Record<string, unknown>;
+      const pubId = doc.publishedProductId ? String(doc.publishedProductId) : null;
+      const live = pubId ? liveById.get(pubId) : undefined;
+      return {
+        ...json,
+        ...(live
+          ? {
+              publishedStock: live.stock,
+              publishedPrice: live.price,
+              soldOutInStore: live.stock === 0 && live.soldCount > 0,
+            }
+          : { soldOutInStore: false }),
+      };
+    });
+
+    const totalOnMyp = counts.arquivado + counts.publicado + counts.alterado;
+    const inStore = counts.publicado + counts.alterado;
+
     res.json({
       mypUsername: seller.mypUsername ?? null,
       lastSyncedAt: seller.mypLastSyncedAt ?? null,
       summary: {
         total,
+        totalOnMyp,
+        inStore,
         arquivado: counts.arquivado,
         publicado: counts.publicado,
         alterado: counts.alterado,
@@ -268,7 +306,7 @@ mypImportRouter.get('/archive', requireAuth, async (req, res) => {
         totalValue: round2(totalValue),
         games: gameAgg.map((g) => ({ game: g._id, count: g.count })),
       },
-      items,
+      items: enrichedItems,
       pagination: {
         page,
         limit,

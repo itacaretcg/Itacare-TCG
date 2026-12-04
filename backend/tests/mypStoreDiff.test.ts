@@ -6,6 +6,7 @@ import {
   isAllowedMypUrl,
   parseCurlHttpResponse,
   type ExistingArchiveSnapshot,
+  type ExistingStoreProduct,
 } from '../src/mypStoreImporter.js';
 import type { ParsedMypSingle } from '../src/mypStoreParser.js';
 
@@ -205,6 +206,189 @@ describe('computeArchiveDiff (reconciliação inteligente)', () => {
     assert.deepEqual(plan.toMarkRemovedIds, []);
     assert.deepEqual(plan.toDeleteIds, []);
     assert.equal(plan.counts.removidas, 0);
+  });
+
+  it('reconhece cartas que já existem na loja do Itacaré (por mypStockKey, catalogRef ou nome+número) e só coloca novas em arquivado', () => {
+    const storeProducts: ExistingStoreProduct[] = [
+      {
+        id: 'prod-key',
+        mypStockKey: '5001',
+        game: 'pokemon',
+        name: 'Ogerpon ex',
+        catalogRef: 'card:myp:teal__260318',
+        cardNumber: '012/131',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        price: 18,
+        stock: 2,
+        soldCount: 0,
+        status: 'ativo',
+      },
+      {
+        id: 'prod-ref',
+        mypStockKey: null,
+        game: 'pokemon',
+        name: 'Charizard ex',
+        catalogRef: 'card:myp:charizard__999',
+        cardNumber: '125/197',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'foil',
+        price: 45,
+        stock: 1,
+        soldCount: 0,
+        status: 'ativo',
+      },
+      {
+        id: 'prod-name',
+        mypStockKey: null,
+        game: 'pokemon',
+        name: 'Pikachu',
+        catalogRef: '',
+        cardNumber: '025/165',
+        condition: 'SP',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        price: 5,
+        stock: 1,
+        soldCount: 0,
+        status: 'ativo',
+      },
+    ];
+
+    const scanned = [
+      // Já na loja por mypStockKey com mesmo estoque (preço diferente na vitrine preservado)
+      makeScanned({ mypStockKey: '5001', mypPrice: 20, mypStock: 2 }),
+      // Já na loja por catalogRef, mas estoque subiu no MYP (1 -> 3) => alterado
+      makeScanned({
+        mypStockKey: '5002',
+        name: 'Charizard ex',
+        catalogRef: 'card:myp:charizard__999',
+        cardNumber: '125/197',
+        condition: 'NM',
+        variant: 'foil',
+        mypPrice: 50,
+        mypStock: 3,
+      }),
+      // Já na loja por nome + número + condição + variante (sem mypStockKey nem catalogRef)
+      makeScanned({
+        mypStockKey: '5003',
+        name: 'Pikachu',
+        originalName: 'Pikachu',
+        catalogRef: 'card:myp:pikachu__777',
+        cardNumber: '025/165',
+        condition: 'SP',
+        variant: 'normal',
+        mypPrice: 6,
+        mypStock: 1,
+      }),
+      // Carta genuinamente nova => arquivado
+      makeScanned({
+        mypStockKey: '5004',
+        name: 'Mewtwo ex',
+        originalName: 'Mewtwo ex',
+        catalogRef: 'card:myp:mewtwo__888',
+        cardNumber: '150/165',
+        mypPrice: 30,
+        mypStock: 1,
+      }),
+    ];
+
+    const plan = computeArchiveDiff([], scanned, { allowEmptyRemoval: false, storeProducts });
+
+    const byKey = new Map(plan.toInsert.map((i) => [i.item.mypStockKey, i]));
+    assert.equal(byKey.get('5001')?.syncState, 'publicado');
+    assert.equal(byKey.get('5001')?.publishedProductId, 'prod-key');
+    assert.equal(byKey.get('5001')?.customPrice, 18); // preserva preço da vitrine
+
+    assert.equal(byKey.get('5002')?.syncState, 'alterado');
+    assert.equal(byKey.get('5002')?.publishedProductId, 'prod-ref');
+    assert.equal(byKey.get('5002')?.customStock, 3);
+
+    assert.equal(byKey.get('5003')?.syncState, 'publicado');
+    assert.equal(byKey.get('5003')?.publishedProductId, 'prod-name');
+
+    assert.equal(byKey.get('5004')?.syncState, 'arquivado');
+    assert.equal(byKey.get('5004')?.publishedProductId ?? null, null);
+
+    assert.equal(plan.counts.novas, 1);
+    assert.equal(plan.counts.jaNaLoja, 3);
+    assert.equal(plan.counts.iguais, 2);
+    assert.equal(plan.counts.alteradas, 1);
+    assert.equal(plan.newlyLinkedProducts.filter((p) => !p.hadMypStockKey).length, 2);
+  });
+
+  it('não re-publica nem marca como alterado carta vendida/esgotada no Itacaré que ainda está no MYP', () => {
+    const storeProducts: ExistingStoreProduct[] = [
+      {
+        id: 'prod-sold',
+        mypStockKey: '6001',
+        game: 'pokemon',
+        name: 'Umbreon V',
+        catalogRef: 'card:myp:umbreon__6001',
+        cardNumber: '094/203',
+        condition: 'NM',
+        cardLanguage: 'pt',
+        variant: 'normal',
+        price: 15,
+        stock: 0,
+        soldCount: 1,
+        status: 'inativo',
+      },
+    ];
+
+    const scanned = [
+      makeScanned({
+        mypStockKey: '6001',
+        name: 'Umbreon V',
+        catalogRef: 'card:myp:umbreon__6001',
+        cardNumber: '094/203',
+        mypPrice: 15,
+        mypStock: 1,
+      }),
+    ];
+
+    const plan = computeArchiveDiff([], scanned, { allowEmptyRemoval: false, storeProducts });
+    assert.equal(plan.toInsert.length, 1);
+    assert.equal(plan.toInsert[0]!.syncState, 'publicado');
+    assert.equal(plan.toInsert[0]!.publishedProductId, 'prod-sold');
+    assert.equal(plan.counts.novas, 0);
+    assert.equal(plan.counts.alteradas, 0);
+    assert.equal(plan.counts.jaNaLoja, 1);
+  });
+
+  it('remove do arquivo (sem alarmar removido_myp) carta que sumiu do MYP e já está inativa/zerada no Itacaré', () => {
+    const existing = [
+      makeExisting({
+        id: 'doc-sold-both',
+        mypStockKey: '7001',
+        syncState: 'publicado',
+        publishedProductId: 'prod-7001',
+        publishedPrice: 12,
+        publishedStock: 0,
+        publishedStatus: 'inativo',
+        publishedSoldCount: 1,
+      }),
+      makeExisting({
+        id: 'doc-still-active',
+        mypStockKey: '7002',
+        syncState: 'publicado',
+        publishedProductId: 'prod-7002',
+        publishedPrice: 12,
+        publishedStock: 1,
+        publishedStatus: 'ativo',
+        publishedSoldCount: 0,
+      }),
+    ];
+
+    const plan = computeArchiveDiff(existing, [makeScanned({ mypStockKey: '7099' })], {
+      allowEmptyRemoval: false,
+    });
+
+    assert.deepEqual(plan.toDeleteIds, ['doc-sold-both']);
+    assert.deepEqual(plan.toMarkRemovedIds, ['doc-still-active']);
+    assert.equal(plan.counts.removidas, 1);
   });
 });
 

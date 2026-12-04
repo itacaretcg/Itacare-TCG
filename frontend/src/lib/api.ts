@@ -574,11 +574,14 @@ export interface MypArchivedItem {
   publishedProductId: string | null;
   publishedPrice: number | null;
   publishedStock: number | null;
+  soldOutInStore?: boolean;
   lastSeenAt: string;
 }
 
 export interface MypArchiveSummary {
   total: number;
+  totalOnMyp?: number;
+  inStore?: number;
   arquivado: number;
   publicado: number;
   alterado: number;
@@ -603,6 +606,7 @@ export interface MypArchiveResponse {
 export interface MypSyncSummary {
   mypUsername: string;
   totalFound: number;
+  jaNaLoja?: number;
   novas: number;
   alteradas: number;
   iguais: number;

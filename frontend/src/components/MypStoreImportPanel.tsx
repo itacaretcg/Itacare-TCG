@@ -29,10 +29,10 @@ const ALL_GAME_LABELS: Record<string, string> = Object.fromEntries([
 const gameLabel = (id: string) => ALL_GAME_LABELS[id] || id.toUpperCase();
 
 const SYNC_STATE_META: Record<MypSyncState, { label: string; badgeClass: string }> = {
-  arquivado: { label: 'A publicar', badgeClass: 'myp-pill-archived' },
+  arquivado: { label: 'Nova (a publicar)', badgeClass: 'myp-pill-archived' },
   alterado: { label: 'Alterada no MYP', badgeClass: 'myp-pill-changed' },
   removido_myp: { label: 'Sumiu do MYP', badgeClass: 'myp-pill-removed' },
-  publicado: { label: 'Na vitrine', badgeClass: 'myp-pill-published' },
+  publicado: { label: 'Já na loja', badgeClass: 'myp-pill-published' },
 };
 
 function CloudDownloadSvg() {
@@ -133,13 +133,13 @@ export function MypStoreConfigCard({
       {seller.mypUsername && summary ? (
         <div className="myp-config-stats">
           <span className="myp-mini-stat">
-            <strong>{summary.total}</strong> no arquivo
-          </span>
-          <span className="myp-mini-stat myp-mini-stat-accent">
-            <strong>{pendingCount}</strong> aguardando revisão
+            <strong>{summary.totalOnMyp ?? (summary.arquivado + summary.publicado + summary.alterado)}</strong> no MYP
           </span>
           <span className="myp-mini-stat myp-mini-stat-ok">
-            <strong>{summary.publicado}</strong> na vitrine
+            <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong> já na loja
+          </span>
+          <span className="myp-mini-stat myp-mini-stat-accent">
+            <strong>{pendingCount}</strong> para revisar
           </span>
         </div>
       ) : (
@@ -222,6 +222,9 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
         <div className="myp-item-title-row">
           <strong className="myp-item-name">{item.name}</strong>
           <span className={`myp-pill ${stateMeta.badgeClass}`}>{stateMeta.label}</span>
+          {item.syncState === 'publicado' && item.soldOutInStore && (
+            <span className="myp-pill myp-pill-changed">Vendida no Itacaré</span>
+          )}
         </div>
         <div className="myp-item-meta">
           <span className="myp-tag-game">{gameLabel(item.game)}</span>
@@ -251,9 +254,16 @@ function MypArchiveRow({ item, selected, onToggleSelect, onSaveEdit, onRemove }:
             )}
           </div>
         )}
+        {item.syncState === 'publicado' && item.soldOutInStore && (
+          <div className="myp-diff-callout">
+            <span>
+              Esta carta já esgotou na sua loja do Itacaré (0 un.), mas ainda aparece com <strong>{item.mypStock} un.</strong> no MYP — lembre de remover lá.
+            </span>
+          </div>
+        )}
         {item.syncState === 'removido_myp' && (
           <div className="myp-removed-callout">
-            Esta carta sumiu da sua loja no MYP (provavelmente vendida lá). Você pode pausar na vitrine manualmente.
+            Esta carta sumiu da sua loja no MYP (provavelmente vendida lá). O estoque aqui não é baixado sozinho — clique em Pausar para tirar da vitrine.
           </div>
         )}
       </div>
@@ -438,18 +448,19 @@ export default function MypStoreImportPanel({
             });
           } else if (ev.type === 'done') {
             setLastSyncSummary(ev.summary);
-            const parts: string[] = [];
-            if (ev.summary.novas > 0) parts.push(`${ev.summary.novas} carta(s) nova(s) em "A publicar"`);
+            const inStore = ev.summary.jaNaLoja ?? (ev.summary.iguais + ev.summary.alteradas);
+            const parts: string[] = [`${ev.summary.totalFound} carta(s) agora no MYP`];
+            if (inStore > 0) parts.push(`${inStore} já na sua loja Itacaré`);
+            if (ev.summary.novas > 0) parts.push(`${ev.summary.novas} nova(s) para publicar`);
             if (ev.summary.alteradas > 0) {
               const qtyHint =
                 ev.summary.newStockUnits && ev.summary.newStockUnits > 0
                   ? ` (+${ev.summary.newStockUnits} un. nova${ev.summary.newStockUnits === 1 ? '' : 's'})`
                   : '';
-              parts.push(`${ev.summary.alteradas} alterada(s)${qtyHint}`);
+              parts.push(`${ev.summary.alteradas} alterada(s) no MYP${qtyHint}`);
             }
             if (ev.summary.removidas > 0) parts.push(`${ev.summary.removidas} sumiram do MYP`);
-            if (parts.length === 0) parts.push(`${ev.summary.totalFound} carta(s) conferida(s), tudo já sincronizado com a vitrine`);
-            setNotice(`Sincronização concluída: ${parts.join(' · ')}. Nada foi publicado automaticamente — revise abaixo.`);
+            setNotice(`Sincronização concluída: ${parts.join(' · ')}. Cartas que já estão na sua loja foram reconhecidas automaticamente e não serão duplicadas.`);
           } else if (ev.type === 'error') {
             setError(ev.message);
           }
@@ -812,7 +823,7 @@ export default function MypStoreImportPanel({
                 <ShopIcon /> mypcards.com/{archive.mypUsername}
               </a>
               <span className="muted" style={{ fontSize: '.84rem' }}>
-                Última leitura: {formatDateTime(archive.lastSyncedAt)} · Estoque arquivado: <strong>{brl(summary.totalValue)}</strong>
+                No MYP agora: <strong>{summary.totalOnMyp ?? (summary.arquivado + summary.publicado + summary.alterado)}</strong> · Já na loja Itacaré: <strong>{summary.inStore ?? (summary.publicado + summary.alterado)}</strong> · Novas p/ publicar: <strong>{summary.arquivado}</strong> · Última leitura: {formatDateTime(archive.lastSyncedAt)}
               </span>
             </div>
             <div className="myp-archive-top-actions">
@@ -835,14 +846,25 @@ export default function MypStoreImportPanel({
             </div>
           )}
 
+          {(filterState === 'alterado' || filterState === 'removido_myp') && (
+            <div className="myp-info-strip">
+              <InfoIcon />
+              <span>
+                {filterState === 'removido_myp'
+                  ? 'Vendas no MYP não removem estoque da sua loja Itacaré automaticamente. Use "Pausar" abaixo para tirar da vitrine as cartas que já vendeu lá.'
+                  : 'Alterações de preço ou estoque no MYP não sobrescrevem sua loja Itacaré automaticamente. Revise abaixo e clique em "Aplicar" só no que quiser atualizar.'}
+              </span>
+            </div>
+          )}
+
           {/* Pills clicáveis por estado */}
           <div className="myp-state-tabs" role="tablist" aria-label="Filtrar arquivo por status">
             {(
               [
-                { id: 'arquivado', label: 'A publicar', count: summary.arquivado },
+                { id: 'arquivado', label: 'Novas (a publicar)', count: summary.arquivado },
                 { id: 'alterado', label: 'Alteradas no MYP', count: summary.alterado },
                 { id: 'removido_myp', label: 'Sumiram do MYP', count: summary.removido_myp },
-                { id: 'publicado', label: 'Na vitrine', count: summary.publicado },
+                { id: 'publicado', label: 'Já na loja Itacaré', count: summary.publicado },
                 { id: 'all', label: 'Todas', count: summary.total },
               ] as const
             ).map((tab) => (
@@ -1015,11 +1037,11 @@ export default function MypStoreImportPanel({
                     setPublishConfirm({
                       mode: 'all_arquivado',
                       count: summary.arquivado,
-                      label: `Publicar todas as ${summary.arquivado} carta(s) arquivada(s) na vitrine`,
+                      label: `Publicar apenas as ${summary.arquivado} carta(s) nova(s) na vitrine (cartas que já estão na sua loja não serão duplicadas)`,
                     })
                   }
                 >
-                  <CheckCircleSvg /> Publicar todas arquivadas ({summary.arquivado})
+                  <CheckCircleSvg /> Publicar só as novas ({summary.arquivado})
                 </button>
               )}
 

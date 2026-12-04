@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MypArchivedItem, Product, Seller } from './models.js';
-import type { GameId, MypSyncState } from './data.js';
+import type { CardVariant, Condition, GameId, Language, MypSyncState } from './data.js';
 import {
   extractSellerGames,
   hasSellerProfileHeader,
@@ -260,13 +260,35 @@ export interface ExistingArchiveSnapshot {
   publishedProductId: string | null;
   publishedPrice: number | null;
   publishedStock: number | null;
+  publishedStatus?: string | null;
+  publishedSoldCount?: number | null;
+}
+
+export interface ExistingStoreProduct {
+  id: string;
+  name: string;
+  game: GameId;
+  setName?: string;
+  cardNumber: string;
+  condition: Condition;
+  cardLanguage: '' | Language;
+  variant: CardVariant;
+  catalogRef: string;
+  mypStockKey?: string | null;
+  price: number;
+  stock: number;
+  status: string;
+  soldCount: number;
 }
 
 export interface DiffInsertItem {
   item: ParsedMypSingle;
   customPrice: number;
   customStock: number;
-  syncState: 'arquivado';
+  syncState: MypSyncState;
+  publishedProductId?: string | null;
+  publishedPrice?: number | null;
+  publishedStock?: number | null;
 }
 
 export interface DiffUpdateItem {
@@ -276,6 +298,9 @@ export interface DiffUpdateItem {
   customStock: number;
   syncState: MypSyncState;
   clearPublishedRef?: boolean;
+  publishedProductId?: string | null;
+  publishedPrice?: number | null;
+  publishedStock?: number | null;
 }
 
 export interface DiffPlan {
@@ -283,11 +308,13 @@ export interface DiffPlan {
   toUpdate: DiffUpdateItem[];
   toMarkRemovedIds: string[];
   toDeleteIds: string[];
+  newlyLinkedProducts: { productId: string; mypStockKey: string; hadMypStockKey: boolean }[];
   counts: {
     novas: number;
     alteradas: number;
     iguais: number;
     removidas: number;
+    jaNaLoja: number;
     newStockUnits: number;
   };
 }
@@ -306,6 +333,7 @@ export interface SyncSummary {
   alteradas: number;
   iguais: number;
   removidas: number;
+  jaNaLoja: number;
   newStockUnits: number;
   skippedNonSingles: number;
   skippedNoImage: number;
@@ -315,25 +343,130 @@ export interface SyncSummary {
 const sameNum = (a: number | null | undefined, b: number) =>
   typeof a === 'number' && Math.abs(a - b) < 0.005;
 
+function normCardText(raw: string): string {
+  return (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function normCardNumber(raw: string): { full: string; num: string; hasSlash: boolean } {
+  const cleaned = (raw || '').trim().toLowerCase().replace(/^#/, '');
+  if (!cleaned) return { full: '', num: '', hasSlash: false };
+  const slashIdx = cleaned.indexOf('/');
+  if (slashIdx > -1) {
+    const left = cleaned.slice(0, slashIdx).replace(/^0+(?=\d)/, '').trim();
+    const right = cleaned.slice(slashIdx + 1).replace(/^0+(?=\d)/, '').trim();
+    return { full: `${left}/${right}`, num: left, hasSlash: true };
+  }
+  const num = cleaned.replace(/^0+(?=\d)/, '').trim();
+  return { full: num, num, hasSlash: false };
+}
+
+function pickBestCandidate(candidates: ExistingStoreProduct[]): ExistingStoreProduct | null {
+  if (candidates.length === 0) return null;
+  const sorted = [...candidates].sort((a, b) => {
+    const aLive = a.status === 'ativo' && a.stock > 0 ? 2 : a.stock > 0 ? 1 : 0;
+    const bLive = b.status === 'ativo' && b.stock > 0 ? 2 : b.stock > 0 ? 1 : 0;
+    return bLive - aLive;
+  });
+  return sorted[0]!;
+}
+
 /**
- * Reconcilia o snapshot atual do arquivo com as cartas recém-lidas do MYP.
+ * Tenta reconhecer se uma carta lida no MYP já existe na loja do vendedor no Itacaré TCG
+ * (mesmo que tenha sido importada antes deste arquivo existir ou após desvincular/revincular).
+ */
+export function matchMypItemToProduct(
+  item: ParsedMypSingle,
+  products: ExistingStoreProduct[],
+  claimedIds: Set<string>,
+): ExistingStoreProduct | null {
+  const available = products.filter((p) => !claimedIds.has(p.id));
+  if (available.length === 0) return null;
+
+  // 1. Chave única exata do MYP
+  const byKey = available.filter((p) => p.mypStockKey && p.mypStockKey === item.mypStockKey);
+  if (byKey.length > 0) return pickBestCandidate(byKey);
+
+  const langOk = (pLang: string, iLang: string) => !pLang || !iLang || pLang === iLang;
+
+  // 2. Mesmo catalogRef + condição + variante + idioma compatível
+  if (item.catalogRef) {
+    const byRef = available.filter(
+      (p) =>
+        p.catalogRef === item.catalogRef &&
+        p.condition === item.condition &&
+        (p.variant || 'normal') === item.variant &&
+        langOk(p.cardLanguage || '', item.cardLanguage || ''),
+    );
+    if (byRef.length > 0) return pickBestCandidate(byRef);
+  }
+
+  // 3. Fallback por identidade da carta (jogo + nome + número + condição + variante)
+  const iName = normCardText(item.name);
+  const iOrig = normCardText(item.originalName);
+  const iNum = normCardNumber(item.cardNumber);
+  const iSet = normCardText(item.setName);
+  const iEd = normCardText(item.editionCode);
+
+  if (!iName || !iNum.num) return null;
+
+  const byIdentity = available.filter((p) => {
+    if (p.game !== item.game) return false;
+    if (p.condition !== item.condition) return false;
+    if ((p.variant || 'normal') !== item.variant) return false;
+    if (!langOk(p.cardLanguage || '', item.cardLanguage || '')) return false;
+
+    const pName = normCardText(p.name);
+    if (pName !== iName && (!iOrig || pName !== iOrig)) return false;
+
+    const pNum = normCardNumber(p.cardNumber);
+    if (!pNum.num) return false;
+    if (pNum.hasSlash && iNum.hasSlash) {
+      return pNum.full === iNum.full;
+    }
+    if (pNum.num !== iNum.num) return false;
+    const pSet = normCardText(p.setName || '');
+    if (!pSet || (!iSet && !iEd)) return true;
+    return (
+      (Boolean(iSet) && (pSet === iSet || pSet.includes(iSet) || iSet.includes(pSet))) ||
+      (Boolean(iEd) && (pSet === iEd || pSet.includes(iEd)))
+    );
+  });
+
+  return pickBestCandidate(byIdentity);
+}
+
+/**
+ * Reconcilia o snapshot atual do arquivo com as cartas recém-lidas do MYP e com os anúncios já
+ * existentes na loja do vendedor no Itacaré TCG.
  * Regra inviolável: nunca publica nem altera `Product` na vitrine — apenas calcula
  * inserções/atualizações no staging (`MypArchivedItem`).
  */
 export function computeArchiveDiff(
   existing: ExistingArchiveSnapshot[],
   scanned: ParsedMypSingle[],
-  options: { allowEmptyRemoval: boolean },
+  options: { allowEmptyRemoval: boolean; storeProducts?: ExistingStoreProduct[] },
 ): DiffPlan {
   const byKey = new Map<string, ExistingArchiveSnapshot>();
+  const claimedProductIds = new Set<string>();
+  const storeById = new Map<string, ExistingStoreProduct>();
+  for (const prod of options.storeProducts ?? []) {
+    storeById.set(prod.id, prod);
+  }
   for (const doc of existing) {
     byKey.set(doc.mypStockKey, doc);
+    if (doc.publishedProductId) claimedProductIds.add(doc.publishedProductId);
   }
 
   const seenKeys = new Set<string>();
   const toInsert: DiffInsertItem[] = [];
   const toUpdate: DiffUpdateItem[] = [];
-  const counts = { novas: 0, alteradas: 0, iguais: 0, removidas: 0, newStockUnits: 0 };
+  const newlyLinkedProducts: { productId: string; mypStockKey: string; hadMypStockKey: boolean }[] = [];
+  const counts = { novas: 0, alteradas: 0, iguais: 0, removidas: 0, jaNaLoja: 0, newStockUnits: 0 };
 
   for (const item of scanned) {
     if (seenKeys.has(item.mypStockKey)) continue;
@@ -341,6 +474,46 @@ export function computeArchiveDiff(
 
     const prev = byKey.get(item.mypStockKey);
     if (!prev) {
+      const matched = options.storeProducts
+        ? matchMypItemToProduct(item, options.storeProducts, claimedProductIds)
+        : null;
+      if (matched) {
+        claimedProductIds.add(matched.id);
+        newlyLinkedProducts.push({
+          productId: matched.id,
+          mypStockKey: item.mypStockKey,
+          hadMypStockKey: Boolean(matched.mypStockKey),
+        });
+        counts.jaNaLoja++;
+        const soldOutInItacare = matched.stock === 0 && matched.soldCount > 0;
+        const stockChanged = !soldOutInItacare && matched.stock !== item.mypStock;
+        if (stockChanged) {
+          if (item.mypStock > matched.stock) counts.newStockUnits += item.mypStock - matched.stock;
+          toInsert.push({
+            item,
+            customPrice: matched.price,
+            customStock: item.mypStock,
+            syncState: 'alterado',
+            publishedProductId: matched.id,
+            publishedPrice: matched.price,
+            publishedStock: matched.stock,
+          });
+          counts.alteradas++;
+        } else {
+          toInsert.push({
+            item,
+            customPrice: matched.price,
+            customStock: matched.stock,
+            syncState: 'publicado',
+            publishedProductId: matched.id,
+            publishedPrice: matched.price,
+            publishedStock: matched.stock,
+          });
+          counts.iguais++;
+        }
+        continue;
+      }
+
       toInsert.push({
         item,
         customPrice: item.mypPrice,
@@ -351,7 +524,30 @@ export function computeArchiveDiff(
       continue;
     }
 
-    if (!prev.publishedProductId) {
+    let linkedProdId = prev.publishedProductId;
+    let linkedPrice = prev.publishedPrice;
+    let linkedStock = prev.publishedStock;
+    let linkedSoldCount = prev.publishedSoldCount ?? storeById.get(linkedProdId ?? '')?.soldCount ?? 0;
+    let justLinked = false;
+
+    if (!linkedProdId && options.storeProducts) {
+      const matched = matchMypItemToProduct(item, options.storeProducts, claimedProductIds);
+      if (matched) {
+        claimedProductIds.add(matched.id);
+        newlyLinkedProducts.push({
+          productId: matched.id,
+          mypStockKey: item.mypStockKey,
+          hadMypStockKey: Boolean(matched.mypStockKey),
+        });
+        linkedProdId = matched.id;
+        linkedPrice = matched.price;
+        linkedStock = matched.stock;
+        linkedSoldCount = matched.soldCount;
+        justLinked = true;
+      }
+    }
+
+    if (!linkedProdId) {
       // Ainda no rascunho: preserva edição manual do lojista quando ele já alterou preço/estoque
       const userEditedPrice = !sameNum(prev.customPrice, prev.mypPrice);
       const userEditedStock = prev.customStock !== prev.mypStock;
@@ -366,33 +562,94 @@ export function computeArchiveDiff(
       continue;
     }
 
+    counts.jaNaLoja++;
+    const soldOutInItacare = linkedStock === 0 && linkedSoldCount > 0;
+
+    // Carta já vendida/esgotada no Itacaré (mas ainda visível no MYP porque falta remover lá):
+    // não marca como "alterado" a menos que o estoque NO MYP tenha subido acima do último lido.
+    if (soldOutInItacare && item.mypStock <= prev.mypStock) {
+      toUpdate.push({
+        id: prev.id,
+        item,
+        customPrice: linkedPrice ?? item.mypPrice,
+        customStock: 0,
+        syncState: 'publicado',
+        publishedProductId: linkedProdId,
+        publishedPrice: linkedPrice,
+        publishedStock: linkedStock,
+      });
+      counts.iguais++;
+      continue;
+    }
+
+    // Recém-vinculada a anúncio que já estava vivo no Itacaré: preserva preço da loja e só
+    // sinaliza alteração se a quantidade divergir.
+    if (justLinked) {
+      const stockChanged = linkedStock !== item.mypStock;
+      if (stockChanged) {
+        if (typeof linkedStock === 'number' && item.mypStock > linkedStock) {
+          counts.newStockUnits += item.mypStock - linkedStock;
+        }
+        toUpdate.push({
+          id: prev.id,
+          item,
+          customPrice: linkedPrice ?? item.mypPrice,
+          customStock: item.mypStock,
+          syncState: 'alterado',
+          publishedProductId: linkedProdId,
+          publishedPrice: linkedPrice,
+          publishedStock: linkedStock,
+        });
+        counts.alteradas++;
+      } else {
+        toUpdate.push({
+          id: prev.id,
+          item,
+          customPrice: linkedPrice ?? item.mypPrice,
+          customStock: linkedStock ?? item.mypStock,
+          syncState: 'publicado',
+          publishedProductId: linkedProdId,
+          publishedPrice: linkedPrice,
+          publishedStock: linkedStock,
+        });
+        counts.iguais++;
+      }
+      continue;
+    }
+
     // Já foi publicado na vitrine: compara MYP atual contra o que está publicado.
     // Se o preço NO MYP não mudou (ex.: lojista aplicou -5% ou -10% intencional na vitrine),
     // não gera falso positivo e preserva o preço customizado da vitrine quando só o estoque muda.
     const mypPriceChanged = !sameNum(prev.mypPrice, item.mypPrice);
-    const priceChanged = mypPriceChanged && !sameNum(prev.publishedPrice, item.mypPrice);
-    const stockChanged = prev.publishedStock !== item.mypStock;
+    const priceChanged = mypPriceChanged && !sameNum(linkedPrice, item.mypPrice);
+    const stockChanged = linkedStock !== item.mypStock;
 
     if (priceChanged || stockChanged) {
-      if (typeof prev.publishedStock === 'number' && item.mypStock > prev.publishedStock) {
-        counts.newStockUnits += item.mypStock - prev.publishedStock;
+      if (typeof linkedStock === 'number' && item.mypStock > linkedStock) {
+        counts.newStockUnits += item.mypStock - linkedStock;
       }
-      const nextPrice = mypPriceChanged ? item.mypPrice : (prev.publishedPrice ?? item.mypPrice);
+      const nextPrice = mypPriceChanged ? item.mypPrice : (linkedPrice ?? item.mypPrice);
       toUpdate.push({
         id: prev.id,
         item,
         customPrice: nextPrice,
         customStock: item.mypStock,
         syncState: 'alterado',
+        publishedProductId: linkedProdId,
+        publishedPrice: linkedPrice,
+        publishedStock: linkedStock,
       });
       counts.alteradas++;
     } else {
       toUpdate.push({
         id: prev.id,
         item,
-        customPrice: prev.publishedPrice ?? item.mypPrice,
-        customStock: prev.publishedStock ?? item.mypStock,
+        customPrice: linkedPrice ?? item.mypPrice,
+        customStock: linkedStock ?? item.mypStock,
         syncState: 'publicado',
+        publishedProductId: linkedProdId,
+        publishedPrice: linkedPrice,
+        publishedStock: linkedStock,
       });
       counts.iguais++;
     }
@@ -405,15 +662,24 @@ export function computeArchiveDiff(
     for (const prev of existing) {
       if (seenKeys.has(prev.mypStockKey)) continue;
       if (prev.publishedProductId) {
-        toMarkRemovedIds.push(prev.id);
-        counts.removidas++;
+        const alreadyPausedInItacare =
+          prev.publishedStatus !== undefined &&
+          prev.publishedStatus !== null &&
+          prev.publishedStatus !== 'ativo' &&
+          (prev.publishedStock ?? 0) === 0;
+        if (alreadyPausedInItacare) {
+          toDeleteIds.push(prev.id);
+        } else {
+          toMarkRemovedIds.push(prev.id);
+          counts.removidas++;
+        }
       } else {
         toDeleteIds.push(prev.id);
       }
     }
   }
 
-  return { toInsert, toUpdate, toMarkRemovedIds, toDeleteIds, counts };
+  return { toInsert, toUpdate, toMarkRemovedIds, toDeleteIds, newlyLinkedProducts, counts };
 }
 
 async function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
@@ -594,19 +860,34 @@ export async function syncMypStoreToArchive(params: {
       onEvent({ type: 'game_done', game, count: gameFound });
     }
 
-    // Carrega arquivo existente deste vendedor e confere se produtos publicados ainda existem
-    const existingDocs = await MypArchivedItem.find({ seller: sellerId }).lean();
-    const publishedIds = existingDocs
-      .map((d) => d.publishedProductId)
-      .filter((id): id is NonNullable<typeof id> => Boolean(id));
+    // Carrega arquivo existente deste vendedor e TODOS os anúncios singles da loja no Itacaré
+    // para reconhecer automaticamente cartas que já foram importadas/cadastradas aqui antes.
+    const [existingDocs, sellerSingleProducts] = await Promise.all([
+      MypArchivedItem.find({ seller: sellerId }).lean(),
+      Product.find(
+        { seller: sellerId, category: 'single' },
+        '_id name game setName cardNumber condition cardLanguage variant catalogRef mypStockKey price stock status soldCount',
+      ).lean(),
+    ]);
 
-    const aliveProducts = new Map<string, { price: number; stock: number }>();
-    if (publishedIds.length > 0) {
-      const liveDocs = await Product.find({ _id: { $in: publishedIds }, seller: sellerId }, '_id price stock').lean();
-      for (const p of liveDocs) {
-        aliveProducts.set(String(p._id), { price: Number(p.price ?? 0), stock: Number(p.stock ?? 0) });
-      }
-    }
+    const storeProducts: ExistingStoreProduct[] = sellerSingleProducts.map((p) => ({
+      id: String(p._id),
+      name: p.name,
+      game: (p.game || 'pokemon') as GameId,
+      setName: p.setName || '',
+      cardNumber: p.cardNumber || '',
+      condition: (p.condition || 'NM') as Condition,
+      cardLanguage: (p.cardLanguage || '') as '' | Language,
+      variant: (p.variant || 'normal') as CardVariant,
+      catalogRef: p.catalogRef || '',
+      mypStockKey: p.mypStockKey,
+      price: Number(p.price ?? 0),
+      stock: Number(p.stock ?? 0),
+      status: p.status || 'ativo',
+      soldCount: Number(p.soldCount ?? 0),
+    }));
+
+    const aliveProducts = new Map<string, ExistingStoreProduct>(storeProducts.map((p) => [p.id, p]));
 
     // Proteção contra falso-positivo: se havia container de produtos no HTML mas 0 cartas/ignorados
     // foram lidos enquanto o vendedor já tinha estoque arquivado, aborta sem destruir o arquivo.
@@ -636,10 +917,12 @@ export async function syncMypStoreToArchive(params: {
         publishedProductId: live ? pubId : null,
         publishedPrice: live ? live.price : null,
         publishedStock: live ? live.stock : null,
+        publishedStatus: live ? live.status : null,
+        publishedSoldCount: live ? live.soldCount : null,
       };
     });
 
-    const diff = computeArchiveDiff(snapshots, allScanned, { allowEmptyRemoval: false });
+    const diff = computeArchiveDiff(snapshots, allScanned, { allowEmptyRemoval: false, storeProducts });
 
     const ops: any[] = [];
     for (const ins of diff.toInsert) {
@@ -652,9 +935,9 @@ export async function syncMypStoreToArchive(params: {
             customPrice: ins.customPrice,
             customStock: ins.customStock,
             syncState: ins.syncState,
-            publishedProductId: null,
-            publishedPrice: null,
-            publishedStock: null,
+            publishedProductId: ins.publishedProductId ?? null,
+            publishedPrice: ins.publishedPrice ?? null,
+            publishedStock: ins.publishedStock ?? null,
             lastSeenAt: syncStartedAt,
           },
         },
@@ -663,7 +946,9 @@ export async function syncMypStoreToArchive(params: {
 
     for (const upd of diff.toUpdate) {
       const prevSnap = snapshots.find((s) => s.id === upd.id);
-      const prevAlive = prevSnap?.publishedProductId ?? null;
+      const nextPubId = upd.publishedProductId !== undefined ? upd.publishedProductId : (prevSnap?.publishedProductId ?? null);
+      const nextPubPrice = upd.publishedPrice !== undefined ? upd.publishedPrice : (prevSnap?.publishedPrice ?? null);
+      const nextPubStock = upd.publishedStock !== undefined ? upd.publishedStock : (prevSnap?.publishedStock ?? null);
       ops.push({
         updateOne: {
           filter: { _id: upd.id, seller: sellerId },
@@ -674,8 +959,8 @@ export async function syncMypStoreToArchive(params: {
               customPrice: upd.customPrice,
               customStock: upd.customStock,
               syncState: upd.syncState,
-              ...(prevAlive
-                ? { publishedPrice: prevSnap!.publishedPrice, publishedStock: prevSnap!.publishedStock }
+              ...(nextPubId
+                ? { publishedProductId: nextPubId, publishedPrice: nextPubPrice, publishedStock: nextPubStock }
                 : { publishedProductId: null, publishedPrice: null, publishedStock: null }),
               lastSeenAt: syncStartedAt,
             },
@@ -716,6 +1001,23 @@ export async function syncMypStoreToArchive(params: {
       await MypArchivedItem.bulkWrite(ops, { ordered: false });
     }
 
+    // Grava mypStockKey nos anúncios pré-existentes recém-vinculados (sem duplicar índice sparse).
+    const usedKeys = new Set(storeProducts.map((p) => p.mypStockKey).filter(Boolean));
+    const keyOps = diff.newlyLinkedProducts
+      .filter((l) => !l.hadMypStockKey && !usedKeys.has(l.mypStockKey))
+      .map((l) => {
+        usedKeys.add(l.mypStockKey);
+        return {
+          updateOne: {
+            filter: { _id: l.productId, seller: sellerId, mypStockKey: { $exists: false } },
+            update: { $set: { mypStockKey: l.mypStockKey } },
+          },
+        };
+      });
+    if (keyOps.length > 0) {
+      await Product.bulkWrite(keyOps, { ordered: false }).catch(() => undefined);
+    }
+
     await Seller.updateOne(
       { _id: sellerId, mypUsername: normalizedUser },
       { $set: { mypLastSyncedAt: syncStartedAt } },
@@ -728,6 +1030,7 @@ export async function syncMypStoreToArchive(params: {
       alteradas: diff.counts.alteradas,
       iguais: diff.counts.iguais,
       removidas: diff.counts.removidas,
+      jaNaLoja: diff.counts.jaNaLoja,
       newStockUnits: diff.counts.newStockUnits,
       skippedNonSingles,
       skippedNoImage,
