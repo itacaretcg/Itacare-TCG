@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, type PaymentGroup, type Review } from '../lib/api';
 import { useSite } from '../lib/site';
-import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon } from '../components/Icons';
+import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon, WhatsAppIcon } from '../components/Icons';
+import { waLink } from '../lib/whatsapp';
 import { StarDisplay, StarPicker } from '../components/StarRating';
 import Modal from '../components/Modal';
 import ImageZoom from '../components/ImageZoom';
@@ -16,10 +17,38 @@ const STEPS: { id: Order['status']; label: string }[] = [
 
 const PAYMENT_STATUS_LABEL = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou' } as const;
 
+function buildSellerWaUrl(opts: {
+  phone?: string;
+  orderId: string;
+  sellerName: string;
+  amount: number;
+  items: OrderItem[];
+}): string {
+  if (!opts.phone) return '';
+  const orderNumber = opts.orderId.slice(-6).toUpperCase();
+  const itemSummary = opts.items.map((i) => `${i.qty}x ${i.name}`).join(', ');
+  const cardsLabel = opts.items.length === 1 ? 'do card' : 'dos cards';
+  const text =
+    `Olá ${opts.sellerName}! Acabei de pagar o pedido #${orderNumber} no Itacaré TCG` +
+    `${itemSummary ? ` (${itemSummary} — ${brl(opts.amount)})` : ` (${brl(opts.amount)})`}. ` +
+    `Gostaria de confirmar o pedido, combinar a entrega e pedir fotos reais ${cardsLabel}.`;
+  return waLink(opts.phone, text);
+}
+
 /** Aparece uma vez, no momento em que um grupo vira "pago" — seja voltando do Mercado Pago
  * (cartão) ou o Pix sendo confirmado em segundo plano enquanto o comprador está na própria tela.
  * Sem isso, a única pista de que o pagamento passou era a pilulazinha "Pago" mudando sozinha. */
-function PaymentSuccessModal({ sellerName, amount, onClose }: { sellerName: string; amount: number; onClose: () => void }) {
+function PaymentSuccessModal({
+  sellerName,
+  amount,
+  waUrl,
+  onClose,
+}: {
+  sellerName: string;
+  amount: number;
+  waUrl?: string;
+  onClose: () => void;
+}) {
   return (
     <Modal labelledBy="payment-success-title" onClose={onClose}>
       <div className="payment-success">
@@ -31,7 +60,14 @@ function PaymentSuccessModal({ sellerName, amount, onClose }: { sellerName: stri
           <li><span>2</span>Acompanhe por aqui mesmo — pagamento, envio e entrega aparecem nesta tela.</li>
           <li><span>3</span>Quando o produto chegar, confirme o recebimento aqui pra liberar o pagamento a ele.</li>
         </ol>
-        <button type="button" className="btn btn-blue" onClick={onClose}>Entendi</button>
+        <div className="payment-success-actions">
+          {waUrl && (
+            <a href={waUrl} target="_blank" rel="noreferrer" className="btn btn-whatsapp">
+              <WhatsAppIcon /> Falar com o vendedor no WhatsApp
+            </a>
+          )}
+          <button type="button" className="btn btn-blue" onClick={onClose}>Entendi</button>
+        </div>
       </div>
     </Modal>
   );
@@ -128,18 +164,36 @@ function PaymentGroupCard({
   const [copiedMp, setCopiedMp] = useState(false);
   const [markingPaid, setMarkingPaid] = useState(false);
   const [buyerMarkedPaidAt, setBuyerMarkedPaidAt] = useState(group.buyerMarkedPaidAt ?? null);
+  const [sellerWhatsapp, setSellerWhatsapp] = useState(group.sellerWhatsapp ?? '');
+
+  useEffect(() => {
+    if (group.buyerMarkedPaidAt) setBuyerMarkedPaidAt(group.buyerMarkedPaidAt);
+    if (group.sellerWhatsapp) setSellerWhatsapp(group.sellerWhatsapp);
+  }, [group.buyerMarkedPaidAt, group.sellerWhatsapp]);
 
   const markPaid = async () => {
     setMarkingPaid(true);
     try {
-      await api.markPaidByBuyer(orderId, group.seller);
+      const res = await api.markPaidByBuyer(orderId, group.seller);
       setBuyerMarkedPaidAt(new Date().toISOString());
+      if (res.sellerWhatsapp) setSellerWhatsapp(res.sellerWhatsapp);
     } catch {
       /* se falhar, o botão continua ali pra tentar de novo */
     } finally {
       setMarkingPaid(false);
     }
   };
+
+  const sellerWaUrl =
+    group.status === 'pago' || Boolean(buyerMarkedPaidAt)
+      ? buildSellerWaUrl({
+          phone: sellerWhatsapp || group.sellerWhatsapp,
+          orderId,
+          sellerName: group.sellerName,
+          amount: group.amount,
+          items,
+        })
+      : '';
 
   const pay = async () => {
     setBusy(true);
@@ -255,6 +309,15 @@ function PaymentGroupCard({
         <p className="muted small">Vendedor ainda não configurou uma chave Pix — combine o pagamento diretamente com ele.</p>
       )}
 
+      {sellerWaUrl && (
+        <div className="seller-whatsapp-box">
+          <a href={sellerWaUrl} target="_blank" rel="noreferrer" className="btn btn-whatsapp btn-sm">
+            <WhatsAppIcon /> Falar com {group.sellerName} no WhatsApp
+          </a>
+          <p className="muted small">Confirme o pedido, combine a entrega ou peça fotos reais dos cards.</p>
+        </div>
+      )}
+
       {canReview && (
         <ReviewBox orderId={orderId} sellerId={group.seller} sellerName={group.sellerName} existing={existingReview} onSubmitted={onReviewed} />
       )}
@@ -271,7 +334,7 @@ export default function OrderDetail() {
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState<Review[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const [justPaid, setJustPaid] = useState<{ sellerName: string; amount: number } | null>(null);
+  const [justPaid, setJustPaid] = useState<{ sellerName: string; amount: number; waUrl?: string } | null>(null);
   const prevOrderRef = useRef<Order | null>(null);
 
   // Troca o pedido guardando o anterior pra comparar — se algum grupo virou "pago" que não
@@ -284,7 +347,17 @@ export default function OrderDetail() {
       for (const g of next.paymentGroups) {
         const before = prev.paymentGroups.find((p) => p.seller === g.seller);
         if (before && before.status !== 'pago' && g.status === 'pago') {
-          setJustPaid({ sellerName: g.sellerName, amount: g.amount });
+          setJustPaid({
+            sellerName: g.sellerName,
+            amount: g.amount,
+            waUrl: buildSellerWaUrl({
+              phone: g.sellerWhatsapp,
+              orderId: next.id,
+              sellerName: g.sellerName,
+              amount: g.amount,
+              items: next.items.filter((i) => i.seller === g.seller),
+            }),
+          });
           break;
         }
       }
@@ -314,7 +387,19 @@ export default function OrderDetail() {
       const sellerId = searchParams.get('external_reference')?.split(':')[1];
       if (status === 'approved' && sellerId) {
         const g = o.paymentGroups.find((x) => x.seller === sellerId);
-        if (g) setJustPaid({ sellerName: g.sellerName, amount: g.amount });
+        if (g) {
+          setJustPaid({
+            sellerName: g.sellerName,
+            amount: g.amount,
+            waUrl: buildSellerWaUrl({
+              phone: g.sellerWhatsapp,
+              orderId: o.id,
+              sellerName: g.sellerName,
+              amount: g.amount,
+              items: o.items.filter((i) => i.seller === g.seller),
+            }),
+          });
+        }
         setSearchParams({}, { replace: true });
       }
     }).catch((e: Error) => setError(e.message));
@@ -467,7 +552,12 @@ export default function OrderDetail() {
       </div>
 
       {justPaid && (
-        <PaymentSuccessModal sellerName={justPaid.sellerName} amount={justPaid.amount} onClose={() => setJustPaid(null)} />
+        <PaymentSuccessModal
+          sellerName={justPaid.sellerName}
+          amount={justPaid.amount}
+          waUrl={justPaid.waUrl}
+          onClose={() => setJustPaid(null)}
+        />
       )}
     </section>
   );

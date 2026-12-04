@@ -42,6 +42,8 @@ const sellerSchema = new Schema(
     // ainda precisa ser combinado direto com o vendedor.
     pixKey: { type: String, default: '', trim: true },
     pixKeyType: { type: String, enum: PIX_KEY_TYPES, default: 'random' },
+    // WhatsApp de atendimento da loja — liberado ao comprador somente após pagamento (ou aviso de Pix).
+    whatsapp: { type: String, default: '', trim: true },
     logoUrl: { type: String, default: '' },
     // Vendedor comum (não-oficial): venda de produto lacrado/deck passa pela conta Mercado Pago
     // da plataforma (não mais Pix direto) e fica "a liberar" até o pedido ser marcado como

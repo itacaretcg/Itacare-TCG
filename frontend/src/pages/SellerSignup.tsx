@@ -38,7 +38,7 @@ const PIX_KEY_PLACEHOLDER: Record<PixKeyType, string> = {
 export default function SellerSignup() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ city: 'Itacaré', state: '', bio: '', pixKey: '', pixKeyType: 'random' as PixKeyType });
+  const [form, setForm] = useState({ city: 'Itacaré', state: '', bio: '', whatsapp: user?.phone ?? '', pixKey: '', pixKeyType: 'random' as PixKeyType });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checkingSeller, setCheckingSeller] = useState(true);
@@ -92,6 +92,11 @@ export default function SellerSignup() {
             Sobre a loja
             <textarea rows={3} maxLength={400} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Conte o que você vende e desde quando." />
             <small className="muted">(opcional)</small>
+          </label>
+          <label>
+            WhatsApp de atendimento
+            <input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="(73) 99999-8888" />
+            <small className="muted">Liberado ao comprador após o pagamento para combinar entrega e pedir fotos reais dos cards.</small>
           </label>
           <div className="form-grid">
             <label>

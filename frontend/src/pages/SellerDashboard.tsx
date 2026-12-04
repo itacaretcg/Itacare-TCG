@@ -476,10 +476,10 @@ function SalesPanel({
   );
 }
 
-/** Nome da loja: nasce igual ao nome da conta (ver POST /api/sellers) — sem isso, vira o nome
- * pessoal do vendedor exposto em todo anúncio/catálogo em vez de um nome de loja de verdade. */
+/** Dados da loja: nome (nasce igual ao da conta) + WhatsApp de atendimento liberado ao comprador após o pagamento. */
 function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Seller) => void }) {
   const [name, setName] = useState(seller.name);
+  const [whatsapp, setWhatsapp] = useState(seller.whatsapp ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -490,11 +490,13 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
     setError('');
     setNotice('');
     try {
-      const updated = await api.updateMySeller({ name: name.trim() });
+      const updated = await api.updateMySeller({ name: name.trim(), whatsapp: whatsapp.trim() });
+      setName(updated.name);
+      setWhatsapp(updated.whatsapp ?? '');
       onSaved(updated);
-      setNotice('Nome da loja salvo.');
+      setNotice('Dados da loja salvos.');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar o nome da loja.');
+      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar os dados da loja.');
     } finally {
       setBusy(false);
     }
@@ -502,18 +504,22 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
 
   return (
     <div className="panel store-name-panel">
-      <div className="panel-head centered"><h3>Nome da loja</h3></div>
-      <p className="muted small">Aparece nos seus anúncios e na vitrine da loja.</p>
+      <div className="panel-head centered"><h3>Dados da loja</h3></div>
+      <p className="muted small">Nome exibido na vitrine e WhatsApp liberado ao comprador após o pagamento.</p>
       <form onSubmit={submit} className="form seller-form">
         <div className="form-grid">
           <label>
             Nome da loja
             <input required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
+          <label>
+            WhatsApp (com DDD)
+            <input type="tel" maxLength={30} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(73) 99999-8888" />
+          </label>
         </div>
         {error && <p className="error">{error}</p>}
         {notice && <p className="success">{notice}</p>}
-        <button className="btn btn-blue" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar nome da loja'}</button>
+        <button className="btn btn-blue" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar dados da loja'}</button>
       </form>
     </div>
   );

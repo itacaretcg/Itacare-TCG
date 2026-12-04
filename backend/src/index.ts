@@ -66,6 +66,7 @@ import {
 import { brl, mails } from './mail.js';
 import { CommissionLedgerEntry, Coupon, MypArchivedItem, Notification, Order, type OrderDoc, Product, type ProductDoc, Review, Seller, Settings, User, WithdrawalRequest } from './models.js';
 import { checkCoupon, normalizeCouponCode, resolveCouponDiscount, splitProportionally } from './coupons.js';
+import { onlyDigits } from './cpf.js';
 import { hasOpenOrApprovedPayment, mpEnabled } from './mercadopago.js';
 import { sentKeysOnly } from './patch.js';
 import { notificationsRouter } from './notifications.js';
@@ -254,6 +255,22 @@ async function enrichOrderItems<T extends Record<string, any>>(items: T[]): Prom
 
 // Calcula o QR do Pix na hora da leitura em vez de guardar a imagem no banco: o texto
 // "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
+function resolveSellerWhatsapp(
+  seller: { whatsapp?: string; isOfficial?: boolean; userId?: unknown } | undefined,
+  ownerPhoneByUserId: Map<string, string>,
+  officialWhatsapp: string,
+): string {
+  if (!seller) return '';
+  const direct = (seller.whatsapp ?? '').trim();
+  if (onlyDigits(direct).length >= 10) return direct;
+  if (seller.isOfficial && onlyDigits(officialWhatsapp).length >= 10) return officialWhatsapp.trim();
+  if (seller.userId) {
+    const fallback = (ownerPhoneByUserId.get(String(seller.userId)) ?? '').trim();
+    if (onlyDigits(fallback).length >= 10) return fallback;
+  }
+  return '';
+}
+
 const presentOrder = async (doc: InstanceType<typeof Order>) => {
   const json = doc.toJSON() as unknown as ReturnType<typeof doc.toJSON> & {
     status: string;
@@ -266,12 +283,35 @@ const presentOrder = async (doc: InstanceType<typeof Order>) => {
       pixKey?: string;
       pixPayload?: string;
       mpPixQrCode?: string;
+      buyerMarkedPaidAt?: Date | string;
     }[];
     items: Array<any>;
   };
   const sellerIds = [...new Set(json.paymentGroups.map((g) => g.seller))];
-  const sellers = sellerIds.length ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl name city pixKeyType') : [];
+  const sellers = sellerIds.length
+    ? await Seller.find({ _id: { $in: sellerIds } }, 'logoUrl name city pixKeyType whatsapp isOfficial userId')
+    : [];
   const sellerById = new Map(sellers.map((s) => [String(s._id), s]));
+
+  const hasPaidOrNotifiedGroup =
+    json.status !== 'cancelado' && json.paymentGroups.some((g) => g.status === 'pago' || Boolean(g.buyerMarkedPaidAt));
+  let officialWhatsapp = '';
+  const ownerPhoneByUserId = new Map<string, string>();
+  if (hasPaidOrNotifiedGroup) {
+    const needOfficial = sellers.some((s) => s.isOfficial && onlyDigits(s.whatsapp || '').length < 10);
+    const ownerUserIds = sellers
+      .filter((s) => !s.isOfficial && onlyDigits(s.whatsapp || '').length < 10 && s.userId)
+      .map((s) => s.userId!);
+    const [settings, owners] = await Promise.all([
+      needOfficial ? getSettings() : Promise.resolve(null),
+      ownerUserIds.length ? User.find({ _id: { $in: ownerUserIds } }, 'phone').lean() : Promise.resolve([]),
+    ]);
+    if (settings) officialWhatsapp = settings.contactWhatsapp || '';
+    for (const u of owners) {
+      if (u.phone) ownerPhoneByUserId.set(String(u._id), u.phone);
+    }
+  }
+
   const items = await enrichOrderItems(json.items || []);
   const paymentGroups = await Promise.all(
     json.paymentGroups.map(async (g) => {
@@ -293,10 +333,20 @@ const presentOrder = async (doc: InstanceType<typeof Order>) => {
           });
         }
       }
-      let result: typeof g & { sellerLogoUrl: string; pixQrDataUrl?: string; mpPixQrDataUrl?: string } = {
+      const canSeeWhatsapp = json.status !== 'cancelado' && (g.status === 'pago' || Boolean(g.buyerMarkedPaidAt));
+      const sellerWhatsapp = canSeeWhatsapp
+        ? resolveSellerWhatsapp(seller, ownerPhoneByUserId, officialWhatsapp)
+        : undefined;
+      let result: typeof g & {
+        sellerLogoUrl: string;
+        sellerWhatsapp?: string;
+        pixQrDataUrl?: string;
+        mpPixQrDataUrl?: string;
+      } = {
         ...g,
         ...(pixKey !== undefined ? { pixKey } : {}),
         ...(pixPayload !== undefined ? { pixPayload } : {}),
+        ...(sellerWhatsapp ? { sellerWhatsapp } : {}),
         sellerLogoUrl: seller?.logoUrl ?? '',
       };
       if (g.method === 'pix_direto' && pixPayload) {
@@ -653,6 +703,12 @@ const sellerSchema = z.object({
   bio: z.string().trim().max(400).default(''),
   pixKey: z.string().trim().max(80).default(''),
   pixKeyType: z.enum(PIX_KEY_TYPES).default('random'),
+  whatsapp: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => v === '' || (onlyDigits(v).length >= 10 && onlyDigits(v).length <= 15), 'WhatsApp inválido — informe DDD + número')
+    .default(''),
 });
 const sellerNameSchema = z.string().trim().min(2, 'O nome da loja precisa ter pelo menos 2 caracteres').max(60);
 
@@ -672,6 +728,7 @@ app.post(
     if (await Seller.exists({ email: user.email })) {
       return res.status(409).json({ message: 'Já existe uma loja com este e-mail' });
     }
+    const whatsapp = req.body?.whatsapp !== undefined ? parsed.data.whatsapp : (user.phone || '');
     const seller = await Seller.create({
       name: user.name,
       email: user.email,
@@ -680,6 +737,7 @@ app.post(
       bio: parsed.data.bio,
       pixKey: parsed.data.pixKey ? normalizePixKey(parsed.data.pixKey, parsed.data.pixKeyType) : '',
       pixKeyType: parsed.data.pixKeyType,
+      whatsapp,
       userId: user._id,
     });
     void mails.sellerWelcome(seller.name, seller.email);
@@ -727,7 +785,7 @@ app.patch(
   requireAuth,
   wrap(async (req, res) => {
     const parsed = sellerSchema.partial().safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     let name: string | undefined;
     if (req.body?.name !== undefined) {
       const parsedName = sellerNameSchema.safeParse(req.body.name);
@@ -741,6 +799,7 @@ app.patch(
     if (sent.city !== undefined) seller.city = sent.city;
     if (sent.state !== undefined) seller.state = sent.state;
     if (sent.bio !== undefined) seller.bio = sent.bio;
+    if (sent.whatsapp !== undefined) seller.whatsapp = sent.whatsapp;
     if (sent.pixKey !== undefined || sent.pixKeyType !== undefined) {
       const nextType = sent.pixKeyType ?? seller.pixKeyType;
       const nextRawKey = sent.pixKey !== undefined ? sent.pixKey : seller.pixKey;
@@ -2003,7 +2062,7 @@ app.patch(
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
     if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
     const parsed = z.object({ seller: z.string().refine((v) => mongoose.isValidObjectId(v)) }).safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const group = order.paymentGroups.find((g) => String(g.seller) === parsed.data.seller);
     if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
     if (group.method !== 'pix_direto' || group.status !== 'pendente') {
@@ -2011,7 +2070,7 @@ app.patch(
     }
     group.buyerMarkedPaidAt = new Date();
     await order.save();
-    const sellerDoc = await Seller.findById(group.seller, 'userId');
+    const sellerDoc = await Seller.findById(group.seller, 'userId whatsapp isOfficial');
     if (sellerDoc?.userId) {
       void notify(sellerDoc.userId, {
         icon: '💸',
@@ -2020,7 +2079,18 @@ app.patch(
         link: '/vender/painel',
       });
     }
-    res.json({ ok: true });
+    const ownerPhoneByUserId = new Map<string, string>();
+    let officialWhatsapp = '';
+    if (sellerDoc && onlyDigits(sellerDoc.whatsapp || '').length < 10) {
+      if (sellerDoc.isOfficial) {
+        officialWhatsapp = (await getSettings()).contactWhatsapp || '';
+      } else if (sellerDoc.userId) {
+        const owner = await User.findById(sellerDoc.userId, 'phone').lean();
+        if (owner?.phone) ownerPhoneByUserId.set(String(sellerDoc.userId), owner.phone);
+      }
+    }
+    const sellerWhatsapp = resolveSellerWhatsapp(sellerDoc ?? undefined, ownerPhoneByUserId, officialWhatsapp);
+    res.json({ ok: true, ...(sellerWhatsapp ? { sellerWhatsapp } : {}) });
   }),
 );
 
@@ -2261,7 +2331,7 @@ app.patch(
   wrap(async (req, res) => {
     const id = String(req.params.id);
     const parsed = withdrawalResolveSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido de saque não encontrado' });
     const withdrawal = await WithdrawalRequest.findById(id);
     if (!withdrawal) return res.status(404).json({ message: 'Pedido de saque não encontrado' });

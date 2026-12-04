@@ -526,6 +526,7 @@ export interface Seller {
   isOfficial: boolean;
   pixKey: string;
   pixKeyType: PixKeyType;
+  whatsapp?: string;
   logoUrl: string;
   balancePending: number;
   balanceAvailable: number;
@@ -866,6 +867,7 @@ export interface PaymentGroup {
   seller: string;
   sellerName: string;
   sellerLogoUrl?: string;
+  sellerWhatsapp?: string;
   method: PaymentMethod;
   subtotal: number;
   deliveryShare: number;
@@ -1291,10 +1293,10 @@ export const api = {
 
   // Vendedores / loja
   sellers: () => request<PublicSeller[]>('/sellers'),
-  registerSeller: (data: { city: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
+  registerSeller: (data: { city: string; state?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType; whatsapp?: string }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),
-  updateMySeller: (data: { name?: string; city?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType }) =>
+  updateMySeller: (data: { name?: string; city?: string; state?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType; whatsapp?: string }) =>
     request<Seller>('/sellers/me', { method: 'PATCH', body: JSON.stringify(data) }),
   sellerStorefront: (id: string) => request<SellerStorefront>(`/sellers/${id}`),
   sellerReviews: (id: string, page = 1) => request<ReviewPage>(`/sellers/${id}/reviews?page=${page}`),
@@ -1326,7 +1328,7 @@ export const api = {
   myLabelUrl: (orderId: string) =>
     request<{ labelUrl: string }>(`/orders/${orderId}/payment-groups/label-url`, { method: 'POST' }),
   markPaidByBuyer: (orderId: string, seller: string) =>
-    request<{ ok: true }>(`/orders/${orderId}/payment-groups/mark-paid-by-buyer`, { method: 'PATCH', body: JSON.stringify({ seller }) }),
+    request<{ ok: true; sellerWhatsapp?: string }>(`/orders/${orderId}/payment-groups/mark-paid-by-buyer`, { method: 'PATCH', body: JSON.stringify({ seller }) }),
   myProducts: () => request<Product[]>('/products/mine/list'),
   createProduct: (data: SellerProductInput) => request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
   bulkCreateProducts: (items: Omit<SellerProductInput, 'category'>[]) =>
