@@ -1103,6 +1103,43 @@ export async function syncMypStoreToArchive(params: {
       await Product.bulkWrite(keyOps, { ordered: false }).catch(() => undefined);
     }
 
+    // Backfill seguro de metadados visuais (variant/cardLanguage) quando o anúncio no Itacaré
+    // estava como 'normal'/vazio mas o MYP informou Foil, Reverse Holo, Poké Ball, etc.
+    const metaOps: any[] = [];
+    const seenMetaProdIds = new Set<string>();
+    const considerMetaBackfill = (prodId: string | null | undefined, item: ParsedMypSingle) => {
+      if (!prodId || seenMetaProdIds.has(prodId)) return;
+      const live = aliveProducts.get(prodId);
+      if (!live) return;
+      const patch: Record<string, string> = {};
+      if (live.variant === 'normal' && item.variant && item.variant !== 'normal') {
+        patch.variant = item.variant;
+      }
+      if (!live.cardLanguage && item.cardLanguage) {
+        patch.cardLanguage = item.cardLanguage;
+      }
+      if (Object.keys(patch).length > 0) {
+        seenMetaProdIds.add(prodId);
+        metaOps.push({
+          updateOne: {
+            filter: { _id: prodId, seller: sellerId },
+            update: { $set: patch },
+          },
+        });
+      }
+    };
+    for (const ins of diff.toInsert) {
+      if (ins.syncState !== 'removido_myp') considerMetaBackfill(ins.publishedProductId, ins.item);
+    }
+    for (const upd of diff.toUpdate) {
+      const prevSnap = snapshots.find((s) => s.id === upd.id);
+      const prodId = upd.publishedProductId !== undefined ? upd.publishedProductId : prevSnap?.publishedProductId;
+      considerMetaBackfill(prodId, upd.item);
+    }
+    if (metaOps.length > 0) {
+      await Product.bulkWrite(metaOps, { ordered: false }).catch(() => undefined);
+    }
+
     await Seller.updateOne(
       { _id: sellerId, mypUsername: normalizedUser },
       { $set: { mypLastSyncedAt: syncStartedAt } },

@@ -254,4 +254,63 @@ describe('parseMypStorePage', () => {
     assert.equal(res.items.length, 20);
     assert.equal(res.hasMore, true);
   });
+
+  it('detecta variantes Foil, Reverse Foil, Pokeball Foil e Masterball Foil via span ou data-resumo', () => {
+    const html = `
+      <ul id="produtos-lista-principal">
+        <li class="stream-item" data-key="201">
+          <div class="card" data-ga-item-id="pokemon_sw_004/132">
+            <a class="card-img-link" href="/pokemon/produto/40727/entei">
+              <img class="card-thumb" src="https://img.mypcards.com/img/1/entei_thumb.jpg">
+            </a>
+            <div class="card-dados">
+              <div class="card-name"><h3>Entei (004/132)</h3><span class="card-edicao" title="Maravilhas Secretas">SW</span></div>
+              <div class="card-qualidade">
+                <div>
+                  <span class="chip-verde" title="NM - Quase nova">NM</span>
+                  <button data-resumo='{"versao":"Foil"}'></button>
+                </div>
+              </div>
+              <div class="card-estatistica"><span class="quantidade-num">1</span><span class="card-preco">R$ 10,00</span></div>
+            </div>
+          </div>
+        </li>
+        <li class="stream-item" data-key="202">
+          <div class="card" data-ga-item-id="pokemon_pre_010/131">
+            <a class="card-img-link" href="/pokemon/produto/260310/eevee">
+              <img class="card-thumb" src="https://img.mypcards.com/img/1/eevee_thumb.jpg">
+            </a>
+            <div class="card-dados">
+              <div class="card-name"><h3>Eevee (010/131)</h3><span class="card-edicao" title="Evoluções Prismáticas">PRE</span></div>
+              <div class="card-qualidade">
+                <div><span class="chip-verde" title="NM - Quase nova">NM</span></div>
+                <span title="Pokeball Foil">Pokeball Foil</span>
+              </div>
+              <div class="card-estatistica"><span class="quantidade-num">1</span><span class="card-preco">R$ 25,00</span></div>
+            </div>
+          </div>
+        </li>
+        <li class="stream-item" data-key="203">
+          <div class="card" data-ga-item-id="pokemon_pre_011/131">
+            <a class="card-img-link" href="/pokemon/produto/260311/umbreon">
+              <img class="card-thumb" src="https://img.mypcards.com/img/1/umbreon_thumb.jpg">
+            </a>
+            <div class="card-dados">
+              <div class="card-name"><h3>Umbreon (011/131)</h3><span class="card-edicao" title="Evoluções Prismáticas">PRE</span></div>
+              <div class="card-qualidade">
+                <div><span class="chip-verde" title="NM - Quase nova">NM</span></div>
+                <span title="Masterball Foil">Masterball Foil</span>
+              </div>
+              <div class="card-estatistica"><span class="quantidade-num">1</span><span class="card-preco">R$ 80,00</span></div>
+            </div>
+          </div>
+        </li>
+      </ul>
+    `;
+    const res = parseMypStorePage(html, 'pokemon');
+    assert.equal(res.items.length, 3);
+    assert.equal(res.items[0]?.variant, 'foil');
+    assert.equal(res.items[1]?.variant, 'poke_ball');
+    assert.equal(res.items[2]?.variant, 'master_ball');
+  });
 });

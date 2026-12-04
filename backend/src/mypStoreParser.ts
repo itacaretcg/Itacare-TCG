@@ -235,16 +235,19 @@ function mapLanguage(qualHtml: string): '' | Language {
 
 function mapVariant(qualHtml: string): CardVariant {
   const titles = [...qualHtml.matchAll(/title="([^"]+)"/gi)].map((m) => decodeHtmlEntities(m[1] || '').toLowerCase());
+  const resumoVersions = [...qualHtml.matchAll(/"versao"\s*:\s*"([^"]+)"/gi)].map((m) =>
+    decodeHtmlEntities(m[1] || '').toLowerCase(),
+  );
   const text = stripTags(qualHtml).toLowerCase();
-  const hay = `${titles.join(' ')} ${text}`;
+  const hay = `${resumoVersions.join(' ')} ${titles.join(' ')} ${text}`;
 
   if (hay.includes('master ball') || hay.includes('masterball')) return 'master_ball';
-  if (hay.includes('poké ball') || hay.includes('poke ball') || hay.includes('pokeball')) return 'poke_ball';
+  if (hay.includes('poké ball') || hay.includes('poke ball') || hay.includes('pokeball') || hay.includes('pokébola') || hay.includes('pokebola')) return 'poke_ball';
   if (hay.includes('dusk ball') || hay.includes('duskball')) return 'dusk_ball';
   if (hay.includes('friend ball') || hay.includes('friendball')) return 'friend_ball';
   if (hay.includes('energy symbol')) return 'energy_symbol';
-  if (hay.includes('reverse foil') || hay.includes('reverse holo')) return 'reverse_holo';
-  if (/\bfoil\b|\bholo\b/.test(hay)) return 'foil';
+  if (hay.includes('reverse foil') || hay.includes('reverse holo') || /\breverse\b/.test(hay)) return 'reverse_holo';
+  if (/\bfoil\b|\bholo\b|hologr[aá]fic/.test(hay)) return 'foil';
   return 'normal';
 }
 

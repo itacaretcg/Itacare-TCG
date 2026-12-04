@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   api,
@@ -990,11 +990,31 @@ function SellerProductModal({
 }
 
 function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: () => void; onDelete: () => void }) {
+  const variantLabel =
+    product.category === 'single' && product.variant && product.variant !== 'normal'
+      ? VARIANT_LABEL[product.variant as CardVariant] || product.variant
+      : '';
+  const langLabel =
+    product.category === 'single' && product.cardLanguage
+      ? LANGUAGE_LABEL[product.cardLanguage as Language] || product.cardLanguage
+      : '';
+
   return (
     <tr>
       <td>
         <span className="mini-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : <ProductArt category={product.category} type={product.type} />}</span>
-        {product.name}
+        <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '3px', verticalAlign: 'middle' }}>
+          <span>{product.name}</span>
+          {product.category === 'single' && (
+            <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', fontSize: '.76rem' }}>
+              {product.setName && <span className="muted">{product.setName}</span>}
+              {product.cardNumber && <span className="muted">#{product.cardNumber}</span>}
+              {product.condition && <span className="myp-badge">{product.condition}</span>}
+              {langLabel && <span className="myp-badge">{langLabel}</span>}
+              {variantLabel && <span className="myp-badge myp-badge-variant">{variantLabel}</span>}
+            </span>
+          )}
+        </span>
       </td>
       <td data-label="Preço">{brl(product.price)}</td>
       <td data-label="Estoque">{product.stock}</td>
@@ -1024,6 +1044,39 @@ export default function SellerDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+
+  // Busca, filtros e paginação da aba "Meus anúncios"
+  const [productSearch, setProductSearch] = useState('');
+  const [productStatusFilter, setProductStatusFilter] = useState<'all' | Product['status']>('all');
+  const [productVariantFilter, setProductVariantFilter] = useState<'' | CardVariant>('');
+  const [productsPage, setProductsPage] = useState(1);
+  const PRODUCTS_PER_PAGE = 25;
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      if (productStatusFilter !== 'all' && p.status !== productStatusFilter) return false;
+      if (productVariantFilter) {
+        const pVar = (p.variant || 'normal') as CardVariant;
+        if (p.category !== 'single' || pVar !== productVariantFilter) return false;
+      }
+      if (!q) return true;
+      const varLabel = (VARIANT_LABEL[(p.variant || 'normal') as CardVariant] || '').toLowerCase();
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.setName || '').toLowerCase().includes(q) ||
+        (p.cardNumber || '').toLowerCase().includes(q) ||
+        varLabel.includes(q)
+      );
+    });
+  }, [products, productSearch, productStatusFilter, productVariantFilter]);
+
+  const productsTotalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
+  const safeProductsPage = Math.min(productsPage, productsTotalPages);
+  const pagedProducts = useMemo(() => {
+    const start = (safeProductsPage - 1) * PRODUCTS_PER_PAGE;
+    return filteredProducts.slice(start, start + PRODUCTS_PER_PAGE);
+  }, [filteredProducts, safeProductsPage]);
 
   const loadSales = (page = salesPage) => {
     setSalesLoading(true);
@@ -1281,7 +1334,10 @@ export default function SellerDashboard() {
         <div className="seller-dash">
           <div className="panel seller-my-products-panel">
             <div className="panel-head centered seller-sales-head">
-              <h3>Meus anúncios ({products.length})</h3>
+              <h3>
+                Meus anúncios ({filteredProducts.length}
+                {filteredProducts.length !== products.length ? ` de ${products.length}` : ''})
+              </h3>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm seller-panel-close"
@@ -1293,13 +1349,61 @@ export default function SellerDashboard() {
               </button>
             </div>
             {notice && <p className="success center">{notice}</p>}
+
+            <div
+              className="myp-toolbar-filters"
+              style={{ justifyContent: 'center', margin: '0 0 14px', flexWrap: 'wrap' }}
+            >
+              <input
+                type="search"
+                className="myp-search-input"
+                value={productSearch}
+                onChange={(e) => {
+                  setProductSearch(e.target.value);
+                  setProductsPage(1);
+                }}
+                placeholder="Buscar carta, coleção, número ou versão (ex: foil, reverse)..."
+                aria-label="Buscar em Meus anúncios"
+              />
+              <select
+                className="myp-game-select"
+                value={productStatusFilter}
+                onChange={(e) => {
+                  setProductStatusFilter(e.target.value as 'all' | Product['status']);
+                  setProductsPage(1);
+                }}
+                aria-label="Filtrar por status"
+              >
+                <option value="all">Todos os status ({products.length})</option>
+                <option value="ativo">Ativos ({active})</option>
+                <option value="inativo">Inativos ({products.filter((p) => p.status === 'inativo').length})</option>
+                <option value="pendente">Pendentes ({pending})</option>
+              </select>
+              <select
+                className="myp-game-select"
+                value={productVariantFilter}
+                onChange={(e) => {
+                  setProductVariantFilter(e.target.value as '' | CardVariant);
+                  setProductsPage(1);
+                }}
+                aria-label="Filtrar por versão da carta"
+              >
+                <option value="">Todas as versões</option>
+                {VARIANTS.map((v) => (
+                  <option key={v} value={v}>
+                    {VARIANT_LABEL[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr><th>Produto</th><th>Preço</th><th>Estoque</th><th>Vendidos</th><th>Status</th><th>Ação</th></tr>
                 </thead>
                 <tbody>
-                  {products.map((p) => (
+                  {pagedProducts.map((p) => (
                     <ProductRow
                       key={p.id}
                       product={p}
@@ -1317,10 +1421,48 @@ export default function SellerDashboard() {
                       }}
                     />
                   ))}
-                  {products.length === 0 && <tr><td colSpan={6} className="empty">Nenhum anúncio ainda.</td></tr>}
+                  {pagedProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="empty">
+                        {products.length === 0
+                          ? 'Nenhum anúncio ainda.'
+                          : 'Nenhum anúncio encontrado com os filtros atuais.'}
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {productsTotalPages > 1 && (
+              <div className="myp-pagination">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={safeProductsPage <= 1}
+                  onClick={() => {
+                    setProductsPage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  Anterior
+                </button>
+                <span className="muted">
+                  Página {safeProductsPage} de {productsTotalPages} ({filteredProducts.length} anúncios)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={safeProductsPage >= productsTotalPages}
+                  onClick={() => {
+                    setProductsPage((p) => Math.min(productsTotalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  Próxima
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
