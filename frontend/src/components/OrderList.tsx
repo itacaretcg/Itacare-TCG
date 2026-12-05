@@ -21,7 +21,14 @@ export default function OrderList({ orders }: { orders: Order[] }) {
             <strong>Pedido #{o.id.slice(-6).toUpperCase()}</strong>
             <p className="muted">{new Date(o.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })} · {o.items.length} {o.items.length === 1 ? 'item' : 'itens'}</p>
           </div>
-          <span className={`pill order-${o.status}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span className={`pill order-${o.status}`}>{ORDER_STATUS_LABEL[o.status]}</span>
+            {(o.pendingReviewCount ?? 0) > 0 && (
+              <span className="pill pendente" title="Você tem loja(s) pendente(s) de avaliação neste pedido">
+                ★ Avaliar loja
+              </span>
+            )}
+          </div>
           <strong className="price">{brl(o.total)}</strong>
         </Link>
       ))}

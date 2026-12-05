@@ -1885,7 +1885,23 @@ app.get(
     const orders = await Order.find({ buyer: req.currentUser!._id }).sort({ createdAt: -1 });
     const allItems = orders.flatMap((o) => o.items);
     await enrichOrderItems(allItems as any[]);
-    res.json(orders.map((o) => o.toJSON()));
+    const orderIds = orders.map((o) => o._id);
+    const existingReviews = orderIds.length
+      ? await Review.find({ order: { $in: orderIds } }, 'order seller').lean()
+      : [];
+    const reviewedKeys = new Set(existingReviews.map((r) => `${String(r.order)}:${String(r.seller)}`));
+    res.json(
+      orders.map((o) => {
+        const oid = String(o._id);
+        const pendingReviewCount =
+          o.status === 'cancelado'
+            ? 0
+            : o.paymentGroups.filter(
+                (g) => (o.status === 'entregue' || Boolean(g.deliveredAt)) && !reviewedKeys.has(`${oid}:${String(g.seller)}`),
+              ).length;
+        return { ...o.toJSON(), pendingReviewCount };
+      }),
+    );
   }),
 );
 
@@ -2008,6 +2024,7 @@ app.get(
             labelUrl: group.labelUrl || null,
             melhorEnvioId: group.melhorEnvioId || null,
             postedAt: group.postedAt ?? null,
+            deliveredAt: group.deliveredAt ?? null,
           },
         };
       }),
@@ -2078,9 +2095,8 @@ app.patch(
   }),
 );
 
-// Vendedor confirma que levou o pacote na agência dos Correios de verdade — ver o comentário
-// em POST /api/admin/orders/:id/payment-groups/:sellerId/posted (mesma lógica, aqui escopado pro
-// próprio vendedor logado em vez de um :sellerId arbitrário).
+// Vendedor marca seu envio como postado/a caminho — funciona tanto com etiqueta do Melhor Envio
+// quanto em envios próprios (carta registrada, entrega local, retirada etc., com rastreio opcional).
 app.patch(
   '/api/orders/:id/payment-groups/posted',
   requireAuth,
@@ -2091,13 +2107,68 @@ app.patch(
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (order.status === 'cancelado') return res.status(400).json({ message: 'Este pedido foi cancelado' });
     const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
     if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
-    if (!group.trackingCode) return res.status(400).json({ message: 'Essa etiqueta ainda não está pronta' });
-    if (group.postedAt) return res.status(400).json({ message: 'Esse envio já foi marcado como postado' });
+    if (group.status !== 'pago') return res.status(400).json({ message: 'Confirme o pagamento antes de marcar como enviado' });
+    if (group.postedAt) return res.status(400).json({ message: 'Esse envio já foi marcado como enviado' });
+    const rawTracking = typeof req.body?.trackingCode === 'string' ? req.body.trackingCode.trim().slice(0, 80) : '';
+    if (rawTracking && !group.trackingCode) {
+      group.trackingCode = rawTracking;
+    }
     group.postedAt = new Date();
     maybeShipOrder(order);
     await order.save();
+    if (order.buyer) {
+      const codeSuffix = group.trackingCode ? ` (rastreio: ${group.trackingCode})` : '';
+      void notify(order.buyer, {
+        icon: '🚚',
+        title: 'Pedido enviado!',
+        body: `${seller.name} marcou seu pedido #${String(order._id).slice(-6).toUpperCase()} como enviado${codeSuffix}.`,
+        link: `/pedido/${order._id}`,
+      });
+    }
+    res.json({ ok: true });
+  }),
+);
+
+// Vendedor marca seu grupo como entregue — libera a avaliação para o comprador e envia notificação.
+// Proteção de escrow: só avança o status global para "entregue" automaticamente quando todos os
+// grupos forem Pix direto (sem saldo retido na plataforma). Para grupos Mercado Pago, o saldo só é
+// liberado quando o comprador confirmar o recebimento, o admin marcar ou vencer a rede de segurança.
+app.patch(
+  '/api/orders/:id/payment-groups/delivered',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (order.status === 'cancelado') return res.status(400).json({ message: 'Este pedido foi cancelado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (group.status !== 'pago') return res.status(400).json({ message: 'Confirme o pagamento antes de marcar como entregue' });
+    if (group.deliveredAt || order.status === 'entregue') {
+      return res.status(400).json({ message: 'Esse pedido já foi marcado como entregue' });
+    }
+    const now = new Date();
+    if (!group.postedAt) group.postedAt = now;
+    group.deliveredAt = now;
+    maybeShipOrder(order);
+    if (order.paymentGroups.every((g) => Boolean(g.deliveredAt) && g.method === 'pix_direto')) {
+      order.status = 'entregue';
+    }
+    await order.save();
+    if (order.buyer) {
+      void notify(order.buyer, {
+        icon: '⭐',
+        title: 'Pedido entregue — avalie a loja!',
+        body: `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Toque para avaliar sua experiência.`,
+        link: `/pedido/${order._id}`,
+      });
+    }
     res.json({ ok: true });
   }),
 );
@@ -2236,7 +2307,9 @@ app.post(
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
     if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
-    if (order.status !== 'entregue') return res.status(400).json({ message: 'Só é possível avaliar depois que o pedido for entregue' });
+    const sellerGroup = order.paymentGroups.find((g) => String(g.seller) === parsed.data.seller);
+    const isSellerDelivered = order.status === 'entregue' || Boolean(sellerGroup?.deliveredAt);
+    if (!isSellerDelivered) return res.status(400).json({ message: 'Só é possível avaliar depois que o pedido for entregue' });
     if (!order.items.some((it) => String(it.seller) === parsed.data.seller)) {
       return res.status(400).json({ message: 'Esse vendedor não faz parte deste pedido' });
     }
@@ -2254,6 +2327,15 @@ app.post(
         comment: parsed.data.comment,
       });
       await recomputeSellerRating(parsed.data.seller);
+      const reviewedSeller = await Seller.findById(parsed.data.seller, 'userId name').lean();
+      if (reviewedSeller?.userId) {
+        void notify(reviewedSeller.userId, {
+          icon: '⭐',
+          title: `Nova avaliação: ${stars.toFixed(1)} estrelas!`,
+          body: `${req.currentUser!.name} avaliou sua loja no pedido #${String(order._id).slice(-6).toUpperCase()}.`,
+          link: '/vender',
+        });
+      }
       res.status(201).json(review.toJSON());
     } catch (err) {
       if ((err as { code?: number }).code === 11000) return res.status(409).json({ message: 'Você já avaliou este vendedor para este pedido' });
@@ -2776,6 +2858,14 @@ app.patch(
     // novo o que ainda não foi liberado (ex.: um grupo cujo pagamento confirmou só depois).
     if (status.data === 'entregue' && !wasDelivered && order.channel !== 'manual') {
       await releaseDeliveredOrderGroups(order);
+      if (order.buyer) {
+        void notify(order.buyer, {
+          icon: '⭐',
+          title: 'Pedido entregue — avalie sua compra!',
+          body: `Seu pedido #${String(order._id).slice(-6).toUpperCase()} foi entregue. Avalie o vendedor e ajude a comunidade.`,
+          link: `/pedido/${order._id}`,
+        });
+      }
     }
     res.json(order.toJSON());
   }),

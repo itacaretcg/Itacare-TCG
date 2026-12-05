@@ -271,6 +271,7 @@ const orderPaymentGroupSchema = new Schema(
     melhorEnvioId: { type: String, default: '' },
     shippedAt: { type: Date },
     postedAt: { type: Date },
+    deliveredAt: { type: Date },
   },
   { _id: false },
 );

@@ -23,6 +23,7 @@ import {
   type Product,
   type Rarity,
   RARITY_CLASS,
+  type Review,
   type Seller,
   type SellerCommission,
   type SellerOrder,
@@ -46,6 +47,7 @@ import ModalHero from '../components/ModalHero';
 import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
 import { BarChartIcon, CardsIcon, CloseIcon, EditIcon, HomeIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
+import { StarDisplay } from '../components/StarRating';
 
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
@@ -245,6 +247,7 @@ function SalesPanel({
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
@@ -263,14 +266,36 @@ function SalesPanel({
     setBusyId(orderId);
     setError('');
     try {
-      await api.confirmPosted(orderId);
+      const code = (trackingDrafts[orderId] ?? '').trim();
+      await api.confirmPosted(orderId, code || undefined);
+      setTrackingDrafts((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como postado.');
+      setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como enviado.');
     } finally {
       setBusyId('');
     }
   };
+
+  const markDelivered = async (orderId: string) => {
+    if (!confirmAction('Confirmar que este pedido foi entregue ao comprador? Isso libera a avaliação da sua loja para o comprador.')) return;
+    setBusyId(orderId);
+    setError('');
+    try {
+      await api.confirmSellerDelivered(orderId);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como entregue.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const confirmAction = (msg: string) => window.confirm(msg);
 
   const downloadLabel = async (orderId: string) => {
     setBusyId(orderId);
@@ -416,43 +441,75 @@ function SalesPanel({
 
                   {o.notes && <p className="seller-order-notes"><strong>Observação do comprador:</strong> {o.notes}</p>}
 
-                  {(canConfirmPix || o.group.trackingCode || o.group.melhorEnvioId) && (
-                    <div className="seller-order-actions">
-                      {canConfirmPix && (
-                        <>
-                          {o.group.buyerMarkedPaidAt ? (
-                            <span className="pill order-entregue">Comprador avisou que pagou</span>
-                          ) : (
-                            <span className="pill pendente">Aguardando Pix · estoque livre na vitrine</span>
-                          )}
-                          <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
-                            {busyId === o.id
-                              ? 'Confirmando...'
-                              : o.status === 'cancelado'
-                                ? 'Confirmar Pix e reativar pedido'
-                                : 'Confirmar Pix e reservar pedido'}
-                          </button>
-                        </>
-                      )}
-                      {o.group.trackingCode ? (
-                        <>
-                          <span className="muted small">Rastreio: {o.group.trackingCode}</span>
-                          <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
-                            {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
-                          </button>
-                          {o.group.postedAt ? (
-                            <span className="muted small">Postado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
-                          ) : (
-                            <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
-                              {busyId === o.id ? 'Marcando...' : 'Marcar como postado'}
+                  {(() => {
+                    const isPaid = o.group.status === 'pago' && o.status !== 'cancelado';
+                    const isDelivered = o.status === 'entregue' || Boolean(o.group.deliveredAt);
+                    const canMarkPosted = isPaid && !o.group.postedAt && !isDelivered;
+                    const canMarkDelivered = isPaid && !isDelivered;
+                    if (!canConfirmPix && !o.group.trackingCode && !o.group.melhorEnvioId && !isPaid) return null;
+                    return (
+                      <div className="seller-order-actions">
+                        {canConfirmPix && (
+                          <>
+                            {o.group.buyerMarkedPaidAt ? (
+                              <span className="pill order-entregue">Comprador avisou que pagou</span>
+                            ) : (
+                              <span className="pill pendente">Aguardando Pix · estoque livre na vitrine</span>
+                            )}
+                            <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
+                              {busyId === o.id
+                                ? 'Confirmando...'
+                                : o.status === 'cancelado'
+                                  ? 'Confirmar Pix e reativar pedido'
+                                  : 'Confirmar Pix e reservar pedido'}
                             </button>
-                          )}
-                        </>
-                      ) : o.group.melhorEnvioId ? (
-                        <span className="muted small">Etiqueta processando...</span>
-                      ) : null}
-                    </div>
-                  )}
+                          </>
+                        )}
+                        {o.group.trackingCode ? (
+                          <>
+                            <span className="muted small">Rastreio: {o.group.trackingCode}</span>
+                            {o.group.melhorEnvioId && (
+                              <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
+                                {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
+                              </button>
+                            )}
+                          </>
+                        ) : o.group.melhorEnvioId ? (
+                          <span className="muted small">Etiqueta processando...</span>
+                        ) : null}
+                        {o.group.postedAt && !isDelivered && (
+                          <span className="muted small">Enviado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
+                        )}
+                        {canMarkPosted && (
+                          <>
+                            {!o.group.trackingCode && !o.group.melhorEnvioId && (
+                              <input
+                                type="text"
+                                placeholder="Cód. rastreio (opcional)"
+                                aria-label="Código de rastreio opcional"
+                                value={trackingDrafts[o.id] ?? ''}
+                                onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                                style={{ maxWidth: 180, padding: '5px 8px', fontSize: '0.82rem' }}
+                              />
+                            )}
+                            <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
+                              {busyId === o.id ? 'Marcando...' : o.group.trackingCode ? 'Marcar como postado' : 'Marcar como enviado'}
+                            </button>
+                          </>
+                        )}
+                        {canMarkDelivered && (
+                          <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markDelivered(o.id)}>
+                            {busyId === o.id ? 'Salvando...' : 'Marcar como entregue'}
+                          </button>
+                        )}
+                        {isDelivered && (
+                          <span className="pill order-entregue">
+                            ✓ Entregue{o.group.deliveredAt ? ` em ${new Date(o.group.deliveredAt).toLocaleDateString('pt-BR')}` : ''}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -476,6 +533,100 @@ function SalesPanel({
                 className="btn btn-outline btn-sm"
                 disabled={pagination.page >= pagination.totalPages || loading}
                 onClick={() => onPageChange(pagination.page + 1)}
+              >
+                Próxima
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Avaliações recebidas pela loja — exibe média, notas por critério e comentários dos compradores. */
+function SellerReviewsPanel({ seller }: { seller: Seller }) {
+  const [items, setItems] = useState<Review[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    api
+      .sellerReviews(seller.id, page)
+      .then((res) => {
+        setItems(res.items);
+        setTotal(res.total);
+        setPages(res.pages);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  }, [seller.id, page]);
+
+  return (
+    <div className="panel card">
+      <div className="panel-head">
+        <div>
+          <h3>Avaliações da loja ({total})</h3>
+          <p className="muted small">
+            {seller.ratingCount > 0
+              ? `Média geral: ${seller.ratingAvg.toFixed(1)} de 5 estrelas.`
+              : 'Quando um pedido for marcado como entregue, o comprador recebe uma notificação para avaliar sua loja.'}
+          </p>
+        </div>
+        {seller.ratingCount > 0 && <StarDisplay value={seller.ratingAvg} size={18} />}
+      </div>
+
+      {seller.detailedRatingCount > 0 && (
+        <div className="rating-breakdown" style={{ marginBottom: 14 }}>
+          <div><StarDisplay value={seller.shippingRatingAvg} size={14} /> Eficiência no envio</div>
+          <div><StarDisplay value={seller.packagingRatingAvg} size={14} /> Embalagem</div>
+          <div><StarDisplay value={seller.accuracyRatingAvg} size={14} /> Exatidão do envio</div>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="muted small">Carregando avaliações…</p>
+      ) : items.length === 0 ? (
+        <p className="empty">Nenhuma avaliação recebida ainda. Marque seus pedidos concluídos como entregues na aba Vendas para liberar a avaliação aos compradores.</p>
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {items.map((r) => (
+              <article key={r.id} className="review-card">
+                <div className="review-head">
+                  <StarDisplay value={r.stars} size={14} />
+                  <strong>{r.buyerName}</strong>
+                  <span className="muted small">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
+                </div>
+                {r.shippingStars && r.packagingStars && r.accuracyStars && (
+                  <p className="muted small" style={{ margin: '4px 0' }}>
+                    Envio: {r.shippingStars}/5 · Embalagem: {r.packagingStars}/5 · Exatidão: {r.accuracyStars}/5
+                  </p>
+                )}
+                {r.comment && <p className="review-comment">{r.comment}</p>}
+              </article>
+            ))}
+          </div>
+
+          {pages > 1 && (
+            <div className="myp-pagination" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Anterior
+              </button>
+              <span className="muted">Página {page} de {pages}</span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page >= pages}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
               >
                 Próxima
               </button>
@@ -1312,6 +1463,7 @@ export default function SellerDashboard() {
                 />
               </div>
             </div>
+            <SellerReviewsPanel seller={seller} />
           </div>
         </>
       )}

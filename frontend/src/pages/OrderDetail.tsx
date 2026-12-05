@@ -539,7 +539,7 @@ export default function OrderDetail() {
                 group={group}
                 items={order.items.filter((i) => i.seller === group.seller)}
                 orderId={order.id}
-                canReview={order.status === 'entregue'}
+                canReview={order.status === 'entregue' || Boolean(group.deliveredAt)}
                 existingReview={reviews.find((r) => r.seller === group.seller)}
                 onReviewed={(review) => setReviews((rs) => [...rs, review])}
                 onPay={async () => {

@@ -905,6 +905,7 @@ export interface PaymentGroup {
   melhorEnvioId?: string;
   shippedAt?: string;
   postedAt?: string;
+  deliveredAt?: string;
 }
 
 export interface AdminUserInput {
@@ -1054,6 +1055,7 @@ export interface Order {
   notes: string;
   createdAt: string;
   paymentGroups: PaymentGroup[];
+  pendingReviewCount?: number;
   couponCode?: string;
   couponDiscount?: number;
 }
@@ -1103,6 +1105,7 @@ export interface SellerOrder {
     labelUrl: string | null;
     melhorEnvioId: string | null;
     postedAt: string | null;
+    deliveredAt: string | null;
   };
 }
 
@@ -1344,8 +1347,13 @@ export const api = {
     request<SellerOrdersResponse>(`/sellers/me/orders?page=${page}&limit=${limit}`),
   confirmPixReceived: (orderId: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
-  confirmPosted: (orderId: string) =>
-    request<{ ok: true }>(`/orders/${orderId}/payment-groups/posted`, { method: 'PATCH' }),
+  confirmPosted: (orderId: string, trackingCode?: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/posted`, {
+      method: 'PATCH',
+      body: JSON.stringify(trackingCode ? { trackingCode } : {}),
+    }),
+  confirmSellerDelivered: (orderId: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/delivered`, { method: 'PATCH' }),
   myLabelUrl: (orderId: string) =>
     request<{ labelUrl: string }>(`/orders/${orderId}/payment-groups/label-url`, { method: 'POST' }),
   markPaidByBuyer: (orderId: string, seller: string) =>
