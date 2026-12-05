@@ -426,10 +426,14 @@ app.get(
       }
     }
 
+    if (q.variant && (CARD_VARIANTS as readonly string[]).includes(String(q.variant))) {
+      andClauses.push({ variant: String(q.variant) });
+    }
+
     if (q.q?.trim()) {
       const searchTerm = q.q.trim().slice(0, 60);
       const rx = new RegExp(escapeRegex(searchTerm), 'i');
-      andClauses.push({ $or: [{ name: rx }, { description: rx }, { setName: rx }] });
+      andClauses.push({ $or: [{ name: rx }, { description: rx }, { setName: rx }, { cardNumber: rx }] });
     }
 
     const min = q.minPrice ? Number(q.minPrice) : undefined;
@@ -752,27 +756,87 @@ app.post(
   }),
 );
 
-// Listagem pública de vendedores para filtros e vitrines
+// Listagem pública de vendedores para diretório social, busca por loja e filtros
 app.get(
   '/api/sellers',
-  wrap(async (_req, res) => {
-    const sellers = await Seller.find().select('_id name city state isOfficial logoUrl').sort({ isOfficial: -1, name: 1 }).lean();
-    const counts = await Product.aggregate<{ _id: any; count: number }>([
-      { $match: { status: 'ativo' } },
-      { $group: { _id: '$seller', count: { $sum: 1 } } },
+  wrap(async (req, res) => {
+    const q = req.query as Record<string, string | undefined>;
+    const search = (q.q || '').trim().slice(0, 60);
+    const gameFilter = q.game && (GAME_IDS as readonly string[]).includes(q.game) ? q.game : '';
+    const sortBy = q.sort || 'featured';
+
+    const sellerFilter: Record<string, unknown> = {};
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      sellerFilter.$or = [{ name: rx }, { city: rx }, { state: rx }, { bio: rx }];
+    }
+
+    const [sellers, activeStats, soldStats] = await Promise.all([
+      Seller.find(sellerFilter)
+        .select('_id name city state bio isOfficial logoUrl ratingAvg ratingCount createdAt')
+        .sort({ isOfficial: -1, name: 1 })
+        .lean(),
+      Product.aggregate<{ _id: any; count: number; games: string[] }>([
+        { $match: { status: 'ativo' } },
+        {
+          $group: {
+            _id: '$seller',
+            count: { $sum: 1 },
+            games: { $addToSet: { $ifNull: ['$game', 'pokemon'] } },
+          },
+        },
+      ]),
+      Product.aggregate<{ _id: any; totalSold: number }>([
+        { $group: { _id: '$seller', totalSold: { $sum: '$soldCount' } } },
+      ]),
     ]);
-    const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
-    res.json(
-      sellers.map((s) => ({
+
+    const activeMap = new Map(activeStats.map((c) => [String(c._id), { count: c.count, games: c.games.filter(Boolean) }]));
+    const soldMap = new Map(soldStats.map((s) => [String(s._id), s.totalSold]));
+
+    let rows = sellers.map((s) => {
+      const stats = activeMap.get(String(s._id));
+      return {
         id: String(s._id),
         name: s.name,
         city: s.city || '',
         state: s.state || '',
+        bio: s.bio || '',
         isOfficial: Boolean(s.isOfficial),
         logoUrl: s.logoUrl || '',
-        productCount: countMap.get(String(s._id)) ?? 0,
-      })),
-    );
+        ratingAvg: Number(s.ratingAvg ?? 0),
+        ratingCount: Number(s.ratingCount ?? 0),
+        createdAt: s.createdAt,
+        productCount: stats?.count ?? 0,
+        totalSold: soldMap.get(String(s._id)) ?? 0,
+        games: stats?.games ?? [],
+      };
+    });
+
+    if (gameFilter) {
+      rows = rows.filter((r) => r.games.includes(gameFilter));
+    }
+
+    if (sortBy === 'products') {
+      rows.sort((a, b) => b.productCount - a.productCount || a.name.localeCompare(b.name));
+    } else if (sortBy === 'sales') {
+      rows.sort((a, b) => b.totalSold - a.totalSold || b.productCount - a.productCount);
+    } else if (sortBy === 'rating') {
+      rows.sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount || b.productCount - a.productCount);
+    } else if (sortBy === 'newest') {
+      rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } else {
+      // featured: Oficial primeiro, depois quem tem mais anúncios ativos e vendas
+      rows.sort(
+        (a, b) =>
+          Number(b.isOfficial) - Number(a.isOfficial) ||
+          b.productCount - a.productCount ||
+          b.totalSold - a.totalSold ||
+          a.name.localeCompare(b.name),
+      );
+    }
+
+    res.json(rows);
   }),
 );
 

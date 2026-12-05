@@ -513,9 +513,15 @@ export interface PublicSeller {
   name: string;
   city?: string;
   state?: string;
+  bio?: string;
   isOfficial?: boolean;
   logoUrl?: string;
+  ratingAvg?: number;
+  ratingCount?: number;
+  createdAt?: string;
   productCount?: number;
+  totalSold?: number;
+  games?: string[];
 }
 
 export interface Seller {
@@ -1303,7 +1309,10 @@ export const api = {
     request<DeliveryQuote>('/delivery/quote', { method: 'POST', body: JSON.stringify({ deliveryId, zip, items }) }),
 
   // Vendedores / loja
-  sellers: () => request<PublicSeller[]>('/sellers'),
+  sellers: (params?: { q?: string; game?: string; sort?: string }) => {
+    const query = params ? qs(params as Record<string, string | undefined>) : '';
+    return request<PublicSeller[]>(`/sellers${query ? `?${query}` : ''}`);
+  },
   registerSeller: (data: { city: string; state?: string; bio?: string; pixKey?: string; pixKeyType?: PixKeyType; whatsapp?: string }) =>
     request<Seller>('/sellers', { method: 'POST', body: JSON.stringify(data) }),
   mySeller: () => request<Seller>('/sellers/me'),

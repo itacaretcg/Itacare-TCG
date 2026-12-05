@@ -1,8 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { api, CONDITION_LABEL, EXTENDED_GAMES, RARITY_LABEL, TOP_GAMES, type Condition, type Product, type Rarity, type Review, type SellerStorefront as Storefront } from '../lib/api';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  api,
+  CONDITION_LABEL,
+  EXTENDED_GAMES,
+  RARITY_LABEL,
+  TOP_GAMES,
+  VARIANT_LABEL,
+  type CardVariant,
+  type Condition,
+  type Product,
+  type Rarity,
+  type Review,
+  type SellerStorefront as Storefront,
+} from '../lib/api';
 import ProductCard from '../components/ProductCard';
-import { ChevronDown, ShopIcon } from '../components/Icons';
+import { ChevronDown, SearchIcon, ShopIcon } from '../components/Icons';
 import { StarDisplay } from '../components/StarRating';
 
 const ALL_GAMES = [...TOP_GAMES, ...EXTENDED_GAMES, { id: 'universal', label: 'Universal', icon: '🌐' }];
@@ -14,6 +27,7 @@ const SORTS = [
 ];
 const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'holo', 'ultra', 'secret'];
+const VARIANTS: CardVariant[] = ['normal', 'reverse_holo', 'foil', 'poke_ball', 'master_ball', 'dusk_ball', 'friend_ball', 'energy_symbol'];
 // Categorias de produto selado agrupadas na aba "Produtos" (tudo que não é carta avulsa).
 const SEALED_CATEGORIES = ['deck', 'set', 'booster', 'box', 'acessorio'];
 type StoreTab = 'avulsas' | 'produtos' | 'edicoes';
@@ -58,10 +72,31 @@ export default function SellerStorefront() {
 
   const condition = params.get('condition') ?? '';
   const rarity = params.get('rarity') ?? '';
+  const variant = params.get('variant') ?? '';
+  const game = params.get('game') ?? '';
+  const qParam = params.get('q') ?? '';
   const sort = params.get('sort') ?? 'newest';
   const page = Number(params.get('page') ?? '1') || 1;
   const tab = (params.get('tab') as StoreTab | null) ?? 'avulsas';
   const setName = params.get('setName') ?? '';
+
+  const [searchInput, setSearchInput] = useState(qParam);
+
+  useEffect(() => {
+    setSearchInput(qParam);
+  }, [qParam]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput.trim() === qParam.trim()) return;
+      const next = new URLSearchParams(params);
+      if (searchInput.trim()) next.set('q', searchInput.trim());
+      else next.delete('q');
+      next.delete('page');
+      setParams(next, { replace: true });
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Header/bio/estatísticas vêm de um fetch só (não precisa de paginação pra isso).
   useEffect(() => {
@@ -86,6 +121,9 @@ export default function SellerStorefront() {
         setName: tab === 'avulsas' ? setName : undefined,
         condition: tab === 'produtos' ? undefined : condition,
         rarity: tab === 'produtos' ? undefined : rarity,
+        variant: tab === 'produtos' ? undefined : variant,
+        game: game || undefined,
+        q: qParam || undefined,
         sort,
         page,
         limit: 24,
@@ -98,7 +136,7 @@ export default function SellerStorefront() {
       })
       .catch((e: Error) => setListError(e.message))
       .finally(() => setLoading(false));
-  }, [id, tab, setName, condition, rarity, sort, page]);
+  }, [id, tab, setName, condition, rarity, variant, game, qParam, sort, page]);
 
   // Aba "Edições": lista as edições (setName) distintas do vendedor com contagem, sem paginação.
   useEffect(() => {
@@ -154,6 +192,11 @@ export default function SellerStorefront() {
 
   return (
     <section className="section">
+      <div style={{ marginBottom: 12 }}>
+        <Link to="/lojas" className="btn btn-ghost btn-sm">
+          ← Ver todas as lojas e vendedores
+        </Link>
+      </div>
       <header className="store-head card">
         <span className="store-icon lg">{store.logoUrl ? <img src={store.logoUrl} alt="" /> : <ShopIcon />}</span>
         <div>
@@ -189,7 +232,7 @@ export default function SellerStorefront() {
       </header>
 
       <div className="stats store-stats">
-        <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{total}</strong></div>
+        <div className="stat"><span className="stat-head">Produtos ativos</span><strong>{store.products.length}</strong></div>
         <div className="stat"><span className="stat-head">Cartas vendidas</span><strong>{store.totalSold}</strong></div>
         <div className="stat"><span className="stat-head">Vendedor desde</span><strong>{new Date(store.createdAt).getFullYear()}</strong></div>
       </div>
@@ -269,11 +312,62 @@ export default function SellerStorefront() {
             </div>
           )}
 
+          {/* Busca dedicada dentro desta loja */}
+          <div className="store-search-bar card">
+            <div className="sellers-search-wrap">
+              <SearchIcon />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={
+                  tab === 'produtos'
+                    ? `Buscar boosters, boxes ou acessórios em ${store.name}...`
+                    : `Buscar carta, coleção ou número em ${store.name}...`
+                }
+                aria-label={`Buscar dentro da loja ${store.name}`}
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setSearchInput('');
+                    setFilter({ q: '' });
+                  }}
+                  aria-label="Limpar busca na loja"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="catalog-bar">
             <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
             <div className="catalog-controls">
+              {sellerGames.length > 1 && (
+                <label className="select-wrap">
+                  <select value={game} onChange={(e) => setFilter({ game: e.target.value })} aria-label="Filtrar por jogo">
+                    <option value="">Todos os jogos</option>
+                    {sellerGames.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {'icon' in g ? `${g.icon} ` : ''}{g.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </label>
+              )}
               {tab !== 'produtos' && (
                 <>
+                  <label className="select-wrap">
+                    <select value={variant} onChange={(e) => setFilter({ variant: e.target.value })} aria-label="Filtrar por versão">
+                      <option value="">Qualquer versão</option>
+                      {VARIANTS.map((v) => <option key={v} value={v}>{VARIANT_LABEL[v]}</option>)}
+                    </select>
+                    <ChevronDown />
+                  </label>
                   <label className="select-wrap">
                     <select value={condition} onChange={(e) => setFilter({ condition: e.target.value })}>
                       <option value="">Qualquer condição</option>

@@ -23,6 +23,7 @@ import ProductPage from './pages/ProductPage';
 import ProductOffers from './pages/ProductOffers';
 import SellerSignup from './pages/SellerSignup';
 import SellerStorefront from './pages/SellerStorefront';
+import SellersDirectory from './pages/SellersDirectory';
 import Delivery from './pages/Delivery';
 import Cart from './pages/Cart';
 import Orders from './pages/Orders';
@@ -150,6 +151,8 @@ export default function App() {
               </RequireAuth>
             }
           />
+          <Route path="/lojas" element={<SellersDirectory />} />
+          <Route path="/vendedores" element={<SellersDirectory />} />
           <Route path="/loja/:id" element={<SellerStorefront />} />
           <Route path="/entrega" element={<Delivery />} />
           <Route path="/carrinho" element={<Cart />} />
