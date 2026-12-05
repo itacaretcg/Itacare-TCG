@@ -57,6 +57,7 @@ export default function Footer() {
           <nav aria-label="Institucional">
             <h4>Institucional</h4>
             <Link to="/sobre">Sobre</Link>
+            <Link to="/entrega">Entrega e fretes</Link>
             <Link to="/roadmap">Roadmap</Link>
             <Link to="/sobre#contato">Contato</Link>
             <Link to="/privacidade">Privacidade</Link>
