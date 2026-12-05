@@ -506,6 +506,7 @@ export interface AdminSeller {
   customCommissionRate?: number | null;
   isCustomCommission?: boolean;
   logoUrl: string;
+  hasCustomLogo?: boolean;
 }
 
 export interface PublicSeller {
@@ -1570,6 +1571,16 @@ export const api = {
     request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ isOfficial }) }),
   setSellerCommission: (id: string, customCommissionRate: number | null) =>
     request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ customCommissionRate }) }),
+  adminSetSellerLogo: (id: string, logoUrl: string) =>
+    request<AdminSeller>(`/admin/sellers/${id}`, { method: 'PATCH', body: JSON.stringify({ logoUrl }) }),
+  adminUploadSellerLogo: async (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${API_BASE}/admin/sellers/${id}/logo`, { method: 'POST', body: form, credentials: 'include' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(body.message ?? 'Não foi possível enviar a imagem', res.status);
+    return body as AdminSeller;
+  },
   bulkSetSellerCommission: (customCommissionRate: number | null) =>
     request<{ ok: true; updatedCount: number }>('/admin/sellers/commission-bulk', {
       method: 'PATCH',

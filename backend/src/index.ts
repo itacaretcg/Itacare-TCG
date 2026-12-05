@@ -259,6 +259,20 @@ async function enrichOrderItems<T extends Record<string, any>>(items: T[]): Prom
   });
 }
 
+// Logo padrão da loja oficial (Itacaré TCG) quando não houver imagem personalizada enviada no admin.
+const OFFICIAL_DEFAULT_LOGO = '/logo.webp';
+function resolveSellerLogoUrl(seller?: { logoUrl?: string | null; isOfficial?: boolean } | null): string {
+  const direct = (seller?.logoUrl ?? '').trim();
+  if (direct) return direct;
+  return seller?.isOfficial ? OFFICIAL_DEFAULT_LOGO : '';
+}
+
+const sellerLogoUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://') || v.startsWith('/'), 'URL de imagem inválida');
+
 // Calcula o QR do Pix na hora da leitura em vez de guardar a imagem no banco: o texto
 // "copia e cola" (pixPayload) é tudo que precisa ficar salvo, a imagem é derivada dele.
 function resolveSellerWhatsapp(
@@ -353,7 +367,7 @@ const presentOrder = async (doc: InstanceType<typeof Order>) => {
         ...(pixKey !== undefined ? { pixKey } : {}),
         ...(pixPayload !== undefined ? { pixPayload } : {}),
         ...(sellerWhatsapp ? { sellerWhatsapp } : {}),
-        sellerLogoUrl: seller?.logoUrl ?? '',
+        sellerLogoUrl: resolveSellerLogoUrl(seller),
       };
       if (g.method === 'pix_direto' && pixPayload) {
         const pixQrDataUrl = await QRCode.toDataURL(pixPayload).catch(() => undefined);
@@ -803,7 +817,7 @@ app.get(
         state: s.state || '',
         bio: s.bio || '',
         isOfficial: Boolean(s.isOfficial),
-        logoUrl: s.logoUrl || '',
+        logoUrl: resolveSellerLogoUrl(s),
         ratingAvg: Number(s.ratingAvg ?? 0),
         ratingCount: Number(s.ratingCount ?? 0),
         createdAt: s.createdAt,
@@ -893,11 +907,7 @@ app.patch(
   wrap(async (req, res) => {
     const parsed = z
       .object({
-        logoUrl: z
-          .string()
-          .trim()
-          .max(500)
-          .refine((v) => !v || v.startsWith('http://') || v.startsWith('https://') || v.startsWith('/'), 'URL de imagem inválida'),
+        logoUrl: sellerLogoUrlSchema,
       })
       .safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
@@ -1076,7 +1086,12 @@ app.get(
       ]),
     ]);
     const totalSold = soldAgg[0]?.total ?? 0;
-    res.json({ ...seller.toJSON(), products: await attachOffers(products.map(presentProduct)), totalSold });
+    res.json({
+      ...seller.toJSON(),
+      logoUrl: resolveSellerLogoUrl(seller),
+      products: await attachOffers(products.map(presentProduct)),
+      totalSold,
+    });
   }),
 );
 
@@ -2360,6 +2375,8 @@ app.get(
         const count = byId.get(String(s._id));
         return {
           ...s.toJSON(),
+          logoUrl: resolveSellerLogoUrl(s),
+          hasCustomLogo: Boolean(s.logoUrl),
           products: count?.active ?? 0,
           totalProducts: count?.total ?? 0,
           commissionRatePercent: commission.rate,
@@ -2555,8 +2572,12 @@ app.patch(
       .object({
         isOfficial: z.boolean().optional(),
         customCommissionRate: adminSellerCommissionValue.optional(),
+        logoUrl: sellerLogoUrlSchema.optional(),
       })
-      .refine((v) => v.isOfficial !== undefined || v.customCommissionRate !== undefined, 'Dados inválidos')
+      .refine(
+        (v) => v.isOfficial !== undefined || v.customCommissionRate !== undefined || v.logoUrl !== undefined,
+        'Dados inválidos',
+      )
       .safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: 'Dados inválidos' });
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
@@ -2573,10 +2594,43 @@ app.patch(
           ? null
           : Math.round(parsed.data.customCommissionRate * 10000) / 10000;
     }
+    if (parsed.data.logoUrl !== undefined) {
+      seller.logoUrl = parsed.data.logoUrl;
+    }
     await seller.save();
     const commission = resolveSellerCommission(seller);
     res.json({
       ...seller.toJSON(),
+      logoUrl: resolveSellerLogoUrl(seller),
+      hasCustomLogo: Boolean(seller.logoUrl),
+      commissionRatePercent: commission.rate,
+      isCustomCommission: commission.isCustom,
+    });
+  }),
+);
+
+// Upload de logo de qualquer loja pelo admin (incluindo a loja oficial Itacaré TCG).
+// Sobrescreve o mesmo publicId no Cloudinary (itacare-tcg/seller-logos/<id>) para não acumular arquivos órfãos.
+app.post(
+  '/api/admin/sellers/:id/logo',
+  uploadLimiter,
+  upload.single('file'),
+  wrap(async (req, res) => {
+    if (!cloudinaryEnabled) return res.status(503).json({ message: 'Upload de imagens ainda não configurado (Cloudinary).' });
+    if (!req.file) return res.status(400).json({ message: 'Envie um arquivo de imagem em "file".' });
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    const seller = await Seller.findById(id);
+    if (!seller) return res.status(404).json({ message: 'Vendedor não encontrado' });
+    const { url } = await uploadImage(req.file.buffer, 'itacare-tcg/seller-logos', String(seller._id));
+    const logoUrl = url.replace('/upload/', '/upload/w_256,h_256,c_fill,g_auto,q_auto,f_auto/');
+    seller.logoUrl = logoUrl;
+    await seller.save();
+    const commission = resolveSellerCommission(seller);
+    res.status(201).json({
+      ...seller.toJSON(),
+      logoUrl: resolveSellerLogoUrl(seller),
+      hasCustomLogo: Boolean(seller.logoUrl),
       commissionRatePercent: commission.rate,
       isCustomCommission: commission.isCustom,
     });

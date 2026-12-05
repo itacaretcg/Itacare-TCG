@@ -1330,7 +1330,19 @@ type SettingsDraft = {
   pickupInstructions: string;
 };
 
-function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
+function ConfigPanel({
+  onError,
+  officialSeller,
+  uploadingLogo,
+  onUploadOfficialLogo,
+  onResetOfficialLogo,
+}: {
+  onError: (msg: string) => void;
+  officialSeller: AdminSeller | null;
+  uploadingLogo: boolean;
+  onUploadOfficialLogo: (file: File) => void;
+  onResetOfficialLogo: () => void;
+}) {
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -1578,6 +1590,43 @@ function ConfigPanel({ onError }: { onError: (msg: string) => void }) {
             </div>
           </div>
           <div className="admin-form-grid">
+            {officialSeller && (
+              <div className="admin-field wide">
+                <span>Logo / Avatar da loja oficial ({officialSeller.name})</span>
+                <div className="product-image-row" style={{ marginTop: 6 }}>
+                  <span className="store-icon">
+                    {officialSeller.logoUrl ? <img src={officialSeller.logoUrl} alt={officialSeller.name} /> : <ShopIcon />}
+                  </span>
+                  <div className="product-image-actions">
+                    <label className="table-btn">
+                      {uploadingLogo ? 'Enviando…' : 'Enviar imagem'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        disabled={uploadingLogo}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) onUploadOfficialLogo(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {officialSeller.hasCustomLogo && (
+                      <button
+                        type="button"
+                        className="table-btn"
+                        disabled={uploadingLogo}
+                        onClick={onResetOfficialLogo}
+                      >
+                        Usar logo padrão
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <small className="muted">Aparece na página de Lojas, na vitrine oficial e nos pedidos.</small>
+              </div>
+            )}
             <label className="admin-field">E-mail de contato
               <input type="email" required value={draft.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} />
             </label>
@@ -2480,6 +2529,7 @@ function AdminPanel() {
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('todos');
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
   const [bulkCommissionInput, setBulkCommissionInput] = useState('5');
+  const [uploadingSellerLogoId, setUploadingSellerLogoId] = useState<string | null>(null);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
@@ -2815,6 +2865,40 @@ function AdminPanel() {
       await api.setSellerOfficial(id, isOfficial);
       setSellers(await api.adminSellers());
     });
+
+  const uploadSellerLogo = async (s: AdminSeller, file: File) => {
+    setUploadingSellerLogoId(s.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.adminUploadSellerLogo(s.id, file);
+      setSellers(await api.adminSellers());
+      setNotice(`Logo da loja "${s.name}" atualizada com sucesso!`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUploadingSellerLogoId(null);
+    }
+  };
+
+  const clearSellerLogo = async (s: AdminSeller) => {
+    setUploadingSellerLogoId(s.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.adminSetSellerLogo(s.id, '');
+      setSellers(await api.adminSellers());
+      setNotice(
+        s.isOfficial
+          ? `Logo da loja "${s.name}" restaurada para o padrão oficial.`
+          : `Logo da loja "${s.name}" removida.`,
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUploadingSellerLogoId(null);
+    }
+  };
 
   const saveSellerCommission = (s: AdminSeller, customRate: number | null) =>
     run(async () => {
@@ -3534,7 +3618,39 @@ function AdminPanel() {
                         const isDirty = draftStr !== currentPctStr;
                         return (
                           <tr key={s.id}>
-                            <td className="user-cell"><Avatar name={s.name} src={s.logoUrl} size="sm" /><span>{s.name}</span></td>
+                            <td className="user-cell">
+                              <Avatar name={s.name} src={s.logoUrl} size="sm" />
+                              <div>
+                                <div>{s.name}</div>
+                                <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                  <label className="table-btn" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>
+                                    {uploadingSellerLogoId === s.id ? 'Enviando…' : 'Trocar logo'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      hidden
+                                      disabled={uploadingSellerLogoId === s.id}
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) void uploadSellerLogo(s, file);
+                                        e.target.value = '';
+                                      }}
+                                    />
+                                  </label>
+                                  {s.hasCustomLogo && (
+                                    <button
+                                      type="button"
+                                      className="table-btn"
+                                      style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                                      disabled={uploadingSellerLogoId === s.id}
+                                      onClick={() => void clearSellerLogo(s)}
+                                    >
+                                      {s.isOfficial ? 'Padrão' : 'Remover'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
                             <td>{s.email}</td>
                             <td>{s.city}</td>
                             <td>
@@ -3609,7 +3725,22 @@ function AdminPanel() {
             {loaded && tab === 'vendedores' && <CommissionLedgerPanel />}
 
             {tab === 'cupons' && <CouponsPanel />}
-            {tab === 'config' && <ConfigPanel onError={setError} />}
+            {tab === 'config' && (() => {
+              const officialSeller = sellers.find((s) => s.isOfficial) ?? null;
+              return (
+                <ConfigPanel
+                  onError={setError}
+                  officialSeller={officialSeller}
+                  uploadingLogo={Boolean(officialSeller && uploadingSellerLogoId === officialSeller.id)}
+                  onUploadOfficialLogo={(file) => {
+                    if (officialSeller) void uploadSellerLogo(officialSeller, file);
+                  }}
+                  onResetOfficialLogo={() => {
+                    if (officialSeller) void clearSellerLogo(officialSeller);
+                  }}
+                />
+              );
+            })()}
 
             {loaded && tab === 'usuarios' && (
               <div className="panel">
