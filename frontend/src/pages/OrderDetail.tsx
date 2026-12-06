@@ -4,9 +4,14 @@ import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, typ
 import { useSite } from '../lib/site';
 import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon, WhatsAppIcon } from '../components/Icons';
 import { waLink } from '../lib/whatsapp';
-import { StarDisplay, StarPicker } from '../components/StarRating';
+import { StarDisplay } from '../components/StarRating';
 import Modal from '../components/Modal';
 import ImageZoom from '../components/ImageZoom';
+
+const ITEMS_PER_PAGE = 8;
+const GROUP_ITEMS_PER_PAGE = 6;
+const STAR_LABELS = ['', 'Muito ruim', 'Regular', 'Bom', 'Muito bom', 'Excelente!'];
+const QUICK_TAGS = ['Envio rápido', 'Muito bem embalado', 'Cartas impecáveis', 'Ótimo atendimento', 'Recomendo!'];
 
 const STEPS: { id: Order['status']; label: string }[] = [
   { id: 'pendente', label: 'Pedido recebido' },
@@ -73,21 +78,80 @@ function PaymentSuccessModal({
   );
 }
 
-/** Form de avaliação de 1 a 5 estrelas + comentário (estilo Mercado Livre/Shopee) — só aparece
- * depois do pedido entregue, e só uma vez por vendedor (vira o resumo da nota já dada). */
-function ReviewBox({
+/** Seletor de estrelas tátil e interativo com legenda dinâmica para o modal de avaliação. */
+function CraftedStarRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+
+  return (
+    <div className={`rm-criterion${value > 0 ? ' is-rated' : ''}`}>
+      <div className="rm-criterion-info">
+        <strong>{label}</strong>
+        <span className="rm-criterion-hint">{shown ? STAR_LABELS[shown] : hint}</span>
+      </div>
+      <div
+        className="rm-stars"
+        role="radiogroup"
+        aria-label={label}
+        onMouseLeave={() => setHover(0)}
+      >
+        {[1, 2, 3, 4, 5].map((n) => {
+          const active = n <= shown;
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={value === n}
+              aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'} em ${label}`}
+              className={`rm-star-btn${active ? ' active' : ''}${value === n ? ' selected' : ''}`}
+              onMouseEnter={() => setHover(n)}
+              onClick={() => onChange(n)}
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path d="M12 2.4l2.92 5.92 6.53.95-4.73 4.6 1.12 6.5L12 17.3l-5.84 3.07 1.12-6.5-4.73-4.6 6.53-.95L12 2.4z" />
+              </svg>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Modal premium de avaliação de pedido — suporta uma ou múltiplas lojas no mesmo pedido,
+ * com nota geral ao vivo, tags rápidas de elogio e tela de agradecimento animada. */
+function OrderReviewModal({
   orderId,
-  sellerId,
-  sellerName,
-  existing,
-  onSubmitted,
+  sellers,
+  reviews,
+  initialSellerId,
+  onReviewed,
+  onClose,
 }: {
   orderId: string;
-  sellerId: string;
-  sellerName: string;
-  existing?: Review;
-  onSubmitted: (review: Review) => void;
+  sellers: PaymentGroup[];
+  reviews: Review[];
+  initialSellerId?: string;
+  onReviewed: (review: Review) => void;
+  onClose: () => void;
 }) {
+  const defaultSeller =
+    sellers.find((s) => s.seller === initialSellerId)?.seller ??
+    sellers.find((s) => !reviews.some((r) => r.seller === s.seller))?.seller ??
+    sellers[0]?.seller ??
+    '';
+  const [activeSellerId, setActiveSellerId] = useState(defaultSeller);
   const [shippingStars, setShippingStars] = useState(0);
   const [packagingStars, setPackagingStars] = useState(0);
   const [accuracyStars, setAccuracyStars] = useState(0);
@@ -95,20 +159,53 @@ function ReviewBox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (existing) {
-    return (
-      <div className="review-done">
-        <CheckIcon /> Você avaliou: <StarDisplay value={existing.stars} size={15} />
-      </div>
-    );
-  }
+  const activeGroup = sellers.find((s) => s.seller === activeSellerId) ?? sellers[0];
+  const existing = reviews.find((r) => r.seller === activeGroup?.seller);
+
+  const selectSeller = (sellerId: string) => {
+    setActiveSellerId(sellerId);
+    setShippingStars(0);
+    setPackagingStars(0);
+    setAccuracyStars(0);
+    setComment('');
+    setError('');
+  };
+
+  if (!activeGroup) return null;
+
+  const ratedCount = [shippingStars, packagingStars, accuracyStars].filter((n) => n > 0).length;
+  const liveAvg =
+    ratedCount === 3 ? Math.round(((shippingStars + packagingStars + accuracyStars) / 3) * 10) / 10 : 0;
+
+  const toggleTag = (tag: string) => {
+    setComment((prev) => {
+      if (prev.includes(tag)) {
+        return prev
+          .replace(new RegExp(`(?:^|\\s*·\\s*)${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s*·\\s*)?`), (m) =>
+            m.startsWith(' · ') && m.endsWith(' · ') ? ' · ' : '',
+          )
+          .trim();
+      }
+      const next = prev.trim() ? `${prev.trim()} · ${tag}` : tag;
+      return next.slice(0, 500);
+    });
+  };
 
   const submit = async () => {
-    if (!shippingStars || !packagingStars || !accuracyStars) return setError('Dê uma nota pros 3 critérios.');
+    if (!shippingStars || !packagingStars || !accuracyStars) {
+      return setError('Selecione as estrelas nos 3 critérios antes de enviar.');
+    }
     setBusy(true);
     setError('');
     try {
-      onSubmitted(await api.submitReview(orderId, { seller: sellerId, shippingStars, packagingStars, accuracyStars, comment }));
+      const created = await api.submitReview(orderId, {
+        seller: activeGroup.seller,
+        shippingStars,
+        packagingStars,
+        accuracyStars,
+        comment: comment.trim(),
+      });
+      onReviewed(created);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível enviar a avaliação.');
     } finally {
@@ -116,23 +213,163 @@ function ReviewBox({
     }
   };
 
+  const nextUnreviewed = sellers.find((s) => s.seller !== activeGroup.seller && !reviews.some((r) => r.seller === s.seller));
+
   return (
-    <div className="review-form">
-      <label className="review-criterion">Eficiência no envio<StarPicker value={shippingStars} onChange={setShippingStars} /></label>
-      <label className="review-criterion">Embalagem<StarPicker value={packagingStars} onChange={setPackagingStars} /></label>
-      <label className="review-criterion">Exatidão do envio<StarPicker value={accuracyStars} onChange={setAccuracyStars} /></label>
-      <textarea
-        rows={2}
-        maxLength={500}
-        placeholder={`Como foi comprar com ${sellerName}? (opcional)`}
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-      />
-      <button type="button" className="btn btn-blue btn-sm" disabled={busy} onClick={submit}>
-        {busy ? 'Enviando...' : 'Enviar avaliação'}
-      </button>
-      {error && <p className="error small">{error}</p>}
-    </div>
+    <Modal
+      onClose={onClose}
+      labelledBy="review-modal-title"
+      panelClassName="review-modal-panel"
+      overlayClassName="review-modal-overlay"
+    >
+      <div className="rm-hero">
+        <div className="rm-hero-glow" aria-hidden="true" />
+        <div className="rm-hero-top">
+          <span className="rm-store-avatar">
+            {activeGroup.sellerLogoUrl ? <img src={activeGroup.sellerLogoUrl} alt={activeGroup.sellerName} /> : <ShopIcon />}
+          </span>
+          <div className="rm-hero-meta">
+            <span className="rm-kicker">Pedido #{orderId.slice(-6).toUpperCase()}</span>
+            <h2 id="review-modal-title">{activeGroup.sellerName}</h2>
+            <p className="rm-subtitle">
+              {existing ? 'Obrigado por compartilhar sua experiência!' : 'Conte para a comunidade como foi sua compra.'}
+            </p>
+          </div>
+          {(existing || liveAvg > 0) && (
+            <div className="rm-score-badge" aria-live="polite">
+              <span className="rm-score-star">★</span>
+              <strong>{(existing ? existing.stars : liveAvg).toFixed(1)}</strong>
+            </div>
+          )}
+        </div>
+
+        {sellers.length > 1 && (
+          <div className="rm-seller-tabs" role="tablist" aria-label="Lojas do pedido">
+            {sellers.map((s) => {
+              const done = reviews.some((r) => r.seller === s.seller);
+              const isCurrent = s.seller === activeGroup.seller;
+              return (
+                <button
+                  key={s.seller}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  className={`rm-seller-tab${isCurrent ? ' active' : ''}${done ? ' done' : ''}`}
+                  onClick={() => selectSeller(s.seller)}
+                >
+                  {done && <CheckIcon />}
+                  <span>{s.sellerName}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rm-body">
+        {existing ? (
+          <div className="rm-success">
+            <div className="rm-success-icon">
+              <CheckIcon />
+            </div>
+            <h3>Avaliação registrada!</h3>
+            <p className="muted">Sua opinião ajuda outros colecionadores a comprarem com mais confiança.</p>
+            <div className="rm-success-summary">
+              <div className="rm-success-overall">
+                <StarDisplay value={existing.stars} size={22} />
+                <strong>{existing.stars.toFixed(1)} / 5.0</strong>
+              </div>
+              {existing.shippingStars && existing.packagingStars && existing.accuracyStars && (
+                <div className="rm-success-pills">
+                  <span>Envio: <strong>{existing.shippingStars}/5</strong></span>
+                  <span>Embalagem: <strong>{existing.packagingStars}/5</strong></span>
+                  <span>Exatidão: <strong>{existing.accuracyStars}/5</strong></span>
+                </div>
+              )}
+              {existing.comment && <blockquote className="rm-success-comment">“{existing.comment}”</blockquote>}
+            </div>
+            <div className="rm-actions">
+              {nextUnreviewed ? (
+                <button type="button" className="btn btn-blue" onClick={() => selectSeller(nextUnreviewed.seller)}>
+                  Avaliar {nextUnreviewed.sellerName} →
+                </button>
+              ) : (
+                <button type="button" className="btn btn-blue" onClick={onClose}>
+                  Concluir
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="rm-criteria-list">
+              <CraftedStarRow
+                label="Eficiência no envio"
+                hint="Agilidade no despacho ou entrega"
+                value={shippingStars}
+                onChange={setShippingStars}
+              />
+              <CraftedStarRow
+                label="Embalagem e cuidado"
+                hint="Proteção das cartas e produtos"
+                value={packagingStars}
+                onChange={setPackagingStars}
+              />
+              <CraftedStarRow
+                label="Exatidão dos itens"
+                hint="Condição, idioma e versão conforme anúncio"
+                value={accuracyStars}
+                onChange={setAccuracyStars}
+              />
+            </div>
+
+            <div className="rm-quick-tags" aria-label="Elogios rápidos">
+              {QUICK_TAGS.map((tag) => {
+                const selected = comment.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`rm-tag-chip${selected ? ' active' : ''}`}
+                    onClick={() => toggleTag(tag)}
+                  >
+                    {selected ? '✓ ' : '+ '}{tag}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rm-comment-wrap">
+              <textarea
+                rows={3}
+                maxLength={500}
+                className="rm-textarea"
+                placeholder={`Conte como foi comprar com ${activeGroup.sellerName}... (opcional)`}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+              <span className="rm-char-count">{comment.length}/500</span>
+            </div>
+
+            {error && <p className="error small rm-error" role="alert">{error}</p>}
+
+            <div className="rm-actions">
+              <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+                Agora não
+              </button>
+              <button
+                type="button"
+                className="btn rm-submit-btn"
+                disabled={busy || ratedCount < 3}
+                onClick={submit}
+              >
+                {busy ? 'Enviando avaliação...' : 'Enviar avaliação ★'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -140,21 +377,23 @@ function ReviewBox({
  * ou Pix direto do próprio vendedor), então não dá pra pagar o pedido inteiro de uma vez só. */
 function PaymentGroupCard({
   group,
+  orderStatus,
   onPay,
   onPayPix,
   canReview,
   orderId,
   existingReview,
-  onReviewed,
+  onOpenReview,
   items,
 }: {
   group: PaymentGroup;
+  orderStatus: Order['status'];
   onPay: () => Promise<void>;
   onPayPix: () => Promise<void>;
   canReview: boolean;
   orderId: string;
   existingReview?: Review;
-  onReviewed: (review: Review) => void;
+  onOpenReview: (sellerId: string) => void;
   items: OrderItem[];
 }) {
   const [busy, setBusy] = useState(false);
@@ -165,6 +404,15 @@ function PaymentGroupCard({
   const [markingPaid, setMarkingPaid] = useState(false);
   const [buyerMarkedPaidAt, setBuyerMarkedPaidAt] = useState(group.buyerMarkedPaidAt ?? null);
   const [sellerWhatsapp, setSellerWhatsapp] = useState(group.sellerWhatsapp ?? '');
+  const [groupPage, setGroupPage] = useState(1);
+
+  const isOrderDelivered = orderStatus === 'entregue';
+  const groupTotalPages = Math.max(1, Math.ceil(items.length / GROUP_ITEMS_PER_PAGE));
+  const safeGroupPage = Math.min(groupPage, groupTotalPages);
+  const visibleGroupItems = items.slice(
+    (safeGroupPage - 1) * GROUP_ITEMS_PER_PAGE,
+    safeGroupPage * GROUP_ITEMS_PER_PAGE,
+  );
 
   useEffect(() => {
     if (group.buyerMarkedPaidAt) setBuyerMarkedPaidAt(group.buyerMarkedPaidAt);
@@ -240,19 +488,64 @@ function PaymentGroupCard({
           <span className="store-icon">{group.sellerLogoUrl ? <img src={group.sellerLogoUrl} alt="" /> : <ShopIcon />}</span>
           <strong>{group.sellerName}</strong>
         </span>
-        <span className={`pill order-${group.status === 'pago' ? 'entregue' : group.status === 'falhou' ? 'cancelado' : 'pendente'}`}>
-          {PAYMENT_STATUS_LABEL[group.status]}
+        <span
+          className={`pill order-${
+            isOrderDelivered || group.status === 'pago'
+              ? 'entregue'
+              : group.status === 'falhou'
+                ? 'cancelado'
+                : 'pendente'
+          }`}
+        >
+          {isOrderDelivered && group.status !== 'pago' ? 'Concluído' : PAYMENT_STATUS_LABEL[group.status]}
         </span>
       </div>
-      <p className="muted small">{group.method === 'mercadopago' ? 'Pagamento via Mercado Pago' : 'Pix direto com o vendedor'} · {brl(group.amount)}</p>
+      <p className="muted small">
+        {isOrderDelivered && group.status !== 'pago'
+          ? 'Pedido finalizado'
+          : group.method === 'mercadopago'
+            ? 'Pagamento via Mercado Pago'
+            : 'Pix direto com o vendedor'}{' '}
+        · {brl(group.amount)}
+      </p>
 
       <ul className="payment-group-items">
-        {items.map((i) => (
-          <li key={i.product}>{i.qty}× {i.name} <span className="muted">— {brl(i.price * i.qty)}</span></li>
+        {visibleGroupItems.map((i, idx) => (
+          <li key={`${i.product}-${idx}`} className="payment-group-item-row">
+            <span className="payment-group-item-main">
+              <span className="payment-group-qty">{i.qty}×</span>
+              <span className="payment-group-name">{i.name}</span>
+            </span>
+            <strong className="payment-group-price">{brl(i.price * i.qty)}</strong>
+          </li>
         ))}
       </ul>
 
-      {group.status === 'pago' ? (
+      {groupTotalPages > 1 && (
+        <div className="order-list-pager compact">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={safeGroupPage <= 1}
+            onClick={() => setGroupPage((p) => Math.max(1, p - 1))}
+          >
+            Anterior
+          </button>
+          <span className="muted small">
+            Página {safeGroupPage} de {groupTotalPages} ({items.length} itens)
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={safeGroupPage >= groupTotalPages}
+            onClick={() => setGroupPage((p) => Math.min(groupTotalPages, p + 1))}
+          >
+            Próxima
+          </button>
+        </div>
+      )}
+
+      {isOrderDelivered || group.status === 'pago' ? (
         group.trackingCode && (
           <p className="tracking-line">
             <TruckIcon /> Código de rastreio: <strong>{group.trackingCode}</strong>{' '}
@@ -324,7 +617,17 @@ function PaymentGroupCard({
       )}
 
       {canReview && (
-        <ReviewBox orderId={orderId} sellerId={group.seller} sellerName={group.sellerName} existing={existingReview} onSubmitted={onReviewed} />
+        <div className="payment-group-review-foot">
+          {existingReview ? (
+            <div className="review-done">
+              <CheckIcon /> Você avaliou: <StarDisplay value={existingReview.stars} size={15} />
+            </div>
+          ) : (
+            <button type="button" className="order-review-inline-btn" onClick={() => onOpenReview(group.seller)}>
+              ★ Avaliar {group.sellerName}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -340,6 +643,9 @@ export default function OrderDetail() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [justPaid, setJustPaid] = useState<{ sellerName: string; amount: number; waUrl?: string } | null>(null);
+  const [itemsPage, setItemsPage] = useState(1);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewModalSellerId, setReviewModalSellerId] = useState<string | undefined>(undefined);
   const prevOrderRef = useRef<Order | null>(null);
 
   // Troca o pedido guardando o anterior pra comparar — se algum grupo virou "pago" que não
@@ -374,7 +680,13 @@ export default function OrderDetail() {
   const confirmDelivery = async () => {
     setConfirming(true);
     try {
-      applyOrder(await api.confirmDelivery(id));
+      const updated = await api.confirmDelivery(id);
+      applyOrder(updated);
+      const hasPending = updated.paymentGroups.some((g) => !reviews.some((r) => r.seller === g.seller));
+      if (hasPending) {
+        setReviewModalSellerId(undefined);
+        setReviewModalOpen(true);
+      }
     } catch {
       /* se falhar, o botão continua ali pra tentar de novo */
     } finally {
@@ -433,12 +745,48 @@ export default function OrderDetail() {
   if (!order) return <p className="empty">Carregando...</p>;
 
   const stepIndex = order.status === 'cancelado' ? -1 : STEPS.findIndex((s) => s.id === order.status);
+  const reviewableSellers =
+    order.status === 'cancelado'
+      ? []
+      : order.paymentGroups.filter((g) => order.status === 'entregue' || Boolean(g.deliveredAt));
+  const pendingReviewSellers = reviewableSellers.filter((g) => !reviews.some((r) => r.seller === g.seller));
+  const allReviewed = reviewableSellers.length > 0 && pendingReviewSellers.length === 0;
+  const hasSellerMarkedDelivered = order.paymentGroups.some((g) => Boolean(g.deliveredAt));
+
+  const itemsTotalPages = Math.max(1, Math.ceil(order.items.length / ITEMS_PER_PAGE));
+  const safeItemsPage = Math.min(itemsPage, itemsTotalPages);
+  const visibleItems = order.items.slice((safeItemsPage - 1) * ITEMS_PER_PAGE, safeItemsPage * ITEMS_PER_PAGE);
+
+  const openReviewModal = (sellerId?: string) => {
+    setReviewModalSellerId(sellerId);
+    setReviewModalOpen(true);
+  };
 
   return (
     <section className="section">
-      <Link to="/pedidos" className="btn btn-ghost btn-sm order-back"><ArrowLeftIcon /> Meus pedidos</Link>
+      <div className="order-top-bar">
+        <Link to="/pedidos" className="btn btn-ghost btn-sm order-back"><ArrowLeftIcon /> Meus pedidos</Link>
+        {reviewableSellers.length > 0 && (
+          <button
+            type="button"
+            className={`order-review-trigger${allReviewed ? ' is-done' : ''}`}
+            onClick={() => openReviewModal()}
+          >
+            <span className="order-review-trigger-star" aria-hidden="true">★</span>
+            <span>
+              {allReviewed
+                ? 'Ver avaliação enviada'
+                : pendingReviewSellers.length > 1
+                  ? `Avaliar pedido (${pendingReviewSellers.length} lojas)`
+                  : 'Avaliar pedido'}
+            </span>
+            {!allReviewed && <span className="order-review-trigger-dot" aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+
       <div className="card order-detail">
-        <header className="order-detail-head">
+        <header className="order-detail-head centered">
           <div>
             <p className="kicker">Pedido</p>
             <h1>#{order.id.slice(-6).toUpperCase()}</h1>
@@ -448,7 +796,7 @@ export default function OrderDetail() {
         </header>
 
         {order.status === 'cancelado' ? (
-          <p className="error">Este pedido foi cancelado.</p>
+          <p className="error center">Este pedido foi cancelado.</p>
         ) : (
           <ol className="tracker">
             {STEPS.map((s, i) => (
@@ -461,7 +809,7 @@ export default function OrderDetail() {
         )}
 
         {order.deliveryId === 'retirada' && (
-          <div className="pickup-info-box">
+          <div className="pickup-info-box centered">
             <div className="pickup-header"><ShopIcon /> <strong>Retirada no Balcão da Loja</strong></div>
             <p className="pickup-address"><strong>Endereço:</strong> {siteSettings?.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'}</p>
             {siteSettings?.pickupInstructions && (
@@ -472,7 +820,11 @@ export default function OrderDetail() {
 
         {(order.status === 'confirmado' || order.status === 'a_caminho') && (
           <div className="confirm-delivery-box">
-            <p className="muted small">Recebeu seu pedido? Confirme para liberar o pagamento ao(s) vendedor(es).</p>
+            <p className="muted small">
+              {hasSellerMarkedDelivered
+                ? 'O vendedor informou a entrega! Confirme o recebimento para liberar o pagamento ao vendedor e avaliar a loja.'
+                : 'Recebeu seu pedido? Confirme para liberar o pagamento ao(s) vendedor(es) e avaliar sua compra.'}
+            </p>
             <button type="button" className="btn btn-mint btn-sm" disabled={confirming} onClick={confirmDelivery}>
               <CheckIcon /> {confirming ? 'Confirmando...' : 'Recebi o pedido, sem problemas'}
             </button>
@@ -481,7 +833,7 @@ export default function OrderDetail() {
 
         <h3>Itens ({order.items.reduce((n, i) => n + i.qty, 0)})</h3>
         <div className="rows">
-          {order.items.map((i, idx) => (
+          {visibleItems.map((i, idx) => (
             <div key={`${i.product}-${idx}`} className="row-card order-item-row">
               {i.imageUrl ? (
                 <div className="order-item-thumb">
@@ -517,6 +869,30 @@ export default function OrderDetail() {
           ))}
         </div>
 
+        {itemsTotalPages > 1 && (
+          <div className="order-list-pager">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safeItemsPage <= 1}
+              onClick={() => setItemsPage((p) => Math.max(1, p - 1))}
+            >
+              Anterior
+            </button>
+            <span className="muted small">
+              Página {safeItemsPage} de {itemsTotalPages} ({order.items.length} itens)
+            </span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safeItemsPage >= itemsTotalPages}
+              onClick={() => setItemsPage((p) => Math.min(itemsTotalPages, p + 1))}
+            >
+              Próxima
+            </button>
+          </div>
+        )}
+
         {order.notes && (
           <p className="muted"><strong>Observações:</strong> {order.notes}</p>
         )}
@@ -532,16 +908,17 @@ export default function OrderDetail() {
 
         {order.status !== 'cancelado' && order.paymentGroups.length > 0 && (
           <div className="payment-groups">
-            <h3>Pagamento</h3>
+            <h3>{order.status === 'entregue' ? 'Resumo por loja' : 'Pagamento'}</h3>
             {order.paymentGroups.map((group) => (
               <PaymentGroupCard
                 key={group.seller}
                 group={group}
+                orderStatus={order.status}
                 items={order.items.filter((i) => i.seller === group.seller)}
                 orderId={order.id}
                 canReview={order.status === 'entregue' || Boolean(group.deliveredAt)}
                 existingReview={reviews.find((r) => r.seller === group.seller)}
-                onReviewed={(review) => setReviews((rs) => [...rs, review])}
+                onOpenReview={(sellerId) => openReviewModal(sellerId)}
                 onPay={async () => {
                   const { initPoint } = await api.createMpPreference(order.id, group.seller);
                   window.location.href = initPoint;
@@ -555,6 +932,17 @@ export default function OrderDetail() {
           </div>
         )}
       </div>
+
+      {reviewModalOpen && reviewableSellers.length > 0 && (
+        <OrderReviewModal
+          orderId={order.id}
+          sellers={reviewableSellers}
+          reviews={reviews}
+          initialSellerId={reviewModalSellerId}
+          onReviewed={(review) => setReviews((rs) => [...rs.filter((x) => x.seller !== review.seller), review])}
+          onClose={() => setReviewModalOpen(false)}
+        />
+      )}
 
       {justPaid && (
         <PaymentSuccessModal

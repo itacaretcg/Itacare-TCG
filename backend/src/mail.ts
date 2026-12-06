@@ -465,6 +465,33 @@ export const mails = {
     });
   },
 
+  orderDelivered: (
+    buyerEmail: string,
+    buyerName: string,
+    data: { id: string; sellerName?: string; needsPaymentConfirm?: boolean },
+  ) => {
+    const orderNum = data.id.slice(-6).toUpperCase();
+    const orderUrl = `${config.siteUrl}/pedido/${data.id}`;
+    const subject = data.needsPaymentConfirm
+      ? `Pedido #${orderNum} entregue — confirme o recebimento e avalie!`
+      : `Pedido #${orderNum} entregue — avalie sua experiência!`;
+    const intro = data.needsPaymentConfirm
+      ? `Olá, ${escapeHtml(buyerName)}! ${data.sellerName ? `<strong>${escapeHtml(data.sellerName)}</strong> informou` : 'Informamos'} que o seu pedido <strong>#${orderNum}</strong> foi entregue. Confirme o recebimento na página do pedido para liberar o pagamento ao vendedor e avalie como foi sua experiência!`
+      : `Olá, ${escapeHtml(buyerName)}! Seu pedido <strong>#${orderNum}</strong>${data.sellerName ? ` com <strong>${escapeHtml(data.sellerName)}</strong>` : ''} foi marcado como entregue. Conte para a comunidade como foi sua compra — leva menos de 30 segundos!`;
+    return sendEmail({
+      to: { email: buyerEmail, name: buyerName },
+      subject,
+      html: layout(
+        data.needsPaymentConfirm
+          ? `Confirme o recebimento do pedido #${orderNum} para liberar o pagamento e avaliar a loja.`
+          : `Seu pedido #${orderNum} foi entregue! Avalie a loja e ajude a comunidade.`,
+        heading('⭐', COLORS.gold, COLORS.orange, 'Pedido entregue!'),
+        p(intro) +
+          centered(button(data.needsPaymentConfirm ? 'Confirmar recebimento e avaliar' : 'Avaliar pedido agora', orderUrl)),
+      ),
+    });
+  },
+
   auctionWon: (
     buyerEmail: string,
     buyerName: string,

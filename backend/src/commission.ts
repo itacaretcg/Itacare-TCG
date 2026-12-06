@@ -1,5 +1,6 @@
 import type { Category } from './data.js';
-import { CommissionLedgerEntry, Order, Seller, type OrderDoc } from './models.js';
+import { CommissionLedgerEntry, Notification, Order, Seller, User, type OrderDoc } from './models.js';
+import { mails } from './mail.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -175,6 +176,19 @@ export async function autoConfirmOverdueDeliveries(): Promise<{ ordersConfirmed:
     if (postedAt > cutoff) continue;
     order.status = 'entregue';
     await releaseDeliveredOrderGroups(order);
+    if (order.buyer) {
+      await Notification.create({
+        user: order.buyer,
+        icon: '⭐',
+        title: 'Pedido entregue — avalie sua compra!',
+        body: `Seu pedido #${String(order._id).slice(-6).toUpperCase()} foi concluído como entregue. Avalie o vendedor e ajude a comunidade.`,
+        link: `/pedido/${order._id}`,
+      }).catch(() => undefined);
+      const buyer = await User.findById(order.buyer, 'name email').lean();
+      if (buyer?.email) {
+        void mails.orderDelivered(buyer.email, buyer.name, { id: String(order._id) });
+      }
+    }
     ordersConfirmed += 1;
   }
   return { ordersConfirmed };

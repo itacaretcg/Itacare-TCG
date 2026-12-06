@@ -2162,12 +2162,25 @@ app.patch(
     }
     await order.save();
     if (order.buyer) {
+      const needsPaymentConfirm = group.method === 'mercadopago' && !group.released;
       void notify(order.buyer, {
         icon: '⭐',
-        title: 'Pedido entregue — avalie a loja!',
-        body: `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Toque para avaliar sua experiência.`,
+        title: needsPaymentConfirm
+          ? 'Pedido entregue — confirme para liberar o pagamento e avaliar!'
+          : 'Pedido entregue — avalie a loja!',
+        body: needsPaymentConfirm
+          ? `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Confirme o recebimento para liberar o pagamento ao vendedor e avalie sua experiência.`
+          : `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Toque para avaliar sua experiência.`,
         link: `/pedido/${order._id}`,
       });
+      const buyer = await User.findById(order.buyer, 'name email').lean();
+      if (buyer?.email) {
+        void mails.orderDelivered(buyer.email, buyer.name, {
+          id: String(order._id),
+          sellerName: seller.name,
+          needsPaymentConfirm,
+        });
+      }
     }
     res.json({ ok: true });
   }),
@@ -2865,6 +2878,10 @@ app.patch(
           body: `Seu pedido #${String(order._id).slice(-6).toUpperCase()} foi entregue. Avalie o vendedor e ajude a comunidade.`,
           link: `/pedido/${order._id}`,
         });
+        const buyer = await User.findById(order.buyer, 'name email').lean();
+        if (buyer?.email) {
+          void mails.orderDelivered(buyer.email, buyer.name, { id: String(order._id) });
+        }
       }
     }
     res.json(order.toJSON());
