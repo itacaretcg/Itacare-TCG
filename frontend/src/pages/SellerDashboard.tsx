@@ -45,7 +45,7 @@ import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
 import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
-import { BarChartIcon, CardsIcon, CloseIcon, EditIcon, HomeIcon, InfoIcon, PlusIcon, ShopIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { BarChartIcon, CardsIcon, CheckIcon, CloseIcon, EditIcon, HomeIcon, InfoIcon, PackageIcon, PlusIcon, ShopIcon, StarIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
 import { StarDisplay } from '../components/StarRating';
 
@@ -248,6 +248,8 @@ function SalesPanel({
   const [error, setError] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
+  const [deliverTarget, setDeliverTarget] = useState<SellerOrder | null>(null);
+  const [deliverError, setDeliverError] = useState('');
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
@@ -281,21 +283,32 @@ function SalesPanel({
     }
   };
 
-  const markDelivered = async (orderId: string) => {
-    if (!confirmAction('Confirmar que este pedido foi entregue ao comprador? Isso libera a avaliação da sua loja para o comprador.')) return;
+  const openDeliverModal = (order: SellerOrder) => {
+    setDeliverError('');
+    setDeliverTarget(order);
+  };
+
+  const closeDeliverModal = () => {
+    if (deliverTarget && busyId === deliverTarget.id) return;
+    setDeliverTarget(null);
+    setDeliverError('');
+  };
+
+  const confirmDelivered = async () => {
+    if (!deliverTarget) return;
+    const orderId = deliverTarget.id;
     setBusyId(orderId);
-    setError('');
+    setDeliverError('');
     try {
       await api.confirmSellerDelivered(orderId);
+      setDeliverTarget(null);
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível marcar como entregue.');
+      setDeliverError(err instanceof ApiError ? err.message : 'Não foi possível marcar como entregue.');
     } finally {
       setBusyId('');
     }
   };
-
-  const confirmAction = (msg: string) => window.confirm(msg);
 
   const downloadLabel = async (orderId: string) => {
     setBusyId(orderId);
@@ -498,7 +511,7 @@ function SalesPanel({
                           </>
                         )}
                         {canMarkDelivered && (
-                          <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markDelivered(o.id)}>
+                          <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => openDeliverModal(o)}>
                             {busyId === o.id ? 'Salvando...' : 'Marcar como entregue'}
                           </button>
                         )}
@@ -539,6 +552,84 @@ function SalesPanel({
             </div>
           )}
         </>
+      )}
+
+      {deliverTarget && (
+        <Modal
+          labelledBy="confirm-delivery-title"
+          onClose={closeDeliverModal}
+          overlayClassName="review-modal-overlay"
+          panelClassName="confirm-delivery-modal-panel"
+        >
+          {(() => {
+            const targetQty = deliverTarget.items.reduce((s, it) => s + it.qty, 0);
+            const submitting = busyId === deliverTarget.id;
+            return (
+              <div className="cdm-wrap">
+                <header className="cdm-hero">
+                  <span className="cdm-hero-glow" aria-hidden="true" />
+                  <div className="cdm-hero-icon-wrap" aria-hidden="true">
+                    <span className="cdm-hero-icon"><PackageIcon /></span>
+                    <span className="cdm-hero-check"><CheckIcon /></span>
+                  </div>
+                  <span className="cdm-kicker">Pedido #{deliverTarget.orderNumber}</span>
+                  <h2 id="confirm-delivery-title" className="cdm-title">Confirmar entrega do pedido?</h2>
+                  <p className="cdm-lead">
+                    Confirme que o pedido já foi entregue ao comprador.
+                  </p>
+                </header>
+
+                <div className="cdm-body">
+                  <div className="cdm-summary">
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Comprador</span>
+                      <strong className="cdm-summary-value">{deliverTarget.buyer?.name ?? '—'}</strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Itens</span>
+                      <strong className="cdm-summary-value">
+                        {targetQty} {targetQty === 1 ? 'unidade' : 'unidades'}
+                      </strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Valor</span>
+                      <strong className="cdm-summary-value">{brl(deliverTarget.group.amount)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="cdm-notice">
+                    <span className="cdm-notice-icon" aria-hidden="true"><StarIcon filled /></span>
+                    <p>
+                      Isso libera imediatamente a <strong>avaliação da sua loja</strong> para o comprador.
+                    </p>
+                  </div>
+
+                  {deliverError && <p className="error small center cdm-error">{deliverError}</p>}
+
+                  <div className="cdm-actions">
+                    <button
+                      type="button"
+                      className="cdm-btn-cancel"
+                      disabled={submitting}
+                      onClick={closeDeliverModal}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="cdm-btn-confirm"
+                      disabled={submitting}
+                      onClick={confirmDelivered}
+                    >
+                      <CheckIcon />
+                      <span>{submitting ? 'Confirmando...' : 'Confirmar entrega'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
       )}
     </div>
   );

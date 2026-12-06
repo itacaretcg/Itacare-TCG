@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, type PaymentGroup, type Review } from '../lib/api';
 import { useSite } from '../lib/site';
-import { ArrowLeftIcon, CardPayIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon, WhatsAppIcon } from '../components/Icons';
+import { ArrowLeftIcon, CardPayIcon, CardsIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon, WhatsAppIcon } from '../components/Icons';
 import { waLink } from '../lib/whatsapp';
 import { StarDisplay } from '../components/StarRating';
 import Modal from '../components/Modal';
@@ -21,6 +21,39 @@ const STEPS: { id: Order['status']; label: string }[] = [
 ];
 
 const PAYMENT_STATUS_LABEL = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou' } as const;
+
+function OrderSectionHeader({
+  icon,
+  title,
+  count,
+  subtitle,
+  tone = 'ocean',
+}: {
+  icon: ReactNode;
+  title: string;
+  count?: number;
+  subtitle?: string;
+  tone?: 'ocean' | 'sun';
+}) {
+  return (
+    <header className={`order-section-head tone-${tone}`}>
+      <div className="order-section-head-ornament" aria-hidden="true">
+        <span className="order-section-line" />
+        <span className="order-section-emblem">{icon}</span>
+        <span className="order-section-line" />
+      </div>
+      <h3 className="order-section-title">
+        <span className="order-section-title-text">{title}</span>
+        {typeof count === 'number' && (
+          <span className="order-section-count" aria-label={`${count} itens`}>
+            {count}
+          </span>
+        )}
+      </h3>
+      {subtitle && <p className="order-section-subtitle">{subtitle}</p>}
+    </header>
+  );
+}
 
 function buildSellerWaUrl(opts: {
   phone?: string;
@@ -834,8 +867,14 @@ export default function OrderDetail() {
         </div>
 
         <div className="card order-detail order-section-card">
-        <h3>Itens ({order.items.reduce((n, i) => n + i.qty, 0)})</h3>
-        <div className="rows">
+          <OrderSectionHeader
+            icon={<CardsIcon />}
+            title="Itens"
+            count={order.items.reduce((n, i) => n + i.qty, 0)}
+            subtitle="Cartas e produtos incluídos neste pedido"
+            tone="ocean"
+          />
+          <div className="rows">
           {visibleItems.map((i, idx) => (
             <div key={`${i.product}-${idx}`} className="row-card order-item-row">
               {i.imageUrl ? (
@@ -912,8 +951,17 @@ export default function OrderDetail() {
 
         {order.status !== 'cancelado' && order.paymentGroups.length > 0 && (
           <div className="card order-detail order-section-card">
-          <div className="payment-groups" style={{ marginTop: 0 }}>
-            <h3>{order.status === 'entregue' ? 'Resumo por loja' : 'Pagamento'}</h3>
+            <OrderSectionHeader
+              icon={order.status === 'entregue' ? <ShopIcon /> : <CardPayIcon />}
+              title={order.status === 'entregue' ? 'Resumo por loja' : 'Pagamento'}
+              subtitle={
+                order.paymentGroups.length === 1
+                  ? '1 loja participante neste pedido'
+                  : `${order.paymentGroups.length} lojas participantes neste pedido`
+              }
+              tone="sun"
+            />
+            <div className="payment-groups" style={{ marginTop: 0 }}>
             {order.paymentGroups.map((group) => (
               <PaymentGroupCard
                 key={group.seller}
