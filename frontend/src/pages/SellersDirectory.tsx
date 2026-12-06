@@ -137,11 +137,13 @@ export default function SellersDirectory() {
         </div>
       </div>
 
-      <p className="muted center" style={{ margin: '0 0 18px', fontSize: '.9rem' }}>
-        {loading
-          ? 'Buscando lojas...'
-          : `${sellers.length} ${sellers.length === 1 ? 'vendedor encontrado' : 'vendedores encontrados'}`}
-      </p>
+      <div className="result-count-wrap">
+        <span className="result-count">
+          {loading
+            ? 'Buscando lojas...'
+            : `${sellers.length} ${sellers.length === 1 ? 'vendedor encontrado' : 'vendedores encontrados'}`}
+        </span>
+      </div>
 
       {error && <p className="error center">{error}</p>}
 

@@ -301,6 +301,7 @@ export default function SellerStorefront() {
         </div>
       </div>
 
+      <div className="store-catalog-body">
       {tab === 'edicoes' ? (
         <>
           {editionsError && <p className="error">{editionsError}</p>}
@@ -331,7 +332,7 @@ export default function SellerStorefront() {
           )}
 
           <div className="catalog-bar">
-            <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
+            <span className="result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</span>
             <div className="catalog-controls">
               {sellerGames.length > 1 && (
                 <label className="select-wrap">
@@ -401,6 +402,7 @@ export default function SellerStorefront() {
           )}
         </>
       )}
+      </div>
 
       {reviewsOpen && (
         <Modal

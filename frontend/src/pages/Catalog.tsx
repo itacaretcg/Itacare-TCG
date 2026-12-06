@@ -10,13 +10,13 @@ const EMPTY_FACETS: ProductPage['facets'] = { category: {}, condition: {} };
 type View = 'grid' | 'list';
 
 const CATEGORIES = [
-  { id: '', label: 'Todos' },
-  { id: 'single', label: 'Single Cards' },
-  { id: 'set', label: 'Sets / Coleções' },
-  { id: 'booster', label: 'Boosters' },
-  { id: 'box', label: 'TCG Boxes' },
-  { id: 'deck', label: 'Decks' },
-  { id: 'acessorio', label: 'Acessórios' },
+  { id: '', label: 'Todos', icon: '✨' },
+  { id: 'single', label: 'Single Cards', icon: '🃏' },
+  { id: 'set', label: 'Sets / Coleções', icon: '🗂️' },
+  { id: 'booster', label: 'Boosters', icon: '📦' },
+  { id: 'box', label: 'TCG Boxes', icon: '🎁' },
+  { id: 'deck', label: 'Decks', icon: '⚔️' },
+  { id: 'acessorio', label: 'Acessórios', icon: '🛡️' },
 ];
 
 const SORTS = [
@@ -39,24 +39,26 @@ export default function Catalog() {
   const [facets, setFacets] = useState(EMPTY_FACETS);
   const [sellers, setSellers] = useState<PublicSeller[]>([]);
   const [view, setView] = useState<View>('grid');
+  const [openMenu, setOpenMenu] = useState<'tcg' | 'category' | null>(null);
+  const menusRef = useRef<HTMLDivElement>(null);
 
-  const tcgScrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollTcgLeft, setCanScrollTcgLeft] = useState(false);
-  const [canScrollTcgRight, setCanScrollTcgRight] = useState(true);
-
-  const checkTcgScroll = () => {
-    const el = tcgScrollRef.current;
-    if (!el) return;
-    setCanScrollTcgLeft(el.scrollLeft > 6);
-    setCanScrollTcgRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 6);
-  };
-
-  const scrollTcgTabs = (direction: 'left' | 'right') => {
-    const el = tcgScrollRef.current;
-    if (!el) return;
-    const amount = Math.max(220, Math.floor(el.clientWidth * 0.6));
-    el.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'smooth' });
-  };
+  useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menusRef.current && !menusRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenu]);
 
   const q = params.get('q') ?? '';
   const game = params.get('game') ?? '';
@@ -103,30 +105,6 @@ export default function Catalog() {
       .finally(() => setLoading(false));
   }, [q, game, category, type, condition, seller, sort, minPrice, maxPrice, page]);
 
-  useEffect(() => {
-    const el = tcgScrollRef.current;
-    if (!el) return;
-    checkTcgScroll();
-    const frame = requestAnimationFrame(checkTcgScroll);
-    el.addEventListener('scroll', checkTcgScroll, { passive: true });
-    window.addEventListener('resize', checkTcgScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      el.removeEventListener('scroll', checkTcgScroll);
-      window.removeEventListener('resize', checkTcgScroll);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!game) return;
-    const el = tcgScrollRef.current;
-    if (!el) return;
-    const activePill = el.querySelector<HTMLElement>('.catalog-tcg-pill.is-active, .catalog-tcg-more-select.is-active');
-    if (activePill) {
-      activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
-  }, [game]);
-
   const setFilter = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(patch)) {
@@ -163,109 +141,194 @@ export default function Catalog() {
     setFilter({ [key]: '' });
   };
 
+  const activeGameObj = [...TOP_GAMES, ...EXTENDED_GAMES].find((g) => g.id === game);
+  const activeCategoryObj = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[0]!;
+  const allCategoriesTotal = !category
+    ? total
+    : Object.values(facets.category).reduce((n, v) => n + v, 0);
+  const getCategoryCount = (catId: string) => (catId ? facets.category[catId] ?? 0 : allCategoriesTotal);
+
   return (
     <section className="section">
       <PageTitle
         icon={<TagIcon />}
-        title={category ? CATEGORIES.find((c) => c.id === category)?.label : 'Todos os produtos'}
+        title={category ? activeCategoryObj.label : 'Todos os produtos'}
         subtitle="Cartas, boosters, boxes e acessórios de vendedores de Itacaré e região."
       />
 
-      {/* Barra de Filtro de Card Games (Multi-TCG) com rolagem e setas */}
-      <div className="catalog-tcg-filter-bar">
-        <div className="catalog-tcg-wrapper">
-          <button
-            type="button"
-            className="catalog-tcg-nav-btn prev"
-            onClick={() => scrollTcgTabs('left')}
-            disabled={!canScrollTcgLeft}
-            aria-label="Rolar card games para a esquerda"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-
-          <div
-            ref={tcgScrollRef}
-            className="catalog-tcg-pills"
-            role="tablist"
-            aria-label="Filtrar por jogo"
-            onScroll={checkTcgScroll}
-          >
+      {/* Filtros compactos em 2 linhas */}
+      <div className="catalog-toolbar card">
+        {/* Linha 1: Todos os TCGs + Categoria (menus premium) + Buscador à direita */}
+        <div className="catalog-filter-row-1" ref={menusRef}>
+          {/* Dropdown Premium: TCGs */}
+          <div className="catalog-menu-wrap">
             <button
               type="button"
-              className={`catalog-tcg-pill ${!game ? 'is-active' : ''}`}
-              onClick={() => setFilter({ game: '' })}
+              className={`catalog-menu-trigger${game ? ' is-selected' : ''}${openMenu === 'tcg' ? ' is-open' : ''}`}
+              aria-expanded={openMenu === 'tcg'}
+              aria-haspopup="listbox"
+              onClick={() => setOpenMenu((m) => (m === 'tcg' ? null : 'tcg'))}
             >
-              ⚡ Todos os TCGs
+              <span className="catalog-menu-icon" aria-hidden="true">
+                {activeGameObj && 'icon' in activeGameObj ? activeGameObj.icon : '⚡'}
+              </span>
+              <span className="catalog-menu-label">
+                {activeGameObj ? activeGameObj.label : 'Todos os TCGs'}
+              </span>
+              <ChevronDown />
             </button>
-            {TOP_GAMES.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                className={`catalog-tcg-pill ${game === g.id ? 'is-active' : ''}`}
-                onClick={() => setFilter({ game: game === g.id ? '' : g.id })}
-              >
-                <span className="tcg-pill-icon">{g.icon}</span>
-                <span>{g.label}</span>
-              </button>
-            ))}
-            <div className="catalog-tcg-more-wrap">
-              <select
-                aria-label="Mais jogos"
-                className={`catalog-tcg-more-select ${EXTENDED_GAMES.some((eg) => eg.id === game) ? 'is-active' : ''}`}
-                value={EXTENDED_GAMES.some((eg) => eg.id === game) ? game : ''}
-                onChange={(e) => setFilter({ game: e.target.value })}
-              >
-                <option value="">Mais TCGs…</option>
-                {EXTENDED_GAMES.map((eg) => (
-                  <option key={eg.id} value={eg.id}>{eg.label}</option>
-                ))}
-              </select>
-            </div>
+
+            {openMenu === 'tcg' && (
+              <div className="catalog-menu-popover tcg-popover" role="listbox" aria-label="Selecionar Card Game">
+                <div className="catalog-menu-head">
+                  <span>Filtrar por Card Game</span>
+                </div>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!game}
+                  className={`catalog-menu-item is-all${!game ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setFilter({ game: '' });
+                    setOpenMenu(null);
+                  }}
+                >
+                  <span className="catalog-menu-item-main">
+                    <span aria-hidden="true">⚡</span>
+                    <span>Todos os TCGs</span>
+                  </span>
+                  {!game && <span className="catalog-menu-check" aria-hidden="true">✓</span>}
+                </button>
+
+                <div className="catalog-menu-group-label">Principais</div>
+                <div className="catalog-menu-grid">
+                  {TOP_GAMES.map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      role="option"
+                      aria-selected={game === g.id}
+                      className={`catalog-menu-item${game === g.id ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setFilter({ game: game === g.id ? '' : g.id });
+                        setOpenMenu(null);
+                      }}
+                    >
+                      <span className="catalog-menu-item-main">
+                        <span aria-hidden="true">{g.icon}</span>
+                        <span>{g.label}</span>
+                      </span>
+                      {game === g.id && <span className="catalog-menu-check" aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="catalog-menu-group-label">Outros TCGs</div>
+                <div className="catalog-menu-grid is-scrollable">
+                  {EXTENDED_GAMES.map((eg) => (
+                    <button
+                      key={eg.id}
+                      type="button"
+                      role="option"
+                      aria-selected={game === eg.id}
+                      className={`catalog-menu-item${game === eg.id ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setFilter({ game: game === eg.id ? '' : eg.id });
+                        setOpenMenu(null);
+                      }}
+                    >
+                      <span className="catalog-menu-item-main">
+                        <span>{eg.label}</span>
+                      </span>
+                      {game === eg.id && <span className="catalog-menu-check" aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            className="catalog-tcg-nav-btn next"
-            onClick={() => scrollTcgTabs('right')}
-            disabled={!canScrollTcgRight}
-            aria-label="Rolar card games para a direita"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div className="tabs">
-        {CATEGORIES.map((c) => {
-          const count = c.id ? facets.category[c.id] ?? 0 : (!category ? total : Object.values(facets.category).reduce((n, v) => n + v, 0));
-          return (
-            <button key={c.id} className={category === c.id ? 'tab on' : 'tab'} onClick={() => setFilter({ category: c.id })}>
-              {c.label} <span className="tab-count">({count})</span>
+          {/* Dropdown Premium: Categoria */}
+          <div className="catalog-menu-wrap">
+            <button
+              type="button"
+              className={`catalog-menu-trigger${category ? ' is-selected' : ''}${openMenu === 'category' ? ' is-open' : ''}`}
+              aria-expanded={openMenu === 'category'}
+              aria-haspopup="listbox"
+              onClick={() => setOpenMenu((m) => (m === 'category' ? null : 'category'))}
+            >
+              <span className="catalog-menu-icon" aria-hidden="true">
+                {category ? activeCategoryObj.icon : '🏷️'}
+              </span>
+              <span className="catalog-menu-label">
+                {category ? activeCategoryObj.label : 'Categoria'}
+              </span>
+              <span className="catalog-menu-count">{getCategoryCount(category)}</span>
+              <ChevronDown />
             </button>
-          );
-        })}
-      </div>
-      {category === 'single' && (
-        <TypeStrip active={type} onPick={(t: CardType) => setFilter({ type: type === t ? '' : t })} />
-      )}
 
-      <div className="catalog-bar">
-        <label className="card-picker-search catalog-search">
-          <SearchIcon />
-          <input
-            type="search"
-            placeholder="Buscar nesta lista por nome..."
-            value={searchDraft}
-            onChange={(e) => setSearchDraft(e.target.value)}
-            aria-label="Buscar nesta lista"
-          />
-        </label>
-        <div className="catalog-controls">
+            {openMenu === 'category' && (
+              <div className="catalog-menu-popover category-popover" role="listbox" aria-label="Selecionar categoria">
+                <div className="catalog-menu-head">
+                  <span>Escolha uma categoria</span>
+                </div>
+                <div className="catalog-menu-list">
+                  {CATEGORIES.map((c) => {
+                    const count = getCategoryCount(c.id);
+                    const isActive = category === c.id;
+                    return (
+                      <button
+                        key={c.id || 'all'}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        className={`catalog-menu-item${isActive ? ' is-active' : ''}`}
+                        onClick={() => {
+                          setFilter({ category: c.id });
+                          setOpenMenu(null);
+                        }}
+                      >
+                        <span className="catalog-menu-item-main">
+                          <span aria-hidden="true">{c.icon}</span>
+                          <span>{c.label}</span>
+                        </span>
+                        <span className="catalog-menu-item-count">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Buscador ocupando o restante da linha à direita */}
+          <label className="catalog-search-inline">
+            <SearchIcon />
+            <input
+              type="search"
+              placeholder="Buscar nesta lista por nome..."
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              aria-label="Buscar nesta lista"
+            />
+            {searchDraft && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm catalog-search-clear"
+                onClick={() => {
+                  setSearchDraft('');
+                  setFilter({ q: '' });
+                }}
+                aria-label="Limpar busca"
+              >
+                ✕
+              </button>
+            )}
+          </label>
+        </div>
+
+        {/* Linha 2: Todas as lojas + Condição + Preço + Ordenação + Grade/Lista */}
+        <div className="catalog-filter-row-2">
           <label className="select-wrap">
             <select
               value={seller}
@@ -314,8 +377,12 @@ export default function Catalog() {
         </div>
       </div>
 
-      <div className="catalog-bar">
-        <span className="chip chip-static result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</span>
+      {category === 'single' && (
+        <TypeStrip active={type} onPick={(t: CardType) => setFilter({ type: type === t ? '' : t })} />
+      )}
+
+      <div className="catalog-bar catalog-results-meta">
+        <span className="result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</span>
         {activeFilters.length > 0 && (
           <div className="chip-row">
             {activeFilters.map((f) => (

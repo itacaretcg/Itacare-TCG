@@ -70,11 +70,12 @@ export default function App() {
   // Só pro reset de scroll abaixo: inclui a query string, senão trocar de filtro sem mudar de
   // rota (ex.: os links "Explorar" do rodapé, todos /produtos?category=X) não contava como
   // navegação nova e a página ficava onde você clicou (geralmente lá embaixo, no rodapé).
-  // Exceção: /admin usa a query string (?aba=) só pra trocar de aba dentro do próprio painel —
-  // contar isso como "nova navegação" jogaria o scroll pro topo da página a cada clique no menu
-  // lateral. O Admin.tsx cuida do próprio scroll (limitado à barra "Painel de Administração").
+  // Exceções: /admin (?aba=) e /loja/:id (?tab=, ?q=, filtros) usam query string pra trocar
+  // aba ou filtrar dentro da própria página — resetar pro topo a cada clique joga o usuário
+  // de volta pro cabeçalho e obriga a rolar tudo de novo pra ver o conteúdo.
   const bgSearch = bgLocation ? bgLocation.search : location.search;
-  const scrollKey = bgKey + (bgKey === '/admin' ? '' : bgSearch);
+  const keepScrollOnSearch = bgKey === '/admin' || bgKey.startsWith('/loja/');
+  const scrollKey = bgKey + (keepScrollOnSearch ? '' : bgSearch);
 
   // Rola para o topo quando a página de fundo muda — não quando só o modal abre/fecha por cima dela.
   // "auto" explícito: com o scroll suave global (styles.css), sem isso esse reset de navegação
