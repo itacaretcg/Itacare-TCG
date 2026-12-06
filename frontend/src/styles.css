@@ -8465,8 +8465,11 @@ tr.empty-row td,
 }
 .modal-panel.review-modal-panel {
   max-width: 540px;
+  max-height: calc(100dvh - 32px);
   padding: 0;
   border-radius: 24px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow: 0 28px 70px rgba(10, 25, 41, 0.32), 0 0 0 1px rgba(18, 40, 59, 0.06);
@@ -8496,19 +8499,45 @@ tr.empty-row td,
 
 .rm-hero {
   position: relative;
-  padding: 26px 26px 20px;
-  background: linear-gradient(135deg, #0b2d48 0%, #0f4c75 56%, #136f8a 100%);
+  flex-shrink: 0;
+  padding: 26px 26px 22px;
+  background: linear-gradient(125deg, #09243b 0%, #0e4a73 45%, #127894 75%, #0c3b5e 100%);
+  background-size: 220% 220%;
+  animation: rmHeroFlow 9s ease-in-out infinite;
   color: #fff;
   overflow: hidden;
 }
+.rm-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.14) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: rmHeroSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
 .rm-hero-glow {
   position: absolute;
-  inset: -40% -20% auto auto;
-  width: 260px;
-  height: 260px;
+  inset: -45% -15% auto auto;
+  width: 280px;
+  height: 280px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.32) 0%, rgba(251, 191, 36, 0) 70%);
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.42) 0%, rgba(56, 189, 248, 0.16) 45%, rgba(251, 191, 36, 0) 72%);
+  animation: rmOrbFloat 6.5s ease-in-out infinite alternate;
   pointer-events: none;
+}
+
+@keyframes rmHeroFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes rmHeroSheen {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(130%); }
+}
+@keyframes rmOrbFloat {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(-22px, 14px) scale(1.12); }
 }
 .rm-hero-top {
   position: relative;
@@ -8621,6 +8650,9 @@ tr.empty-row td,
 }
 
 .rm-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 22px 26px 26px;
   background: linear-gradient(180deg, #ffffff 0%, #f8fbfe 100%);
 }
@@ -8702,6 +8734,7 @@ tr.empty-row td,
 .rm-quick-tags {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 7px;
   margin-top: 14px;
 }
@@ -8764,7 +8797,7 @@ tr.empty-row td,
 .rm-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 10px;
   margin-top: 18px;
 }
@@ -9077,4 +9110,14 @@ tr.empty-row td,
   .set-sidebar-row-2 {
     grid-template-columns: 1fr;
   }
+}
+
+.order-detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.order-section-card > h3,
+.order-section-card .payment-groups > h3 {
+  margin-top: 0;
 }

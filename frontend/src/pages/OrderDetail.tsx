@@ -785,8 +785,9 @@ export default function OrderDetail() {
         )}
       </div>
 
-      <div className="card order-detail">
-        <header className="order-detail-head centered">
+      <div className="order-detail-stack">
+        <div className="card order-detail">
+          <header className="order-detail-head centered">
           <div>
             <p className="kicker">Pedido</p>
             <h1>#{order.id.slice(-6).toUpperCase()}</h1>
@@ -830,7 +831,9 @@ export default function OrderDetail() {
             </button>
           </div>
         )}
+        </div>
 
+        <div className="card order-detail order-section-card">
         <h3>Itens ({order.items.reduce((n, i) => n + i.qty, 0)})</h3>
         <div className="rows">
           {visibleItems.map((i, idx) => (
@@ -905,9 +908,11 @@ export default function OrderDetail() {
           )}
           <div className="grand"><dt>Total</dt><dd>{brl(order.total)}</dd></div>
         </dl>
+        </div>
 
         {order.status !== 'cancelado' && order.paymentGroups.length > 0 && (
-          <div className="payment-groups">
+          <div className="card order-detail order-section-card">
+          <div className="payment-groups" style={{ marginTop: 0 }}>
             <h3>{order.status === 'entregue' ? 'Resumo por loja' : 'Pagamento'}</h3>
             {order.paymentGroups.map((group) => (
               <PaymentGroupCard
@@ -929,6 +934,7 @@ export default function OrderDetail() {
                 }}
               />
             ))}
+          </div>
           </div>
         )}
       </div>
