@@ -8871,3 +8871,108 @@ tr.empty-row td,
     animation: none;
   }
 }
+
+/* ---------- Responsividade e Centralização do Painel da Loja / Vendas em Telas Pequenas ---------- */
+@media (max-width: 760px) {
+  .seller-dash .panel,
+  .seller-my-products-panel {
+    padding: 16px 12px;
+    overflow-x: hidden;
+  }
+
+  .seller-dash .panel-head,
+  .seller-sales-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .seller-sales-head .seller-panel-close {
+    position: static;
+    transform: none;
+  }
+
+  .seller-sales-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .seller-sales-summary .myp-mini-stat {
+    justify-content: center;
+  }
+
+  .seller-order-card {
+    padding: 14px 12px;
+  }
+  .seller-order-head {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .seller-order-badges {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* Evita overflow do grid-column: span 2 quando o grid vira 1 coluna no mobile */
+  .seller-order-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    text-align: center;
+  }
+  .seller-order-grid > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+  .seller-order-items-col {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .seller-items-toggle {
+    margin: 8px auto 0;
+  }
+  .seller-order-items-list {
+    width: 100%;
+    text-align: left;
+  }
+  .seller-order-item-chip {
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  .seller-item-details {
+    min-width: 0;
+  }
+  .seller-item-name {
+    word-break: break-word;
+  }
+
+  .seller-order-notes {
+    text-align: center;
+  }
+
+  .seller-order-actions {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .seller-order-actions .btn,
+  .seller-order-actions .table-btn,
+  .seller-order-actions input {
+    width: 100%;
+    max-width: 100% !important;
+    justify-content: center;
+    text-align: center;
+  }
+  .seller-order-actions .pill,
+  .seller-order-actions .muted {
+    align-self: center;
+  }
+}
