@@ -8221,6 +8221,7 @@ tr.empty-row td,
   gap: 12px;
 }
 .seller-profile-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -8256,6 +8257,12 @@ tr.empty-row td,
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.seller-profile-name-row .official-badge {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 .seller-profile-rating {
   display: flex;
