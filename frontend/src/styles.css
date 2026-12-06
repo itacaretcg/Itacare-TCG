@@ -7888,25 +7888,230 @@ tr.empty-row td,
 }
 
 @media (max-width: 760px) {
+  .myp-import-panel {
+    padding: 14px 12px;
+    overflow-x: hidden;
+  }
+  .myp-import-panel .panel-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .myp-import-panel .seller-products-head-title {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .myp-import-panel .panel-head > .btn {
+    align-self: flex-end;
+  }
+  .myp-linked-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .myp-empty-state {
+    padding: 16px 14px;
+  }
+  .myp-empty-hero {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .myp-connect-form {
+    flex-direction: column;
+  }
+  .myp-connect-form input,
+  .myp-connect-form .btn {
+    width: 100%;
+    flex: none;
+    justify-content: center;
+  }
+  .myp-empty-guarantees {
+    grid-template-columns: 1fr;
+  }
+
+  .myp-sync-progress {
+    padding: 14px;
+  }
+  .myp-sync-progress-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .myp-sync-progress-head .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .myp-archive-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .myp-archive-origin {
+    min-width: 0;
+  }
+  .myp-origin-link {
+    word-break: break-word;
+  }
+  .myp-archive-top-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .myp-archive-top-actions .btn {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .myp-info-strip {
+    align-items: flex-start;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .myp-state-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .myp-state-tab {
+    width: 100%;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    border-radius: 12px;
+    gap: 6px;
+  }
+  .myp-state-tab span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .myp-toolbar {
+    padding: 12px;
+  }
+  .myp-toolbar-filters {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .myp-search-input,
+  .myp-game-select {
+    width: 100%;
+    flex: none;
+  }
+
+  .myp-price-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .myp-price-chips > .myp-chip-btn {
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 0.8rem;
+  }
+  .myp-custom-pct {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .myp-custom-pct input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 36px;
+  }
+  .myp-custom-pct .myp-chip-btn {
+    flex: none;
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+
+  .myp-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .myp-action-buttons {
+    flex-direction: column;
+    width: 100%;
+  }
+  .myp-action-buttons .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .myp-item-card {
-    grid-template-columns: auto 48px 1fr;
+    grid-template-columns: auto 48px minmax(0, 1fr);
     align-items: start;
+    gap: 10px;
+    padding: 12px;
   }
   .myp-item-thumb-btn {
     width: 48px;
     height: 67px;
   }
+  .myp-item-name {
+    font-size: 0.9rem;
+    line-height: 1.3;
+    word-break: break-word;
+  }
   .myp-item-controls {
     grid-column: 1 / -1;
-    justify-content: space-between;
-    padding-top: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 74px auto;
+    align-items: end;
+    gap: 8px;
+    padding-top: 10px;
     border-top: 1px dashed rgba(18, 40, 59, 0.1);
   }
-  .myp-inline-field input {
-    width: 100px;
+  .myp-inline-field {
+    min-width: 0;
   }
-  .myp-empty-hero {
-    flex-direction: column;
+  .myp-inline-field input,
+  .myp-inline-stock input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .myp-item-row-actions {
+    justify-content: flex-end;
+  }
+  .myp-published-readonly {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .myp-pagination {
+    gap: 8px;
+  }
+  .myp-pagination .muted {
+    width: 100%;
+    text-align: center;
+    order: -1;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .myp-archive-top-actions {
+    grid-template-columns: 1fr;
+  }
+  .myp-state-tabs {
+    grid-template-columns: 1fr;
   }
 }
 
