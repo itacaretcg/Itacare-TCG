@@ -8976,3 +8976,105 @@ tr.empty-row td,
     align-self: center;
   }
 }
+
+/* ---------- Responsividade do Editor de Vender Set Completo em Telas Pequenas ---------- */
+@media (max-width: 900px) {
+  .set-fullscreen-editor {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .set-fullscreen-header {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .set-fullscreen-header-left {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+  .set-back-btn {
+    align-self: flex-start;
+  }
+  .set-fullscreen-title {
+    font-size: 1.05rem;
+  }
+  .set-fullscreen-header-right {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .set-header-pill {
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+  }
+  .set-publish-header-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .set-fullscreen-body {
+    flex-direction: column;
+    overflow: visible;
+  }
+  .set-fullscreen-sidebar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    overflow: visible;
+    padding: 16px 14px;
+  }
+  .set-game-tabs-row,
+  .set-publish-mode-toggle {
+    justify-content: center;
+  }
+
+  .set-fullscreen-main {
+    overflow: visible;
+    min-height: 320px;
+  }
+  .set-main-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .set-main-search {
+    max-width: 100%;
+  }
+  .set-main-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .set-main-table-wrap {
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px 24px;
+  }
+  .set-main-table {
+    min-width: 560px;
+  }
+  .set-main-table th,
+  .set-main-table td {
+    padding: 8px 8px;
+    font-size: 0.82rem;
+  }
+  .set-main-loading,
+  .set-main-empty-prompt {
+    padding: 28px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .set-sidebar-row-2 {
+    grid-template-columns: 1fr;
+  }
+}
