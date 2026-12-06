@@ -8194,21 +8194,37 @@ tr.empty-row td,
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    padding: 12px;
   }
   .sellers-toolbar .sellers-search-wrap {
     flex: none;
     width: 100%;
+    padding: 6px 10px;
+  }
+  .sellers-toolbar .sellers-search-wrap input {
+    font-size: 16px;
   }
   .sellers-filters-row {
     width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .sellers-filters-row .select-wrap {
-    flex: 1 1 150px;
+    width: 100%;
+    min-width: 0;
   }
   .sellers-filters-row .select-wrap select {
     width: 100%;
+    min-width: 0;
+    font-size: 0.88rem;
+    padding: 9px 28px 9px 11px;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 380px) {
+  .sellers-filters-row {
+    grid-template-columns: 1fr;
   }
 }
 .sellers-grid {
@@ -8226,6 +8242,7 @@ tr.empty-row td,
   flex-direction: column;
   gap: 10px;
   padding: 16px;
+  min-width: 0;
   text-decoration: none;
   color: inherit;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
@@ -8239,24 +8256,28 @@ tr.empty-row td,
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 .seller-profile-card-title {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 .seller-profile-name-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 .seller-profile-name-row strong {
   font-size: 1.02rem;
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .seller-profile-name-row .official-badge {
   position: static;
@@ -8267,6 +8288,7 @@ tr.empty-row td,
 .seller-profile-rating {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .seller-profile-bio {
@@ -8288,7 +8310,8 @@ tr.empty-row td,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding-top: 8px;
   margin-top: auto;
   border-top: 1px solid rgba(18, 40, 59, 0.08);
@@ -8300,8 +8323,35 @@ tr.empty-row td,
 }
 .seller-profile-cta {
   width: 100%;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
   text-align: center;
+}
+@media (max-width: 640px) {
+  .sellers-grid,
+  .sellers-grid-compact {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .seller-profile-card {
+    padding: 14px;
+    gap: 9px;
+  }
+  .seller-profile-card:hover {
+    transform: none;
+  }
+  .seller-profile-card-head {
+    gap: 10px;
+  }
+  .seller-profile-card-head .store-icon {
+    width: 48px;
+    height: 48px;
+  }
+  .seller-profile-name-row strong {
+    font-size: 0.98rem;
+  }
 }
 
 /* ---------- Página de Pedido: Barra Superior, Centralização, Paginação & Modal de Avaliação ---------- */
