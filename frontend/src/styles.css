@@ -9380,6 +9380,179 @@ tr.empty-row td,
   max-width: 420px;
 }
 
+.order-item-row .price {
+  margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.payment-group .order-list-pager .btn,
+.payment-group .seller-whatsapp-box .btn {
+  margin-top: 0;
+}
+.tracker li {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ---------- Responsividade e Centralização da Página de Pedido Específico em Telas Pequenas ---------- */
+@media (max-width: 640px) {
+  .order-top-bar {
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .order-detail {
+    padding: 20px 16px;
+  }
+
+  .tracker {
+    gap: 2px;
+    margin-bottom: 18px;
+  }
+  .tracker li {
+    font-size: 0.72rem;
+  }
+  .tracker li:not(:last-child)::after {
+    left: 50%;
+    width: calc(100% + 2px);
+  }
+
+  .confirm-delivery-box {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .confirm-delivery-box .btn {
+    width: 100%;
+    max-width: 320px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .order-item-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 14px 12px;
+    border: 1px solid #e6f0f7;
+    border-left: 1px solid #e6f0f7;
+    border-top: 4px solid var(--turq);
+    border-radius: 14px;
+    background: #fbfdff;
+  }
+  .order-item-row:hover {
+    transform: none;
+  }
+  .order-item-row .order-item-thumb {
+    width: 68px;
+    height: 94px;
+  }
+  .order-item-row .row-info {
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    gap: 4px;
+  }
+  .order-item-row .order-item-title-row {
+    justify-content: center;
+  }
+  .order-item-row .price {
+    margin: 2px 0 0;
+    font-size: 1.05rem;
+  }
+
+  .order-detail > p.muted {
+    text-align: center;
+  }
+
+  .order-list-pager {
+    text-align: center;
+    gap: 8px;
+  }
+
+  .totals div {
+    gap: 12px;
+  }
+  .totals dd {
+    white-space: nowrap;
+  }
+
+  .payment-group {
+    padding: 16px 14px;
+  }
+  .payment-group-head {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .payment-group-seller {
+    justify-content: center;
+    flex-wrap: wrap;
+    text-align: center;
+  }
+  .payment-group > p.muted,
+  .payment-group > p.error {
+    text-align: center;
+  }
+  .payment-group-items {
+    padding: 6px 10px;
+  }
+  .payment-group-item-row {
+    gap: 10px;
+  }
+  .tracking-line {
+    justify-content: center;
+    text-align: center;
+  }
+  .pix-block {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .pix-copy-col {
+    width: 100%;
+    max-width: 100%;
+    align-items: center;
+    text-align: center;
+  }
+  .pix-copy-col p {
+    text-align: center;
+    margin: 0;
+  }
+  .paid-wait {
+    text-align: center;
+    flex-wrap: wrap;
+  }
+  .payment-method-row .btn {
+    flex: 1 1 100%;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .seller-whatsapp-box .btn {
+    max-width: 100%;
+  }
+  .payment-group-review-foot {
+    justify-content: center;
+    text-align: center;
+  }
+  .payment-group-review-foot .review-done {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}
+
 /* ---------- Modal Premium de Confirmação de Entrega (Vendedor) ---------- */
 .modal-panel.confirm-delivery-modal-panel {
   max-width: 460px;
