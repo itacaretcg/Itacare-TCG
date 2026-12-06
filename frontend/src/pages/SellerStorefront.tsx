@@ -15,6 +15,7 @@ import {
   type SellerStorefront as Storefront,
 } from '../lib/api';
 import ProductCard from '../components/ProductCard';
+import Modal from '../components/Modal';
 import { ChevronDown, SearchIcon, ShopIcon } from '../components/Icons';
 import { StarDisplay } from '../components/StarRating';
 
@@ -187,15 +188,36 @@ export default function SellerStorefront() {
     return ALL_GAMES.filter((g) => ids.has(g.id));
   }, [store]);
 
+  const filteredEditions = useMemo(() => {
+    const term = searchInput.trim().toLowerCase();
+    if (!term) return editions;
+    return editions.filter((e) => e.setName.toLowerCase().includes(term));
+  }, [editions, searchInput]);
+
   if (storeError) return <p className="error">{storeError}</p>;
   if (!store) return <p className="empty">Carregando...</p>;
 
   return (
     <section className="section">
-      <div style={{ marginBottom: 12 }}>
+      <div className="store-top-bar">
         <Link to="/lojas" className="btn btn-ghost btn-sm">
           ← Ver todas as lojas e vendedores
         </Link>
+        <button
+          type="button"
+          className="store-reviews-btn"
+          onClick={() => setReviewsOpen(true)}
+        >
+          <span className="store-reviews-btn-star" aria-hidden="true">★</span>
+          <span>Avaliações</span>
+          {store.ratingCount > 0 ? (
+            <span className="store-reviews-btn-badge">
+              {store.ratingAvg.toFixed(1)} · {store.ratingCount}
+            </span>
+          ) : (
+            <span className="store-reviews-btn-badge is-empty">0</span>
+          )}
+        </button>
       </div>
       <header className="store-head card">
         <span className="store-icon lg">{store.logoUrl ? <img src={store.logoUrl} alt="" /> : <ShopIcon />}</span>
@@ -214,19 +236,6 @@ export default function SellerStorefront() {
           <p className="muted">
             {store.city}{store.state ? ` - ${store.state}` : ''} · vendedor desde {new Date(store.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
           </p>
-          {store.ratingCount > 0 && (
-            <p className="store-rating">
-              <StarDisplay value={store.ratingAvg} />
-              <span className="muted">{store.ratingAvg.toFixed(1)} · {store.ratingCount} avaliaç{store.ratingCount === 1 ? 'ão' : 'ões'}</span>
-            </p>
-          )}
-          {store.detailedRatingCount > 0 && (
-            <div className="rating-breakdown">
-              <div><StarDisplay value={store.shippingRatingAvg} size={14} /> Eficiência no envio</div>
-              <div><StarDisplay value={store.packagingRatingAvg} size={14} /> Embalagem</div>
-              <div><StarDisplay value={store.accuracyRatingAvg} size={14} /> Exatidão do envio</div>
-            </div>
-          )}
         </div>
         <button type="button" className="btn btn-ghost store-share" onClick={onShare}>{shareLabel}</button>
       </header>
@@ -244,47 +253,52 @@ export default function SellerStorefront() {
         </div>
       )}
 
-      {reviewsTotal > 0 && (
-        <div className="panel card store-bio">
-          <button
-            type="button"
-            className="store-reviews-toggle"
-            aria-expanded={reviewsOpen}
-            onClick={() => setReviewsOpen((o) => !o)}
-          >
-            <h3>Avaliações ({reviewsTotal})</h3>
-            <span className="store-reviews-toggle-hint" aria-hidden="true">{reviewsOpen ? '▲ recolher' : '▼ ver avaliações'}</span>
-          </button>
-          {reviewsOpen && (
-            <>
-              {reviews.map((r) => (
-                <div key={r.id} className="card review-card">
-                  <div className="review-head">
-                    <strong>{r.buyerName}</strong>
-                    <StarDisplay value={r.stars} size={15} />
-                  </div>
-                  {r.comment && <p>{r.comment}</p>}
-                  <span className="review-date">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
-                </div>
-              ))}
-              {reviewsPages > 1 && (
-                <nav className="pager" aria-label="Paginação de avaliações">
-                  <button className="btn btn-ghost btn-sm" disabled={reviewsPage <= 1} onClick={() => setReviewsPage((p) => p - 1)}>← Anterior</button>
-                  <span className="muted">Página {reviewsPage} de {reviewsPages}</span>
-                  <button className="btn btn-ghost btn-sm" disabled={reviewsPage >= reviewsPages} onClick={() => setReviewsPage((p) => p + 1)}>Próxima →</button>
-                </nav>
-              )}
-            </>
+      {/* Busca dedicada dentro da loja + abas (Avulsas / Produtos / Edições) na mesma linha */}
+      <div className="store-search-bar card">
+        <div className="sellers-search-wrap">
+          <SearchIcon />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={
+              tab === 'produtos'
+                ? `Buscar boosters, boxes ou acessórios em ${store.name}...`
+                : tab === 'edicoes'
+                  ? `Buscar edição em ${store.name}...`
+                  : `Buscar carta, coleção ou número em ${store.name}...`
+            }
+            aria-label={`Buscar dentro da loja ${store.name}`}
+          />
+          {searchInput && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setSearchInput('');
+                setFilter({ q: '' });
+              }}
+              aria-label="Limpar busca na loja"
+            >
+              ✕
+            </button>
           )}
         </div>
-      )}
 
-      <div className="chip-row">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" className={`chip ${tab === t.id ? 'on' : ''}`} onClick={() => setFilter({ tab: t.id })}>
-            {t.label}
-          </button>
-        ))}
+        <div className="store-tabs-row" role="tablist" aria-label="Categorias da loja">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`chip ${tab === t.id ? 'on' : ''}`}
+              onClick={() => setFilter({ tab: t.id })}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {tab === 'edicoes' ? (
@@ -292,11 +306,15 @@ export default function SellerStorefront() {
           {editionsError && <p className="error">{editionsError}</p>}
           {editionsLoading ? (
             <p className="empty">Carregando...</p>
-          ) : editionsError ? null : editions.length === 0 ? (
-            <p className="empty">Este vendedor ainda não tem edições cadastradas.</p>
+          ) : editionsError ? null : filteredEditions.length === 0 ? (
+            <p className="empty">
+              {searchInput.trim()
+                ? 'Nenhuma edição encontrada para esta busca.'
+                : 'Este vendedor ainda não tem edições cadastradas.'}
+            </p>
           ) : (
             <div className="chip-row">
-              {editions.map((e) => (
+              {filteredEditions.map((e) => (
                 <button key={e.setName} type="button" className="chip" onClick={() => setFilter({ tab: 'avulsas', setName: e.setName })}>
                   {e.setName}<span className="chip-count">{e.count}</span>
                 </button>
@@ -311,37 +329,6 @@ export default function SellerStorefront() {
               <button type="button" className="chip chip-clear" onClick={() => setFilter({ setName: '' })}>Edição: {setName} ✕</button>
             </div>
           )}
-
-          {/* Busca dedicada dentro desta loja */}
-          <div className="store-search-bar card">
-            <div className="sellers-search-wrap">
-              <SearchIcon />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={
-                  tab === 'produtos'
-                    ? `Buscar boosters, boxes ou acessórios em ${store.name}...`
-                    : `Buscar carta, coleção ou número em ${store.name}...`
-                }
-                aria-label={`Buscar dentro da loja ${store.name}`}
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setSearchInput('');
-                    setFilter({ q: '' });
-                  }}
-                  aria-label="Limpar busca na loja"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
 
           <div className="catalog-bar">
             <p className="muted result-count">{loading ? 'Buscando...' : `${total} ${total === 1 ? 'produto' : 'produtos'}`}</p>
@@ -413,6 +400,137 @@ export default function SellerStorefront() {
             </>
           )}
         </>
+      )}
+
+      {reviewsOpen && (
+        <Modal
+          labelledBy="store-reviews-modal-title"
+          onClose={() => setReviewsOpen(false)}
+          overlayClassName="review-modal-overlay"
+          panelClassName="store-reviews-modal-panel"
+        >
+          <div className="srm-wrap">
+            <header className="srm-hero">
+              <span className="srm-hero-glow" aria-hidden="true" />
+              <div className="srm-hero-top">
+                <span className="srm-avatar" aria-hidden="true">
+                  {store.logoUrl ? <img src={store.logoUrl} alt="" /> : <ShopIcon />}
+                </span>
+                <div className="srm-hero-info">
+                  <span className="srm-kicker">Reputação verificada</span>
+                  <h2 id="store-reviews-modal-title" className="srm-title">
+                    {store.name}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="srm-score-banner">
+                {store.ratingCount > 0 ? (
+                  <>
+                    <div className="srm-score-main">
+                      <strong className="srm-score-num">{store.ratingAvg.toFixed(1)}</strong>
+                      <div className="srm-score-stars">
+                        <StarDisplay value={store.ratingAvg} size={18} />
+                        <span>
+                          {store.ratingCount} avaliaç{store.ratingCount === 1 ? 'ão' : 'ões'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {store.detailedRatingCount > 0 && (
+                      <div className="srm-criteria">
+                        <div className="srm-criterion">
+                          <span className="srm-criterion-label">Eficiência no envio</span>
+                          <div className="srm-criterion-stars">
+                            <StarDisplay value={store.shippingRatingAvg} size={14} />
+                            <strong>{store.shippingRatingAvg.toFixed(1)}</strong>
+                          </div>
+                        </div>
+                        <div className="srm-criterion">
+                          <span className="srm-criterion-label">Embalagem</span>
+                          <div className="srm-criterion-stars">
+                            <StarDisplay value={store.packagingRatingAvg} size={14} />
+                            <strong>{store.packagingRatingAvg.toFixed(1)}</strong>
+                          </div>
+                        </div>
+                        <div className="srm-criterion">
+                          <span className="srm-criterion-label">Exatidão do envio</span>
+                          <div className="srm-criterion-stars">
+                            <StarDisplay value={store.accuracyRatingAvg} size={14} />
+                            <strong>{store.accuracyRatingAvg.toFixed(1)}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="srm-score-empty">Esta loja ainda não possui avaliações registradas.</p>
+                )}
+              </div>
+            </header>
+
+            <div className="srm-body">
+              {reviewsTotal === 0 ? (
+                <div className="srm-empty">
+                  <span className="srm-empty-star" aria-hidden="true">★</span>
+                  <strong>Nenhuma avaliação ainda</strong>
+                  <p className="muted small">
+                    Assim que compradores confirmarem entregas desta loja, as avaliações aparecerão aqui.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="srm-list-head">
+                    <h3>Comentários dos compradores</h3>
+                    <span className="srm-list-count">{reviewsTotal}</span>
+                  </div>
+                  <div className="srm-list">
+                    {reviews.map((r) => (
+                      <article key={r.id} className="srm-review-card">
+                        <div className="srm-review-head">
+                          <div className="srm-review-author">
+                            <span className="srm-review-initial" aria-hidden="true">
+                              {(r.buyerName || '?').trim().charAt(0).toUpperCase()}
+                            </span>
+                            <div>
+                              <strong>{r.buyerName}</strong>
+                              <span className="srm-review-date">
+                                {new Date(r.createdAt).toLocaleDateString('pt-BR')}
+                              </span>
+                            </div>
+                          </div>
+                          <StarDisplay value={r.stars} size={15} />
+                        </div>
+                        {r.comment && <p className="srm-review-comment">{r.comment}</p>}
+                      </article>
+                    ))}
+                  </div>
+                  {reviewsPages > 1 && (
+                    <nav className="pager srm-pager" aria-label="Paginação de avaliações">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={reviewsPage <= 1}
+                        onClick={() => setReviewsPage((p) => p - 1)}
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="muted small">Página {reviewsPage} de {reviewsPages}</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={reviewsPage >= reviewsPages}
+                        onClick={() => setReviewsPage((p) => p + 1)}
+                      >
+                        Próxima →
+                      </button>
+                    </nav>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );
