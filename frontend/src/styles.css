@@ -9472,8 +9472,18 @@ tr.empty-row td,
   }
 
   .order-list-pager {
+    justify-content: center;
     text-align: center;
-    gap: 8px;
+    gap: 8px 10px;
+  }
+  .order-list-pager > span {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .order-list-pager .btn {
+    min-width: 108px;
+    justify-content: center;
   }
 
   .totals div {
