@@ -8129,10 +8129,10 @@ tr.empty-row td,
 /* ---------- Diretório de Lojas / Vendedores e Busca dentro da Loja ---------- */
 .sellers-toolbar {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   margin-bottom: 18px;
 }
 .store-search-bar {
@@ -8147,9 +8147,16 @@ tr.empty-row td,
   max-width: 680px;
   margin: 0 auto;
   padding: 6px 12px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1.5px solid rgba(18, 40, 59, 0.14);
   background: #fff;
+}
+.sellers-toolbar .sellers-search-wrap {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  min-height: 44px;
 }
 .sellers-search-wrap:focus-within {
   border-color: var(--blue);
@@ -8161,21 +8168,48 @@ tr.empty-row td,
 }
 .sellers-search-wrap input {
   flex: 1;
+  min-width: 0;
   border: 0;
   outline: 0;
   background: transparent;
   font: inherit;
   font-size: 0.94rem;
   color: var(--ink);
-  min-height: 32px;
+  min-height: 30px;
 }
 .sellers-filters-row {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
   gap: 10px;
-  width: 100%;
+  width: auto;
+}
+.sellers-filters-row .select-wrap select {
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .sellers-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .sellers-toolbar .sellers-search-wrap {
+    flex: none;
+    width: 100%;
+  }
+  .sellers-filters-row {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .sellers-filters-row .select-wrap {
+    flex: 1 1 150px;
+  }
+  .sellers-filters-row .select-wrap select {
+    width: 100%;
+  }
 }
 .sellers-grid {
   display: grid;
