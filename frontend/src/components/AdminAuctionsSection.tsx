@@ -504,7 +504,7 @@ export default function AdminAuctionsSection() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="auction-panel-root" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Abas Superiores de Alternância: Lotes de Leilão vs Spoilers vs Auditoria */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, margin: '0 auto 12px', width: '100%' }}>
         <div className="chip-row" style={{ margin: 0, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8, width: '100%' }}>
@@ -544,7 +544,7 @@ export default function AdminAuctionsSection() {
 
         {/* Botão de ação (+ Novo Leilão / + Novo Spoiler) rigorosamente centralizado */}
         {(adminTab === 'auctions' || adminTab === 'spoilers') && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, width: '100%' }}>
+          <div className="auction-panel-actions" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, width: '100%' }}>
             {adminTab === 'auctions' ? (
               <>
                 <button
@@ -951,8 +951,8 @@ export default function AdminAuctionsSection() {
           </header>
 
           {/* Seletor de Lote para Auditoria */}
-          <div style={{ padding: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <div className="auction-audit-toolbar" style={{ padding: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <div className="auction-audit-selector-row" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
               <label htmlFor="audit-auction-selector" style={{ fontWeight: 600, fontSize: '0.9rem' }}>
                 Selecionar Lote para Auditar:
               </label>
@@ -960,7 +960,7 @@ export default function AdminAuctionsSection() {
                 id="audit-auction-selector"
                 value={selectedAuditAuctionId}
                 onChange={(e) => handleLoadAuditForAuction(e.target.value)}
-                style={{ minWidth: 280, padding: '8px 12px', borderRadius: 8, border: '1px solid #d5e3ee', background: '#fff' }}
+                style={{ width: '100%', maxWidth: 420, minWidth: 0, padding: '8px 12px', borderRadius: 8, border: '1px solid #d5e3ee', background: '#fff' }}
               >
                 <option value="">Selecione um lote cadastrado...</option>
                 {auctions.map((a) => (
@@ -1006,7 +1006,7 @@ export default function AdminAuctionsSection() {
                     <h4 style={{ margin: '6px 0 2px', fontSize: '1.15rem' }}>{auditData.auction.title}</h4>
                     <span className="muted small">Lote ID: #{auditData.auction.id || auditData.auction._id}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 20, textAlign: 'right' }}>
+                  <div className="auction-audit-metrics" style={{ display: 'flex', gap: 20, textAlign: 'right', flexWrap: 'wrap' }}>
                     <div>
                       <span className="muted small" style={{ display: 'block' }}>Preço Atual na Mesa</span>
                       <strong style={{ fontSize: '1.25rem', color: 'var(--blue-dark)' }}>{brl(auditData.auction.currentPrice)}</strong>

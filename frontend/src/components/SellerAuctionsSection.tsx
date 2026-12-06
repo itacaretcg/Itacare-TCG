@@ -444,6 +444,7 @@ export default function SellerAuctionsSection() {
     <div className="admin-auctions-wrap">
       {/* Informações da Qualificação do Lojista */}
       <div
+        className="seller-auction-qual-banner"
         style={{
           background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
           borderRadius: 14,
@@ -476,7 +477,7 @@ export default function SellerAuctionsSection() {
             Você possui mais de 25 produtos cadastrados na sua loja. Seus lotes competem diretamente na vitrine oficial de leilões!
           </p>
         </div>
-        <div style={{ textAlign: 'right' }}>
+        <div className="seller-auction-qual-fee" style={{ textAlign: 'right' }}>
           <span style={{ fontSize: '0.78rem', color: '#64748b', display: 'block' }}>Taxa por Arrematação:</span>
           <strong style={{ fontSize: '1.05rem', color: '#15803d' }}>5% de comissão</strong>
         </div>
@@ -504,7 +505,7 @@ export default function SellerAuctionsSection() {
         </div>
 
         {/* Botão de ação (+ Novo Leilão / + Novo Spoiler) */}
-        <div style={{ marginTop: 14 }}>
+        <div className="auction-panel-actions" style={{ marginTop: 14, width: '100%', display: 'flex', justifyContent: 'center' }}>
           {activeTab === 'auctions' ? (
             <button
               type="button"
@@ -874,7 +875,7 @@ export default function SellerAuctionsSection() {
               {/* Upload de Fotos Reais */}
               <div className="form-group">
                 <label>Fotos Reais da Carta (Obrigatório) *</label>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                <div className="auction-photo-input-row" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                   <input
                     type="text"
                     className="input"
@@ -1155,7 +1156,7 @@ export default function SellerAuctionsSection() {
               {/* Upload de Fotos no Edit */}
               <div className="form-group">
                 <label>Fotos da Carta (Obrigatório) *</label>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                <div className="auction-photo-input-row" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                   <input
                     type="text"
                     className="input"

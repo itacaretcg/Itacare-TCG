@@ -13,9 +13,9 @@ export default function AuctionManagerPage() {
 
   if (!isQualified) {
     return (
-      <div className="container" style={{ maxWidth: 800, margin: '40px auto', padding: '0 20px' }}>
+      <div className="container auction-mgr-page auction-mgr-locked-wrap" style={{ maxWidth: 800, margin: '40px auto', padding: '0 20px' }}>
         <div
-          className="panel"
+          className="panel auction-mgr-locked"
           style={{
             background: 'var(--panel-bg, #ffffff)',
             borderRadius: 16,
@@ -54,7 +54,7 @@ export default function AuctionManagerPage() {
               textAlign: 'left',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontWeight: 700, fontSize: '0.9rem' }}>
+            <div className="auction-mgr-progress-head" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontWeight: 700, fontSize: '0.9rem' }}>
               <span>Progresso para Desbloqueio</span>
               <span>
                 {productCount} / {targetCount} produtos
@@ -114,7 +114,7 @@ export default function AuctionManagerPage() {
 
           <Link
             to="/vender/painel"
-            className="btn btn-primary"
+            className="btn btn-primary auction-mgr-cta"
             style={{
               padding: '12px 28px',
               fontSize: '1rem',
@@ -133,8 +133,9 @@ export default function AuctionManagerPage() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 1280, margin: '24px auto', padding: '0 16px' }}>
+    <div className="container auction-mgr-page" style={{ maxWidth: 1280, margin: '24px auto', padding: '0 16px' }}>
       <header
+        className="auction-mgr-header"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -146,7 +147,7 @@ export default function AuctionManagerPage() {
           borderBottom: '1px solid var(--border-color, #e2e8f0)',
         }}
       >
-        <div>
+        <div className="auction-mgr-header-copy">
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--text-color, #1e293b)' }}>
             🔨 {user?.role === 'admin' ? 'Painel Geral de Leilões & Spoilers' : 'Meu Painel de Leiloeiro Oficial'}
           </h1>
@@ -156,7 +157,7 @@ export default function AuctionManagerPage() {
               : 'Gerencie exclusivamente os lotes e spoilers da sua loja (taxa de 5% sobre lotes arrematados).'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="auction-mgr-header-actions" style={{ display: 'flex', gap: 10 }}>
           <Link to="/leiloes" className="btn btn-outline" style={{ borderRadius: 8, fontSize: '0.875rem' }}>
             Ver Catálogo de Leilões
           </Link>
