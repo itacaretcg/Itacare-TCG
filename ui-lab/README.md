@@ -10,4 +10,4 @@ Pasta dedicada a protótipos, experimentos visuais e comparações de UI/UX **to
 
 | Pasta | O que testa | Status |
 | :--- | :--- | :--- |
-| [header-agua/index.html](./header-agua/index.html) | 6 modelos de header com água real (WebGL2 Raymarching, Fluido FBO, Híbrido, Drone + Vídeo) | Aguardando escolha do dono |
+| [header-agua/index.html](./header-agua/index.html) | 7 modelos de header com água real (WebGL2 Raymarching, Fluido FBO, Híbrido, Drone + Vídeo real das praias de Itacaré) | Aguardando escolha do dono |

@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Itacaré TCG — 6 Modelos de Header com Água Real</title>
+  <title>Itacaré TCG — 7 Modelos de Header com Água Real</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -319,6 +319,7 @@
     <img class="scene-static-img" id="static-img" alt="Praia de Itacaré" />
     <img class="scene-poster" id="video-poster" alt="Poster praia" />
     <video class="scene-video" id="drone-video" autoplay muted loop playsinline crossorigin="anonymous"></video>
+    <video class="scene-video" id="itacare-video" src="./praia-itacare.mp4" autoplay muted loop playsinline preload="metadata"></video>
     <div class="scene-shade" aria-hidden="true"></div>
 
     <div class="scene-birds" id="birds" aria-hidden="true">
@@ -369,7 +370,7 @@
 
   <main class="controls-wrap">
     <section class="controls-card">
-      <h2>Itacaré TCG — 6 Modelos de Header para Aprovação</h2>
+      <h2>Itacaré TCG — 7 Modelos de Header para Aprovação</h2>
       <p class="controls-sub">Clique em cada modelo para comparar ao vivo (passe o mouse ou clique sobre a água para testar a interação).</p>
 
       <div class="mode-grid" id="mode-grid">
@@ -403,6 +404,11 @@
           <strong>Vídeo Real de Drone</strong>
           <span>Filmagem real de ondas na praia em loop + opção de testar qualquer .mp4 local.</span>
         </button>
+        <button class="mode-card" data-mode="itacareVideo">
+          <span class="tag">Modelo 7 · Itacaré Real</span>
+          <strong>Vídeo das Praias de Itacaré</strong>
+          <span>Filmagem real enviada das praias de Itacaré em loop com ajuste de enquadramento.</span>
+        </button>
       </div>
 
       <!-- Sub-controles -->
@@ -424,6 +430,14 @@
           <input type="file" id="video-upload" accept="video/mp4,video/webm" style="display:none;" />
         </label>
         <span class="metric-chip" id="video-status">Carregando clipe de drone...</span>
+      </div>
+
+      <div class="controls-row" id="sub-itacare-video" style="display:none;">
+        <div class="slider-box" style="min-width: 280px;">
+          <label for="video-pos-y">Enquadramento vertical do vídeo: <strong id="val-vpos">50%</strong></label>
+          <input id="video-pos-y" type="range" min="0" max="100" step="1" value="50" />
+        </div>
+        <span class="metric-chip">Dica: vídeo vertical 478×850 (para produção ideal gravar 16:9 horizontal)</span>
       </div>
 
       <div class="controls-row">
@@ -465,6 +479,7 @@
     const canvas = document.getElementById('ocean');
     const staticImg = document.getElementById('static-img');
     const droneVideo = document.getElementById('drone-video');
+    const itacareVideo = document.getElementById('itacare-video');
     const videoPoster = document.getElementById('video-poster');
     const videoStatus = document.getElementById('video-status');
     const birdsEl = document.getElementById('birds');
@@ -474,6 +489,7 @@
     const subPresets = document.getElementById('sub-presets');
     const subFluid = document.getElementById('sub-fluid');
     const subVideo = document.getElementById('sub-video');
+    const subItacareVideo = document.getElementById('sub-itacare-video');
     const slidersGrid = document.getElementById('sliders-grid');
     const toggleCurrentBtn = document.getElementById('toggle-current');
 
@@ -481,6 +497,8 @@
     staticImg.src = ITACARE_PRAIA_DATA;
     videoPoster.src = ITACARE_PRAIA_DATA;
     droneVideo.poster = ITACARE_PRAIA_DATA;
+    itacareVideo.poster = ITACARE_PRAIA_DATA;
+    itacareVideo.oncanplay = () => itacareVideo.classList.add('ready');
 
     const DESCRIPTIONS = {
       current: 'Referência atual em produção: foto estática praia.webp (~124 KB) com zoom lento CSS.',
@@ -490,6 +508,7 @@
       hybrid: 'Modelo 4 (Híbrido): Usa a foto real praia.webp de Itacaré na GPU, mantendo céu/coqueiros/areia e animando a faixa do mar com ondas, brilho solar e marolas.',
       drone: 'Modelo 5 (Praia Drone WebGL2): Vista aérea de praia tropical com ondas quebrando em espuma branca na areia molhada e caustics no fundo raso. ~4.2 KB.',
       video: 'Modelo 6 (Vídeo Real de Drone): Filmagem real de ondas na praia em loop com fade-in sobre o poster. Também permite testar qualquer .mp4/.webm local.',
+      itacareVideo: 'Modelo 7 (Vídeo Real das Praias de Itacaré): vídeo oficial enviado, otimizado sem áudio e com faststart em loop. Use o slider acima para ajustar qual altura do vídeo aparece no header.',
     };
 
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
@@ -957,13 +976,15 @@
       canvas.style.display = isCanvas ? 'block' : 'none';
       staticImg.style.display = mode === 'current' ? 'block' : 'none';
       droneVideo.style.display = mode === 'video' ? 'block' : 'none';
-      videoPoster.style.display = mode === 'video' ? 'block' : 'none';
+      itacareVideo.style.display = mode === 'itacareVideo' ? 'block' : 'none';
+      videoPoster.style.display = (mode === 'video' || mode === 'itacareVideo') ? 'block' : 'none';
       birdsEl.style.display = ['seascape', 'ocean3d', 'hybrid', 'current'].includes(mode) ? 'block' : 'none';
 
       subPresets.style.display = (mode === 'seascape' || mode === 'ocean3d') ? 'flex' : 'none';
       subFluid.style.display = mode === 'fluid' ? 'flex' : 'none';
       subVideo.style.display = mode === 'video' ? 'flex' : 'none';
-      slidersGrid.style.display = (mode === 'video' || mode === 'current') ? 'none' : 'grid';
+      subItacareVideo.style.display = mode === 'itacareVideo' ? 'flex' : 'none';
+      slidersGrid.style.display = (mode === 'video' || mode === 'itacareVideo' || mode === 'current') ? 'none' : 'grid';
 
       modeDesc.textContent = DESCRIPTIONS[mode];
       const chips = {
@@ -974,16 +995,27 @@
         hybrid: 'WebGL2 · Foto + Shader (~128 KB)',
         drone: 'WebGL2 · Praia Aérea (~4.2 KB)',
         video: 'HTML5 Video · Loop Seamless',
+        itacareVideo: 'Vídeo Real Itacaré · H.264 sem áudio',
       };
       techChip.textContent = chips[mode];
 
       if (mode === 'video') loadDefaultDroneVideo();
+      if (mode === 'itacareVideo') {
+        itacareVideo.classList.add('ready');
+        itacareVideo.play().catch(() => {});
+      }
       if (mode === 'fluid') {
         dropQueue.push({ x: 0.32, y: 0.45, radius: 0.08, str: 0.48 });
         dropQueue.push({ x: 0.68, y: 0.52, radius: 0.08, str: 0.45 });
       }
     }
-    setMode('seascape');
+    setMode('itacareVideo');
+
+    document.getElementById('video-pos-y').addEventListener('input', (e) => {
+      const v = e.target.value;
+      itacareVideo.style.objectPosition = `center ${v}%`;
+      document.getElementById('val-vpos').textContent = `${v}%`;
+    });
 
     document.getElementById('mode-grid').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
     toggleCurrentBtn.addEventListener('click', () => setMode(currentMode === 'current' ? prevNonCurrentMode : 'current'));
