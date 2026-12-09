@@ -1457,12 +1457,12 @@ function syncStatusWithStockEdit(doc: { stock: number; status: string }, previou
   else if (doc.stock > 0 && previousStock === 0 && doc.status === 'inativo') doc.status = 'ativo';
 }
 
-// Sentinela de pedidos pendentes sem confirmação de pagamento (24h).
-// Como o estoque NÃO é mais travado na criação do pedido (só após confirmação do pagamento),
-// pedidos abandonados não prendem cartas na vitrine — este job só limpa pedidos esquecidos.
-const PICKUP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
-const MP_PAYMENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
-const DIRECT_PIX_ABANDON_DEADLINE_MS = 24 * 60 * 60 * 1000;
+// Sentinela de pedidos pendentes sem pagamento (30 min): como o estoque é reservado na criação
+// do pedido, pedidos abandonados sem pagamento (nem aviso "Já paguei" no Pix direto) são
+// cancelados após 30 minutos e devolvem os itens automaticamente à vitrine.
+const PICKUP_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
+const MP_PAYMENT_DEADLINE_MS = 30 * 60 * 1000;
+const DIRECT_PIX_ABANDON_DEADLINE_MS = 30 * 60 * 1000;
 
 /** Cancela um pedido não pago: devolve estoque (somente se já havia sido baixado) e avisa o comprador. */
 async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
@@ -1474,7 +1474,7 @@ async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
     void notify(order.buyer, {
       icon: '⏰',
       title: 'Pedido cancelado por falta de pagamento',
-      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em ${deadlineLabel}.`,
+      body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em ${deadlineLabel}. Os produtos voltaram para a vitrine.`,
       link: `/pedido/${order._id}`,
     });
     const buyer = await User.findById(order.buyer, 'name email');
@@ -1489,9 +1489,9 @@ async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
 }
 
 /**
- * Limpa pedidos Pix direto abandonados após 24h SOMENTE quando o comprador nunca clicou em
+ * Limpa pedidos Pix direto abandonados após 30 min SOMENTE quando o comprador nunca clicou em
  * "Já fiz o Pix" (`buyerMarkedPaidAt` vazio). Se o comprador avisou que pagou, nunca cancela
- * sozinho — fica aguardando a conferência e confirmação do vendedor.
+ * sozinho — mantém a reserva aguardando a conferência e confirmação do vendedor.
  */
 async function cancelAbandonedDirectPixOrders(): Promise<number> {
   const cutoff = new Date(Date.now() - DIRECT_PIX_ABANDON_DEADLINE_MS);
@@ -1509,7 +1509,7 @@ async function cancelAbandonedDirectPixOrders(): Promise<number> {
     ) {
       continue;
     }
-    await cancelUnpaidOrder(order, '24 horas');
+    await cancelUnpaidOrder(order, '30 minutos');
     cancelled++;
   }
   return cancelled;
@@ -1536,7 +1536,7 @@ async function cancelUnpaidPickupOrders(): Promise<number> {
       console.error(`[orders] não consegui consultar o MP pro pedido retirada ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
       continue;
     }
-    await cancelUnpaidOrder(order, '24 horas');
+    await cancelUnpaidOrder(order, '30 minutos');
     cancelled++;
   }
   return cancelled;
@@ -1566,7 +1566,7 @@ async function cancelStaleMercadoPagoOrders(): Promise<number> {
       console.error(`[orders] não consegui consultar o MP pro pedido ${order._id}, mantendo pendente:`, (err as Error).message ?? err);
       continue;
     }
-    await cancelUnpaidOrder(order, '24 horas');
+    await cancelUnpaidOrder(order, '30 minutos');
     cancelled++;
   }
   return cancelled;
@@ -1576,17 +1576,17 @@ function schedulePickupPaymentDeadline() {
   const run = () => {
     cancelUnpaidPickupOrders()
       .then((cancelled) => {
-        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 24h.`);
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) de retirada cancelado(s) por falta de pagamento em 30 min.`);
       })
       .catch((err) => console.error('[orders] falha ao cancelar pedidos de retirada sem pagamento:', err.message ?? err));
     cancelStaleMercadoPagoOrders()
       .then((cancelled) => {
-        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Mercado Pago cancelado(s) por falta de pagamento em 24h.`);
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Mercado Pago cancelado(s) por falta de pagamento em 30 min.`);
       })
       .catch((err) => console.error('[orders] falha ao cancelar pedidos Mercado Pago sem pagamento:', err.message ?? err));
     cancelAbandonedDirectPixOrders()
       .then((cancelled) => {
-        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Pix direto abandonado(s) sem aviso de pagamento em 24h.`);
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Pix direto abandonado(s) sem aviso de pagamento em 30 min.`);
       })
       .catch((err) => console.error('[orders] falha ao limpar pedidos Pix direto abandonados:', err.message ?? err));
   };
@@ -1707,16 +1707,26 @@ app.post(
       cardNumber: string; setName: string; imageUrl: string; imageZoomUrl: string; game: string; rarity: string; condition: string;
     }[] = [];
 
-    // Trava de vitrine: no checkout apenas validamos disponibilidade — o estoque SÓ é baixado
-    // quando o pagamento for realmente confirmado (vendedor confirma Pix direto ou webhook MP).
-    // Assim quem monta carrinho e não paga nunca trava a carta na vitrine.
+    // Reserva atômica de estoque na criação do pedido: evita venda duplicada enquanto o pagamento
+    // aguarda confirmação (principalmente Pix direto). Se o comprador não pagar nem avisar em
+    // 30 min, o job `schedulePickupPaymentDeadline` cancela e devolve à vitrine.
+    const decremented: { id: string; qty: number }[] = [];
+    const rollbackStock = () =>
+      Promise.all(
+        decremented.map((d) => Product.updateOne({ _id: d.id }, stockRestorePipeline(d.qty), { updatePipeline: true })),
+      );
     for (const [productId, qty] of merged) {
-      const prod = await Product.findOne({ _id: productId, status: 'ativo', stock: { $gte: qty } })
-        .populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
+      const prod = await Product.findOneAndUpdate(
+        { _id: productId, status: 'ativo', stock: { $gte: qty } },
+        stockSalePipeline(qty),
+        { returnDocument: 'after', updatePipeline: true },
+      ).populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
       if (!prod) {
+        await rollbackStock();
         const failed = await Product.findById(productId);
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
+      decremented.push({ id: productId, qty });
       const seller = prod.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
@@ -1807,16 +1817,19 @@ app.post(
     let couponCode = '';
     let couponDiscount = 0;
     if (parsed.data.couponCode) {
-      const rejectCoupon = (message: string) => res.status(400).json({ message });
+      const rejectCoupon = async (message: string) => {
+        await rollbackStock();
+        return res.status(400).json({ message });
+      };
       const check = await checkCoupon(parsed.data.couponCode, req.currentUser!._id, round2(subtotal));
-      if (!check.ok) return rejectCoupon(check.message);
+      if (!check.ok) return await rejectCoupon(check.message);
       const officialIdx = groupsRaw.flatMap((g, i) => (g.info.isOfficial ? [i] : []));
       const official = {
         subtotal: round2(officialIdx.reduce((n, i) => n + groupsRaw[i]!.groupSubtotal, 0)),
         deliveryShare: round2(officialIdx.reduce((n, i) => n + paymentGroups[i]!.deliveryShare, 0)),
       };
       const result = resolveCouponDiscount(check.coupon, official);
-      if (!result.ok) return rejectCoupon(result.message);
+      if (!result.ok) return await rejectCoupon(result.message);
       const itemParts = splitProportionally(result.itemsDiscount, officialIdx.map((i) => groupsRaw[i]!.groupSubtotal));
       officialIdx.forEach((gi, k) => {
         const g = paymentGroups[gi]!;
@@ -1829,20 +1842,26 @@ app.post(
       total = round2(total - couponDiscount);
     }
 
-    const order = await Order.create({
-      buyer: req.currentUser!._id,
-      items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, sellerPixKeyType, ...i }) => i),
-      deliveryId: delivery.id,
-      deliveryRegion: delivery.region,
-      deliveryFee,
-      subtotal,
-      total,
-      notes: parsed.data.notes,
-      paymentGroups,
-      couponCode,
-      couponDiscount,
-      stockDeducted: false,
-    });
+    let order: OrderDoc;
+    try {
+      order = await Order.create({
+        buyer: req.currentUser!._id,
+        items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, sellerPixKeyType, ...i }) => i),
+        deliveryId: delivery.id,
+        deliveryRegion: delivery.region,
+        deliveryFee,
+        subtotal,
+        total,
+        notes: parsed.data.notes,
+        paymentGroups,
+        couponCode,
+        couponDiscount,
+        stockDeducted: true,
+      });
+    } catch (err) {
+      await rollbackStock();
+      throw err;
+    }
 
     // O saldo "a liberar" só é creditado quando o Mercado Pago confirmar o pagamento de verdade
     // (ver webhook em payments.ts) — não aqui, que é só a criação do pedido (o comprador pode

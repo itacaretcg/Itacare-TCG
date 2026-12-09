@@ -467,14 +467,14 @@ function SalesPanel({
                             {o.group.buyerMarkedPaidAt ? (
                               <span className="pill order-entregue">Comprador avisou que pagou</span>
                             ) : (
-                              <span className="pill pendente">Aguardando Pix · estoque livre na vitrine</span>
+                              <span className="pill pendente">Aguardando Pix · reservado (30 min)</span>
                             )}
                             <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
                               {busyId === o.id
                                 ? 'Confirmando...'
                                 : o.status === 'cancelado'
                                   ? 'Confirmar Pix e reativar pedido'
-                                  : 'Confirmar Pix e reservar pedido'}
+                                  : 'Marcar Pix como recebido'}
                             </button>
                           </>
                         )}

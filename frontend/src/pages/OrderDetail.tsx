@@ -624,14 +624,14 @@ function PaymentGroupCard({
             </button>
           </div>
           {buyerMarkedPaidAt ? (
-            <p className="paid-wait"><ClockIcon /> Avisamos o vendedor que você pagou — o pedido será confirmado e os itens reservados assim que ele conferir o Pix.</p>
+            <p className="paid-wait"><ClockIcon /> Avisamos o vendedor que você pagou — seus itens estão reservados aguardando a confirmação dele.</p>
           ) : (
             <>
               <button type="button" className="btn btn-ghost btn-sm mark-paid-btn" disabled={markingPaid} onClick={markPaid}>
                 {markingPaid ? 'Avisando...' : 'Já paguei, avisar vendedor'}
               </button>
               <p className="muted small" style={{ width: '100%', textAlign: 'center', margin: '4px 0 0' }}>
-                Os itens só são reservados na vitrine após a confirmação do pagamento.
+                Itens reservados por 30 minutos. Após pagar o Pix, clique em &ldquo;Já paguei, avisar vendedor&rdquo; para manter a reserva.
               </p>
             </>
           )}
