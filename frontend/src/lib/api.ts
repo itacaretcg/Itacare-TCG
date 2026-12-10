@@ -784,6 +784,7 @@ export interface AdminSettings {
   originState: string;
   pickupAddress?: string;
   pickupInstructions?: string;
+  minWithdrawalAmount?: number;
 }
 
 export interface AdminSettingsInput {
@@ -809,6 +810,7 @@ export interface AdminSettingsInput {
   originState: string;
   pickupAddress?: string;
   pickupInstructions?: string;
+  minWithdrawalAmount?: number;
 }
 
 export interface AdminStats {
@@ -881,6 +883,20 @@ export interface OrderItem {
 export type PaymentMethod = 'mercadopago' | 'pix_direto';
 export type PaymentStatus = 'pendente' | 'pago' | 'falhou';
 
+export interface OrderPayment {
+  gateway: 'mercadopago';
+  status: 'pendente' | 'pago' | 'cancelado' | 'falhou';
+  externalReference?: string;
+  preferenceId?: string;
+  initPoint?: string;
+  paymentId?: string;
+  pixPaymentId?: string;
+  pixQrCode?: string;
+  pixQrDataUrl?: string;
+  pixExpiresAt?: string;
+  paidAt?: string;
+}
+
 export interface PaymentGroup {
   seller: string;
   sellerName: string;
@@ -892,6 +908,7 @@ export interface PaymentGroup {
   discount?: number;
   amount: number;
   status: PaymentStatus;
+  released?: boolean;
   mpInitPoint?: string;
   pixPayload?: string;
   pixQrDataUrl?: string;
@@ -906,6 +923,11 @@ export interface PaymentGroup {
   shippedAt?: string;
   postedAt?: string;
   deliveredAt?: string;
+  sellerDeliveredAt?: string;
+  buyerConfirmedAt?: string;
+  disputedAt?: string;
+  disputeReason?: string;
+  disputeResolvedAt?: string;
 }
 
 export interface AdminUserInput {
@@ -1054,6 +1076,10 @@ export interface Order {
   status: OrderStatus;
   notes: string;
   createdAt: string;
+  expiresAt?: string;
+  cancelledAt?: string;
+  cancelledBy?: '' | 'buyer' | 'seller' | 'admin' | 'expired';
+  payment?: OrderPayment;
   paymentGroups: PaymentGroup[];
   pendingReviewCount?: number;
   couponCode?: string;
@@ -1064,6 +1090,8 @@ export interface SellerOrder {
   id: string;
   orderNumber: string;
   createdAt: string;
+  expiresAt?: string | null;
+  cancelledBy?: string;
   status: OrderStatus;
   notes: string;
   deliveryRegion: string;
@@ -1099,6 +1127,7 @@ export interface SellerOrder {
     method: PaymentMethod;
     status: PaymentStatus;
     amount: number;
+    released?: boolean;
     paidAt: string | null;
     buyerMarkedPaidAt: string | null;
     trackingCode: string | null;
@@ -1106,6 +1135,11 @@ export interface SellerOrder {
     melhorEnvioId: string | null;
     postedAt: string | null;
     deliveredAt: string | null;
+    sellerDeliveredAt?: string | null;
+    buyerConfirmedAt?: string | null;
+    disputedAt?: string | null;
+    disputeReason?: string;
+    disputeResolvedAt?: string | null;
   };
 }
 
@@ -1505,6 +1539,16 @@ export const api = {
   myOrders: () => request<Order[]>('/orders'),
   order: (id: string) => request<Order>(`/orders/${id}`),
   confirmDelivery: (id: string) => request<Order>(`/orders/${id}/confirm-delivery`, { method: 'PATCH' }),
+  cancelOrder: (id: string) => request<Order>(`/orders/${id}/cancel`, { method: 'POST' }),
+  deleteOrder: (id: string) => request<{ ok: true; mode: 'hidden' | 'deleted' }>(`/orders/${id}`, { method: 'DELETE' }),
+  confirmGroupReceipt: (orderId: string, sellerId: string) =>
+    request<Order>(`/orders/${orderId}/payment-groups/${sellerId}/confirm-receipt`, { method: 'POST' }),
+  disputeGroup: (orderId: string, sellerId: string, reason: string) =>
+    request<Order>(`/orders/${orderId}/payment-groups/${sellerId}/dispute`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  createUnifiedPix: (orderId: string) =>
+    request<{ ok: true; reused?: boolean }>('/payments/pix', { method: 'POST', body: JSON.stringify({ orderId }) }),
+  createUnifiedCheckout: (orderId: string) =>
+    request<{ initPoint: string }>('/payments/checkout', { method: 'POST', body: JSON.stringify({ orderId }) }),
   createMpPreference: (orderId: string, sellerId: string) =>
     request<{ initPoint: string }>('/payments/mp/preference', { method: 'POST', body: JSON.stringify({ orderId, sellerId }) }),
   createMpPix: (orderId: string, sellerId: string) =>
@@ -1535,6 +1579,11 @@ export const api = {
     request<Order>('/admin/orders', { method: 'POST', body: JSON.stringify(data) }),
   adminDeleteOrder: (id: string, opts?: { force?: boolean }) =>
     request<{ ok: boolean }>(`/admin/orders/${id}${opts?.force ? '?force=true' : ''}`, { method: 'DELETE' }),
+  adminResolveDispute: (orderId: string, sellerId: string, action: 'release' | 'refund_manual') =>
+    request<Order>(`/admin/orders/${orderId}/payment-groups/${sellerId}/resolve-dispute`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    }),
   adminCreateProduct: (data: AdminProductInput) =>
     request<Product>('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
   adminUpdateProduct: (id: string, data: Partial<AdminProductInput>) =>

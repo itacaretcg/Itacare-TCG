@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, brl, ORDER_STATUS_LABEL, type Order, type OrderItem, type PaymentGroup, type Review } from '../lib/api';
 import { useSite } from '../lib/site';
 import { ArrowLeftIcon, CardPayIcon, CardsIcon, CheckIcon, ClockIcon, CopyIcon, ShopIcon, TruckIcon, WhatsAppIcon } from '../components/Icons';
@@ -406,13 +406,148 @@ function OrderReviewModal({
   );
 }
 
-/** Um bloco por vendedor: cada um tem um destino de pagamento diferente (MP da loja oficial,
- * ou Pix direto do próprio vendedor), então não dá pra pagar o pedido inteiro de uma vez só. */
+function formatCountdown(targetIso?: string): string | null {
+  if (!targetIso) return null;
+  const diff = new Date(targetIso).getTime() - Date.now();
+  if (diff <= 0) return '00:00';
+  const mins = Math.floor(diff / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function daysUntilAutoRelease(sellerDeliveredAt?: string): number | null {
+  if (!sellerDeliveredAt) return null;
+  const deadline = new Date(sellerDeliveredAt).getTime() + 5 * 24 * 60 * 60 * 1000;
+  const diffDays = Math.ceil((deadline - Date.now()) / (24 * 60 * 60 * 1000));
+  return Math.max(0, diffDays);
+}
+
+/** Bloco único de pagamento no topo do pedido (Checkout Único): 1 Pix dinâmico (30 min no banco)
+ * ou 1 Checkout Pro cobrindo todas as lojas do carrinho de uma vez. */
+function UnifiedPaymentCard({
+  order,
+  onOrderUpdated,
+  onRequestCancel,
+}: {
+  order: Order;
+  onOrderUpdated: (next: Order) => void;
+  onRequestCancel: () => void;
+}) {
+  const [busyPix, setBusyPix] = useState(false);
+  const [busyCard, setBusyCard] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  const [countdown, setCountdown] = useState<string | null>(() => formatCountdown(order.expiresAt));
+
+  useEffect(() => {
+    if (!order.expiresAt) return;
+    setCountdown(formatCountdown(order.expiresAt));
+    const timer = setInterval(() => setCountdown(formatCountdown(order.expiresAt)), 1000);
+    return () => clearInterval(timer);
+  }, [order.expiresAt]);
+
+  const payment = order.payment;
+  if (!payment || order.status !== 'pendente' || payment.status === 'pago') return null;
+
+  const payPix = async () => {
+    setBusyPix(true);
+    setError('');
+    try {
+      await api.createUnifiedPix(order.id);
+      onOrderUpdated(await api.order(order.id));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível gerar o Pix.');
+    } finally {
+      setBusyPix(false);
+    }
+  };
+
+  const payCard = async () => {
+    setBusyCard(true);
+    setError('');
+    try {
+      const { initPoint } = await api.createUnifiedCheckout(order.id);
+      window.location.href = initPoint;
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível abrir o Mercado Pago.');
+    } finally {
+      setBusyCard(false);
+    }
+  };
+
+  const copyPix = async () => {
+    if (!payment.pixQrCode) return;
+    await navigator.clipboard.writeText(payment.pixQrCode).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="card order-detail order-section-card" style={{ textAlign: 'center' }}>
+      <OrderSectionHeader
+        icon={<CardPayIcon />}
+        title="Pagamento Único"
+        subtitle={
+          order.paymentGroups.length === 1
+            ? `Valor total de ${brl(order.total)} · aprovação automática`
+            : `1 pagamento único de ${brl(order.total)} cobrindo ${order.paymentGroups.length} lojas · aprovação automática`
+        }
+        tone="sun"
+      />
+
+      {countdown && (
+        <p className="muted small" style={{ margin: '0 auto 14px', textAlign: 'center' }}>
+          <ClockIcon /> Reserva de estoque ativa · tempo restante: <strong>{countdown}</strong>
+        </p>
+      )}
+
+      {payment.pixQrDataUrl && payment.pixQrCode ? (
+        <div className="pix-block" style={{ justifyContent: 'center' }}>
+          <img src={payment.pixQrDataUrl} alt="QR Code Pix" width={176} height={176} />
+          <div className="pix-copy-col" style={{ alignItems: 'center' }}>
+            <textarea readOnly rows={3} className="pix-payload" value={payment.pixQrCode} onFocus={(e) => e.target.select()} />
+            <button type="button" className={`btn btn-sm pix-copy-btn ${copied ? 'btn-mint' : 'btn-blue'}`} onClick={copyPix}>
+              {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copiado!' : 'Copiar código Pix'}
+            </button>
+            {payment.pixExpiresAt && (
+              <p className="muted small">
+                Válido até {new Date(payment.pixExpiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · confirmação automática no banco.
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="payment-method-row" style={{ justifyContent: 'center' }}>
+          <button type="button" className="btn btn-blue" onClick={payPix} disabled={busyPix || busyCard}>
+            {busyPix ? 'Gerando Pix...' : `Pagar com Pix (${brl(order.total)})`}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={payCard} disabled={busyPix || busyCard}>
+            <CardPayIcon /> {busyCard ? 'Abrindo...' : 'Cartão / Mercado Pago'}
+          </button>
+        </div>
+      )}
+
+      {error && <p className="error small" style={{ textAlign: 'center', marginTop: 10 }}>{error}</p>}
+
+      <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onRequestCancel}>
+          Cancelar / Desistir do pedido
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Um bloco por vendedor: no Checkout Único mostra o resumo/rastreio/escrow independente por loja;
+ * em pedidos legados (sem `order.payment`), mantém os controles antigos por grupo. */
 function PaymentGroupCard({
   group,
   orderStatus,
+  isUnifiedOrder,
   onPay,
   onPayPix,
+  onConfirmReceipt,
+  onOpenDispute,
   canReview,
   orderId,
   existingReview,
@@ -421,8 +556,11 @@ function PaymentGroupCard({
 }: {
   group: PaymentGroup;
   orderStatus: Order['status'];
+  isUnifiedOrder: boolean;
   onPay: () => Promise<void>;
   onPayPix: () => Promise<void>;
+  onConfirmReceipt: (sellerId: string) => Promise<void>;
+  onOpenDispute: (group: PaymentGroup) => void;
   canReview: boolean;
   orderId: string;
   existingReview?: Review;
@@ -431,6 +569,7 @@ function PaymentGroupCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [busyPix, setBusyPix] = useState(false);
+  const [busyReceipt, setBusyReceipt] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [copiedMp, setCopiedMp] = useState(false);
@@ -440,6 +579,8 @@ function PaymentGroupCard({
   const [groupPage, setGroupPage] = useState(1);
 
   const isOrderDelivered = orderStatus === 'entregue';
+  const hasOpenDispute = Boolean(group.disputedAt && !group.disputeResolvedAt);
+  const autoReleaseDays = daysUntilAutoRelease(group.sellerDeliveredAt);
   const groupTotalPages = Math.max(1, Math.ceil(items.length / GROUP_ITEMS_PER_PAGE));
   const safeGroupPage = Math.min(groupPage, groupTotalPages);
   const visibleGroupItems = items.slice(
@@ -579,14 +720,69 @@ function PaymentGroupCard({
       )}
 
       {isOrderDelivered || group.status === 'pago' ? (
-        group.trackingCode && (
-          <p className="tracking-line">
-            <TruckIcon /> Código de rastreio: <strong>{group.trackingCode}</strong>{' '}
-            <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${group.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
-              acompanhar nos Correios →
-            </a>
-          </p>
-        )
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+          {group.trackingCode && (
+            <p className="tracking-line">
+              <TruckIcon /> Código de rastreio: <strong>{group.trackingCode}</strong>{' '}
+              <a href={`https://rastreamento.correios.com.br/app/index.php?objetos=${group.trackingCode}`} target="_blank" rel="noreferrer" className="link small">
+                acompanhar nos Correios →
+              </a>
+            </p>
+          )}
+          {hasOpenDispute ? (
+            <p className="error small" style={{ textAlign: 'center', margin: 0 }}>
+              Disputa aberta em análise pelo suporte — liberação automática pausada.
+            </p>
+          ) : group.released || group.buyerConfirmedAt ? (
+            <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+              <CheckIcon /> Recebimento confirmado · pagamento liberado ao vendedor.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%' }}>
+              {group.sellerDeliveredAt && (
+                <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+                  O vendedor informou a entrega.{' '}
+                  {autoReleaseDays !== null && (
+                    <>Liberação automática em <strong>{autoReleaseDays} {autoReleaseDays === 1 ? 'dia' : 'dias'}</strong> sem contestação.</>
+                  )}
+                </p>
+              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-mint btn-sm"
+                  disabled={busyReceipt}
+                  onClick={async () => {
+                    setBusyReceipt(true);
+                    setError('');
+                    try {
+                      await onConfirmReceipt(group.seller);
+                    } catch (err) {
+                      setError(err instanceof ApiError ? err.message : 'Não foi possível confirmar o recebimento.');
+                    } finally {
+                      setBusyReceipt(false);
+                    }
+                  }}
+                >
+                  <CheckIcon /> {busyReceipt ? 'Confirmando...' : 'Confirmar recebimento'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={busyReceipt}
+                  onClick={() => onOpenDispute(group)}
+                >
+                  Relatar problema
+                </button>
+              </div>
+              {error && <p className="error small">{error}</p>}
+            </div>
+          )}
+        </div>
+      ) : isUnifiedOrder ? (
+        <p className="muted small" style={{ textAlign: 'center', margin: '4px 0 0' }}>
+          Incluído no pagamento único acima ({brl(group.amount)}).
+        </p>
       ) : group.method === 'mercadopago' ? (
         <>
           {group.mpPixQrDataUrl ? (
@@ -669,6 +865,7 @@ function PaymentGroupCard({
 // Protegida pelo <RequireAuth> em App.tsx: ao chegar aqui, já há sessão.
 export default function OrderDetail() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [order, setOrder] = useState<Order | null>(null);
   const siteSettings = useSite();
@@ -679,6 +876,14 @@ export default function OrderDetail() {
   const [itemsPage, setItemsPage] = useState(1);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewModalSellerId, setReviewModalSellerId] = useState<string | undefined>(undefined);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const [disputeTarget, setDisputeTarget] = useState<PaymentGroup | null>(null);
+  const [disputeReason, setDisputeReason] = useState('');
+  const [disputeBusy, setDisputeBusy] = useState(false);
+  const [disputeError, setDisputeError] = useState('');
   const prevOrderRef = useRef<Order | null>(null);
 
   // Troca o pedido guardando o anterior pra comparar — se algum grupo virou "pago" que não
@@ -734,20 +939,24 @@ export default function OrderDetail() {
       // front pra comparar. `external_reference` vem nos parâmetros do redirect (ver
       // back_urls/auto_return em mercadopago.ts) no formato "<orderId>:<sellerId>".
       const status = searchParams.get('status') ?? searchParams.get('collection_status');
-      const sellerId = searchParams.get('external_reference')?.split(':')[1];
-      if (status === 'approved' && sellerId) {
-        const g = o.paymentGroups.find((x) => x.seller === sellerId);
+      const extRef = searchParams.get('external_reference') ?? '';
+      const sellerId = extRef.includes(':') ? extRef.split(':')[1] : undefined;
+      if (status === 'approved') {
+        const g = sellerId ? o.paymentGroups.find((x) => x.seller === sellerId) : o.paymentGroups[0];
         if (g) {
           setJustPaid({
-            sellerName: g.sellerName,
-            amount: g.amount,
-            waUrl: buildSellerWaUrl({
-              phone: g.sellerWhatsapp,
-              orderId: o.id,
-              sellerName: g.sellerName,
-              amount: g.amount,
-              items: o.items.filter((i) => i.seller === g.seller),
-            }),
+            sellerName: o.paymentGroups.length > 1 && !sellerId ? `${o.paymentGroups.length} lojas` : g.sellerName,
+            amount: !sellerId ? o.total : g.amount,
+            waUrl:
+              o.paymentGroups.length === 1 || sellerId
+                ? buildSellerWaUrl({
+                    phone: g.sellerWhatsapp,
+                    orderId: o.id,
+                    sellerName: g.sellerName,
+                    amount: g.amount,
+                    items: o.items.filter((i) => i.seller === g.seller),
+                  })
+                : undefined,
           });
         }
         setSearchParams({}, { replace: true });
@@ -830,7 +1039,31 @@ export default function OrderDetail() {
         </header>
 
         {order.status === 'cancelado' ? (
-          <p className="error center">Este pedido foi cancelado.</p>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <p className="error center" style={{ margin: 0 }}>
+              {order.cancelledBy === 'expired'
+                ? 'Este pedido expirou após 30 minutos sem pagamento e os itens voltaram à vitrine.'
+                : order.cancelledBy === 'buyer'
+                  ? 'Você cancelou este pedido. Os itens voltaram à vitrine.'
+                  : 'Este pedido foi cancelado.'}
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={removing}
+              onClick={async () => {
+                setRemoving(true);
+                try {
+                  await api.deleteOrder(order.id);
+                  navigate('/pedidos');
+                } catch {
+                  setRemoving(false);
+                }
+              }}
+            >
+              {removing ? 'Removendo...' : 'Remover da minha lista'}
+            </button>
+          </div>
         ) : (
           <ol className="tracker">
             {STEPS.map((s, i) => (
@@ -949,11 +1182,22 @@ export default function OrderDetail() {
         </dl>
         </div>
 
+        {order.status === 'pendente' && order.payment && (
+          <UnifiedPaymentCard
+            order={order}
+            onOrderUpdated={applyOrder}
+            onRequestCancel={() => {
+              setCancelError('');
+              setCancelModalOpen(true);
+            }}
+          />
+        )}
+
         {order.status !== 'cancelado' && order.paymentGroups.length > 0 && (
           <div className="card order-detail order-section-card">
             <OrderSectionHeader
-              icon={order.status === 'entregue' ? <ShopIcon /> : <CardPayIcon />}
-              title={order.status === 'entregue' ? 'Resumo por loja' : 'Pagamento'}
+              icon={order.status === 'entregue' || order.payment ? <ShopIcon /> : <CardPayIcon />}
+              title={order.status === 'entregue' || order.payment ? 'Lojas e Entrega' : 'Pagamento'}
               subtitle={
                 order.paymentGroups.length === 1
                   ? '1 loja participante neste pedido'
@@ -967,11 +1211,25 @@ export default function OrderDetail() {
                 key={group.seller}
                 group={group}
                 orderStatus={order.status}
+                isUnifiedOrder={Boolean(order.payment)}
                 items={order.items.filter((i) => i.seller === group.seller)}
                 orderId={order.id}
                 canReview={order.status === 'entregue' || Boolean(group.deliveredAt)}
                 existingReview={reviews.find((r) => r.seller === group.seller)}
                 onOpenReview={(sellerId) => openReviewModal(sellerId)}
+                onConfirmReceipt={async (sellerId) => {
+                  const updated = await api.confirmGroupReceipt(order.id, sellerId);
+                  applyOrder(updated);
+                  if (!reviews.some((r) => r.seller === sellerId)) {
+                    setReviewModalSellerId(sellerId);
+                    setReviewModalOpen(true);
+                  }
+                }}
+                onOpenDispute={(g) => {
+                  setDisputeTarget(g);
+                  setDisputeReason('');
+                  setDisputeError('');
+                }}
                 onPay={async () => {
                   const { initPoint } = await api.createMpPreference(order.id, group.seller);
                   window.location.href = initPoint;
@@ -1005,6 +1263,89 @@ export default function OrderDetail() {
           waUrl={justPaid.waUrl}
           onClose={() => setJustPaid(null)}
         />
+      )}
+
+      {cancelModalOpen && (
+        <Modal labelledBy="cancel-order-title" onClose={() => !cancelling && setCancelModalOpen(false)}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <h2 id="cancel-order-title" style={{ margin: 0 }}>Cancelar pedido?</h2>
+            <p className="muted" style={{ margin: 0 }}>
+              O QR Code Pix será invalidado no banco imediatamente e as cartas voltarão para a vitrine.
+            </p>
+            {cancelError && <p className="error small" role="alert">{cancelError}</p>}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+              <button type="button" className="btn btn-ghost" disabled={cancelling} onClick={() => setCancelModalOpen(false)}>
+                Voltar
+              </button>
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={cancelling}
+                onClick={async () => {
+                  setCancelling(true);
+                  setCancelError('');
+                  try {
+                    const updated = await api.cancelOrder(order.id);
+                    applyOrder(updated);
+                    setCancelModalOpen(false);
+                  } catch (err) {
+                    setCancelError(err instanceof ApiError ? err.message : 'Não foi possível cancelar o pedido.');
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+              >
+                {cancelling ? 'Cancelando...' : 'Sim, cancelar pedido'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {disputeTarget && (
+        <Modal labelledBy="dispute-modal-title" onClose={() => !disputeBusy && setDisputeTarget(null)}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <h2 id="dispute-modal-title" style={{ margin: 0 }}>Relatar problema — {disputeTarget.sellerName}</h2>
+            <p className="muted small" style={{ margin: 0 }}>
+              Ao abrir uma disputa, a liberação automática de 5 dias fica pausada até a equipe analisar.
+            </p>
+            <textarea
+              rows={4}
+              maxLength={500}
+              className="rm-textarea"
+              style={{ width: '100%' }}
+              placeholder="Descreva o que aconteceu (ex.: carta não chegou, condição divergente, embalagem violada)..."
+              value={disputeReason}
+              onChange={(e) => setDisputeReason(e.target.value)}
+            />
+            {disputeError && <p className="error small" role="alert">{disputeError}</p>}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-ghost" disabled={disputeBusy} onClick={() => setDisputeTarget(null)}>
+                Voltar
+              </button>
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={disputeBusy || disputeReason.trim().length < 5}
+                onClick={async () => {
+                  setDisputeBusy(true);
+                  setDisputeError('');
+                  try {
+                    const updated = await api.disputeGroup(order.id, disputeTarget.seller, disputeReason.trim());
+                    applyOrder(updated);
+                    setDisputeTarget(null);
+                  } catch (err) {
+                    setDisputeError(err instanceof ApiError ? err.message : 'Não foi possível registrar a disputa.');
+                  } finally {
+                    setDisputeBusy(false);
+                  }
+                }}
+              >
+                {disputeBusy ? 'Enviando...' : 'Abrir disputa'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );

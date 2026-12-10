@@ -535,6 +535,7 @@ function OrderTable({
   onRefreshTracking,
   onMarkPosted,
   onDownloadLabel,
+  onResolveDispute,
 }: {
   rows: Order[];
   openId: string | null;
@@ -546,6 +547,7 @@ function OrderTable({
   onRefreshTracking?: (orderId: string, sellerId: string) => void;
   onMarkPosted?: (orderId: string, sellerId: string) => void;
   onDownloadLabel?: (orderId: string, sellerId: string) => void;
+  onResolveDispute?: (orderId: string, sellerId: string, action: 'release' | 'refund_manual') => void;
 }) {
   return (
     <div className="table-wrap admin-order-table-wrap">
@@ -618,6 +620,36 @@ function OrderTable({
                             ? `Venda presencial${o.customerContact ? ` · ${o.customerContact}` : ''}${o.notes ? ` · ${o.notes}` : ''}`
                             : `Entrega: ${o.deliveryRegion || '—'} · frete ${brl(o.deliveryFee)}${o.couponDiscount ? ` · cupom ${o.couponCode} (- ${brl(o.couponDiscount)})` : ''}`}
                         </p>
+                        {o.paymentGroups.some((g) => Boolean(g.disputedAt && !g.disputeResolvedAt)) && (
+                          <div className="shipping-groups" style={{ marginBottom: 10 }}>
+                            {o.paymentGroups
+                              .filter((g) => Boolean(g.disputedAt && !g.disputeResolvedAt))
+                              .map((g) => (
+                                <div key={`dispute-${g.seller}`} className="shipping-group-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                                  <span className="pill order-cancelado">Disputa — {g.sellerName}</span>
+                                  <span className="muted small">{g.disputeReason || 'Sem motivo detalhado'}</span>
+                                  {onResolveDispute && (
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                      <button
+                                        type="button"
+                                        className="table-btn ok"
+                                        onClick={() => onResolveDispute(o.id, g.seller, 'release')}
+                                      >
+                                        Liberar saldo ao vendedor
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="table-btn danger"
+                                        onClick={() => onResolveDispute(o.id, g.seller, 'refund_manual')}
+                                      >
+                                        Marcar estorno manual
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                          </div>
+                        )}
                         {o.channel !== 'manual' && deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep && (
                           <div className="shipping-groups">
                             {o.paymentGroups.map((g) => (
@@ -1328,6 +1360,7 @@ type SettingsDraft = {
   originState: string;
   pickupAddress: string;
   pickupInstructions: string;
+  minWithdrawalAmount: string;
 };
 
 function ConfigPanel({
@@ -1384,6 +1417,7 @@ function ConfigPanel({
           originState: s.originState,
           pickupAddress: s.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
           pickupInstructions: s.pickupInstructions || 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
+          minWithdrawalAmount: String(s.minWithdrawalAmount ?? 20),
         }),
       )
       .catch((e: Error) => onError(e.message));
@@ -1447,7 +1481,8 @@ function ConfigPanel({
       | 'originCity'
       | 'originState'
       | 'pickupAddress'
-      | 'pickupInstructions',
+      | 'pickupInstructions'
+      | 'minWithdrawalAmount',
   >(
     key: K,
     value: string,
@@ -1517,6 +1552,7 @@ function ConfigPanel({
         originState: draft.originState.trim().toUpperCase(),
         pickupAddress: draft.pickupAddress.trim(),
         pickupInstructions: draft.pickupInstructions.trim(),
+        minWithdrawalAmount: Math.max(0, Number(draft.minWithdrawalAmount) || 0),
       });
       setSavedOpen(true);
     } catch (err) {
@@ -1577,6 +1613,15 @@ function ConfigPanel({
                 placeholder="Ex.: Retirada no balcão da loja de seg a sex das 10h às 18h. Apresente o comprovante ou número do pedido ao chegar."
                 value={draft.pickupInstructions}
                 onChange={(e) => setField('pickupInstructions', e.target.value)}
+              />
+            </label>
+            <label className="admin-field">Valor mínimo de saque dos vendedores (R$)
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={draft.minWithdrawalAmount}
+                onChange={(e) => setField('minWithdrawalAmount', e.target.value)}
               />
             </label>
           </div>
@@ -3547,7 +3592,26 @@ function AdminPanel() {
                     ))}
                   </select>
                 </div>
-                <OrderTable rows={ordersPage.items} openId={openOrder} onToggle={(id) => setOpenOrder(openOrder === id ? null : id)} onStatus={changeOrderStatus} onDelete={setDeleteOrderTarget} deliveryOptions={deliveryOptions} onShip={shipGroup} onRefreshTracking={refreshTracking} onMarkPosted={markPosted} onDownloadLabel={downloadLabel} />
+                <OrderTable
+                  rows={ordersPage.items}
+                  openId={openOrder}
+                  onToggle={(id) => setOpenOrder(openOrder === id ? null : id)}
+                  onStatus={changeOrderStatus}
+                  onDelete={setDeleteOrderTarget}
+                  deliveryOptions={deliveryOptions}
+                  onShip={shipGroup}
+                  onRefreshTracking={refreshTracking}
+                  onMarkPosted={markPosted}
+                  onDownloadLabel={downloadLabel}
+                  onResolveDispute={async (orderId, sellerId, action) => {
+                    try {
+                      const updated = await api.adminResolveDispute(orderId, sellerId, action);
+                      setOrders((prev) => prev.map((x) => (x.id === orderId ? updated : x)));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Falha ao resolver disputa.');
+                    }
+                  }}
+                />
                 <Pager page={ordersPage.page} pageCount={ordersPage.pageCount} onChange={ordersPage.setPage} total={orderRows.length} />
                 <p className="table-foot">Mostrando {ordersPage.items.length} de {orderRows.length} · {orders.length} no total</p>
               </div>
