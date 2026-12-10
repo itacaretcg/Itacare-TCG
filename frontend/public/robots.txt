@@ -14,8 +14,10 @@ Disallow: /meu-perfil
 Disallow: /carrinho
 Disallow: /pedidos
 Disallow: /pedido/
+Disallow: /vender
 Disallow: /vender/painel
 Disallow: /painel-vendedor
+Disallow: /painel/
 Disallow: /notificacoes
 Disallow: /favoritos
 Disallow: /entrar

@@ -70,17 +70,19 @@ test('buildProductStructuredData generates complete Google Merchant Listings and
   assert.equal(offers.hasMerchantReturnPolicy.applicableCountry, 'BR');
   assert.equal(offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
 
-  // 4. Product Snippets: aggregateRating & review
+  // 4. Product Snippets: aggregateRating só com avaliações reais e sem review fabricada
   const agg = schema.aggregateRating as any;
-  assert.ok(agg, 'aggregateRating deve existir');
+  assert.ok(agg, 'aggregateRating deve existir quando o vendedor tem avaliações reais');
   assert.equal(agg['@type'], 'AggregateRating');
   assert.equal(agg.ratingValue, '4.9');
   assert.equal(agg.reviewCount, 15);
+  assert.equal((schema as any).review, undefined, 'não deve emitir review fabricada');
 
-  const reviews = schema.review as any[];
-  assert.ok(Array.isArray(reviews) && reviews.length > 0, 'review deve existir como array');
-  assert.equal(reviews[0]['@type'], 'Review');
-  assert.equal(reviews[0].reviewRating?.['@type'], 'Rating');
+  const unratedSchema = buildProductStructuredData({
+    ...sampleProduct,
+    seller: { name: 'Loja Nova', ratingAvg: 0, ratingCount: 0 },
+  });
+  assert.equal((unratedSchema as any).aggregateRating, undefined, 'não deve inventar nota para vendedor sem avaliações');
 
   // 5. Brands por jogo diferente
   const opProduct = { ...sampleProduct, game: 'onepiece' };

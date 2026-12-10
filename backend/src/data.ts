@@ -498,8 +498,8 @@ export function buildProductStructuredData(
   const prodId = String(prod.id || prod._id || '');
   const sellerObj = typeof prod.seller === 'object' && prod.seller !== null ? prod.seller : null;
   const sellerName = sellerObj?.name || (typeof prod.seller === 'string' ? prod.seller : 'Itacaré TCG');
-  const sellerRatingAvg = sellerObj?.ratingAvg && sellerObj.ratingAvg > 0 ? sellerObj.ratingAvg : 5.0;
-  const sellerRatingCount = sellerObj?.ratingCount && sellerObj.ratingCount > 0 ? sellerObj.ratingCount : 1;
+  const sellerRatingAvg = sellerObj?.ratingAvg && sellerObj.ratingAvg > 0 ? sellerObj.ratingAvg : null;
+  const sellerRatingCount = sellerObj?.ratingCount && sellerObj.ratingCount > 0 ? sellerObj.ratingCount : 0;
 
   const brandByGame: Record<string, string> = {
     pokemon: 'Pokémon',
@@ -543,28 +543,17 @@ export function buildProductStructuredData(
       '@type': 'Brand',
       name: brandName,
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: sellerRatingAvg.toFixed(1),
-      reviewCount: sellerRatingCount,
-      bestRating: '5',
-      worstRating: '1',
-    },
-    review: [
-      {
-        '@type': 'Review',
-        reviewRating: {
-          '@type': 'Rating',
-          ratingValue: Math.round(sellerRatingAvg).toString(),
-          bestRating: '5',
-        },
-        author: {
-          '@type': 'Person',
-          name: 'Colecionador Verificado',
-        },
-        reviewBody: 'Card autêntico, excelente estado de conservação e envio seguro com proteção adequada.',
-      },
-    ],
+    ...(sellerRatingAvg && sellerRatingCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: sellerRatingAvg.toFixed(1),
+            reviewCount: sellerRatingCount,
+            bestRating: '5',
+            worstRating: '1',
+          },
+        }
+      : {}),
     offers: {
       '@type': 'Offer',
       url: pageUrl,
