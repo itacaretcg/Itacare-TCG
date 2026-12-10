@@ -10756,3 +10756,262 @@ tr.empty-row td,
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ---------- Cortina cinematográfica de abertura — subida de água (Itacaré TCG) ---------- */
+.itacare-curtain {
+  --curtain-scale: 1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 9999;
+  background:
+    radial-gradient(circle at 50% 38%, #0e5a8a 0%, #073254 54%, #031728 100%);
+  color: #f0f9ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  animation: itacare-curtain-water-lift calc(1.08s * var(--curtain-scale))
+    cubic-bezier(0.76, 0, 0.24, 1) calc(1.92s * var(--curtain-scale)) forwards;
+}
+
+.itacare-curtain--slow {
+  --curtain-scale: 2.35;
+}
+
+.itacare-curtain__caustics {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 65% 40% at 35% 28%, rgba(56, 189, 248, 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 38% at 70% 62%, rgba(20, 184, 166, 0.18), transparent 65%);
+  animation: itacare-caustics-drift calc(2.4s * var(--curtain-scale)) ease-in-out infinite alternate;
+}
+
+.itacare-curtain__bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.itacare-curtain__bubble {
+  position: absolute;
+  bottom: -24px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, rgba(224, 247, 255, 0.72), rgba(56, 189, 248, 0.18));
+  border: 1px solid rgba(224, 247, 255, 0.32);
+  opacity: 0;
+  animation: itacare-bubble-rise calc(2.1s * var(--curtain-scale)) ease-out forwards;
+}
+
+.itacare-curtain__bubble.b1 { left: 14%; width: 10px; height: 10px; animation-delay: 0.1s; }
+.itacare-curtain__bubble.b2 { left: 28%; width: 16px; height: 16px; animation-delay: 0.35s; }
+.itacare-curtain__bubble.b3 { left: 46%; width: 8px; height: 8px; animation-delay: 0.2s; }
+.itacare-curtain__bubble.b4 { left: 62%; width: 14px; height: 14px; animation-delay: 0.45s; }
+.itacare-curtain__bubble.b5 { left: 78%; width: 11px; height: 11px; animation-delay: 0.15s; }
+.itacare-curtain__bubble.b6 { left: 88%; width: 7px; height: 7px; animation-delay: 0.55s; }
+
+.itacare-curtain__stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
+  will-change: transform, opacity;
+  animation: itacare-curtain-exit calc(0.42s * var(--curtain-scale))
+    cubic-bezier(0.55, 0.06, 0.68, 0.19) calc(1.72s * var(--curtain-scale)) forwards;
+}
+
+.itacare-curtain__logo {
+  height: clamp(4.9rem, 14vh, 6.8rem);
+  width: auto;
+  opacity: 0;
+  transform: translateY(16px) scale(0.92);
+  filter: drop-shadow(0 14px 28px rgba(56, 189, 248, 0.42));
+  will-change: transform, opacity;
+  animation: itacare-curtain-logo-in calc(0.68s * var(--curtain-scale))
+    cubic-bezier(0.22, 1, 0.36, 1) calc(0.05s * var(--curtain-scale)) forwards;
+}
+
+.itacare-curtain__word {
+  font-weight: 800;
+  font-size: clamp(1.9rem, 5.2vw, 2.7rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #f8fafc;
+  text-shadow: 0 4px 22px rgba(14, 165, 233, 0.4);
+  opacity: 0;
+  transform: translateY(10px);
+  will-change: transform, opacity;
+  animation: itacare-curtain-rise calc(0.55s * var(--curtain-scale))
+    cubic-bezier(0.22, 1, 0.36, 1) calc(0.3s * var(--curtain-scale)) forwards;
+}
+
+.itacare-curtain__sub {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  opacity: 0;
+  transform: translateY(8px);
+  margin-top: -0.15rem;
+  will-change: transform, opacity;
+  animation: itacare-curtain-rise calc(0.5s * var(--curtain-scale))
+    cubic-bezier(0.22, 1, 0.36, 1) calc(0.46s * var(--curtain-scale)) forwards;
+}
+
+.itacare-curtain__bar {
+  width: 164px;
+  height: 3px;
+  background: rgba(224, 242, 254, 0.18);
+  overflow: hidden;
+  border-radius: 999px;
+  margin-top: 0.35rem;
+}
+
+.itacare-curtain__fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8 0%, #2dd4bf 55%, #fbbf24 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  animation: itacare-curtain-fill calc(1.25s * var(--curtain-scale))
+    cubic-bezier(0.65, 0, 0.35, 1) calc(0.4s * var(--curtain-scale)) forwards;
+}
+
+/* Ondas líquidas penduradas na base da cortina — sobem com movimento ondulatório real */
+.itacare-curtain__waves {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 0;
+  width: 100%;
+  height: clamp(92px, 16vh, 160px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.itacare-curtain__wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  will-change: transform;
+}
+
+.itacare-curtain__wave--back {
+  fill: rgba(56, 189, 248, 0.42);
+  filter: drop-shadow(0 6px 14px rgba(14, 165, 233, 0.32));
+  animation: itacare-wave-slide-left calc(2.2s * var(--curtain-scale)) linear infinite;
+}
+
+.itacare-curtain__wave--mid {
+  fill: rgba(14, 116, 144, 0.72);
+  animation: itacare-wave-slide-right calc(1.75s * var(--curtain-scale)) linear infinite;
+}
+
+.itacare-curtain__wave--front {
+  fill: #031728;
+  filter: drop-shadow(0 4px 0 rgba(224, 247, 255, 0.55));
+  animation: itacare-wave-slide-left calc(1.4s * var(--curtain-scale)) linear infinite;
+}
+
+@keyframes itacare-curtain-logo-in {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes itacare-curtain-rise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes itacare-curtain-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes itacare-curtain-exit {
+  to {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+
+@keyframes itacare-curtain-water-lift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(-100% - 170px), 0);
+  }
+}
+
+@keyframes itacare-wave-slide-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes itacare-wave-slide-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes itacare-caustics-drift {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(2%, 2%, 0) scale(1.06);
+  }
+}
+
+@keyframes itacare-bubble-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, -68vh, 0) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itacare-curtain {
+    display: none;
+  }
+}

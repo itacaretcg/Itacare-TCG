@@ -5,6 +5,7 @@ import CompactHeader from './components/CompactHeader';
 import { useHeaderCompact } from './lib/headerPref';
 import BackgroundBlobs from './components/BackgroundBlobs';
 import PageTracker from './components/PageTracker';
+import OpeningCurtain from './components/OpeningCurtain';
 import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import ScrollToTopButton from './components/ScrollToTopButton';
@@ -106,6 +107,7 @@ export default function App() {
 
   return (
     <>
+      <OpeningCurtain />
       <PageTracker />
       <BackgroundBlobs />
       {showScene ? (
