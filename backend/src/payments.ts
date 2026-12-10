@@ -149,7 +149,7 @@ export async function processUnifiedApprovedPayment(
   const releaseCommission = deps?.releaseCommission ?? releasePaymentGroupCommission;
   const markAuctionsPaid =
     deps?.markAuctionsPaid ??
-    ((id) => Auction.updateMany({ orderId: id }, { $set: { paymentStatus: 'paid' } }));
+    ((id) => Auction.updateMany({ orderId: id as any }, { $set: { paymentStatus: 'paid' } }));
   const notifyAlert = deps?.notifyAlert ?? ((msg) => void notifyDev(msg));
 
   const stockRes = await deductStock(order);

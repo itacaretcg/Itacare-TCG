@@ -116,7 +116,7 @@ export async function releasePaymentGroupCommission(
   }
 
   const findSeller = deps?.findSeller ?? ((id: unknown) => Seller.findById(id));
-  const createLedgerEntry = deps?.createLedgerEntry ?? ((entry) => CommissionLedgerEntry.create(entry));
+  const createLedgerEntry = deps?.createLedgerEntry ?? ((entry) => CommissionLedgerEntry.create(entry as any));
   const creditSellerBalance =
     deps?.creditSellerBalance ??
     ((sellerId: unknown, gross: number, net: number, units: number) =>

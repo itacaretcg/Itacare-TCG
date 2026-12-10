@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import QRCode from 'qrcode';
-import { installErrorAlerts, recordCorsBlocked } from './devAlert.js';
+import { installErrorAlerts, notifyDev, recordCorsBlocked } from './devAlert.js';
 
 installErrorAlerts();
 import {
@@ -31,14 +31,25 @@ import { searchSets, getSetMarketEstimate, getSetsForGame } from './setCatalog.j
 import { resolveTcgCardById, searchTcgCards } from './tcg/registry.js';
 import { resolveSealedById, searchSealedCatalog } from './sealedCatalog.js';
 import {
+  SELLER_DELIVERY_RELEASE_DAYS,
   autoConfirmOverdueDeliveries,
+  autoReleaseDeliveredGroups,
   isFeeCategory,
+  isGroupDisputed,
   maybeConfirmOrder,
   maybeShipOrder,
   releaseDeliveredOrderGroups,
   releaseOverdueOrders,
+  releasePaymentGroupCommission,
   resolveSellerCommission,
 } from './commission.js';
+import {
+  ORDER_RESERVATION_MS,
+  cancelOrderSafely,
+  cancelStaleUnifiedOrders,
+  checkBuyerPendingLimit,
+  deleteOrHideOrder,
+} from './orderLifecycle.js';
 import {
   deductOrderStockIfNeeded,
   restoreOrderStockIfDeducted,
@@ -369,21 +380,30 @@ const presentOrder = async (doc: InstanceType<typeof Order>) => {
         ...(sellerWhatsapp ? { sellerWhatsapp } : {}),
         sellerLogoUrl: resolveSellerLogoUrl(seller),
       };
-      if (g.method === 'pix_direto' && pixPayload) {
+      if (json.status !== 'cancelado' && g.method === 'pix_direto' && pixPayload) {
         const pixQrDataUrl = await QRCode.toDataURL(pixPayload).catch(() => undefined);
         result = { ...result, pixQrDataUrl };
       }
-      // Pix via Mercado Pago: o QR visual é sempre gerado na hora a partir do código "copia e
-      // cola" salvo (`mpPixQrCode`) — nunca guardamos a imagem em base64 no banco, igual o Pix
-      // direto acima (ver createPixPayment em mercadopago.ts).
-      if (g.mpPixQrCode) {
+      // Pix via Mercado Pago (legado por grupo): só exibe QR se pedido não estiver cancelado.
+      if (json.status !== 'cancelado' && g.mpPixQrCode) {
         const mpPixQrDataUrl = await QRCode.toDataURL(g.mpPixQrCode).catch(() => undefined);
         result = { ...result, mpPixQrDataUrl };
       }
       return result;
     }),
   );
-  return { ...json, items, paymentGroups };
+  // Pagamento único no nível do pedido: gera QR visual na hora somente se ainda pendente.
+  let payment = (json as any).payment;
+  if (payment) {
+    if (json.status === 'cancelado') {
+      const { pixQrCode: _omit, ...restPayment } = payment;
+      payment = restPayment;
+    } else if (payment.pixQrCode) {
+      const pixQrDataUrl = await QRCode.toDataURL(payment.pixQrCode).catch(() => undefined);
+      payment = { ...payment, pixQrDataUrl };
+    }
+  }
+  return { ...json, ...(payment ? { payment } : {}), items, paymentGroups };
 };
 
 const clampInt = (v: unknown, def: number, min: number, max: number) => {
@@ -971,6 +991,11 @@ app.post(
     if (!seller.pixKey) return res.status(400).json({ message: 'Cadastre uma chave Pix antes de solicitar saque' });
     const amount = round2(parsed.data.amount);
     if (amount <= 0) return res.status(400).json({ message: 'O valor do saque precisa ser maior que zero' });
+    const settings = await getSettings();
+    const minWithdrawal = settings.minWithdrawalAmount ?? 20;
+    if (amount < minWithdrawal) {
+      return res.status(400).json({ message: `O valor mínimo para saque é ${brl(minWithdrawal)}` });
+    }
 
     // Dedução atômica no banco: previne race condition e duplo clique
     const updatedSeller = await Seller.findOneAndUpdate(
@@ -1589,6 +1614,28 @@ function schedulePickupPaymentDeadline() {
         if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) Pix direto abandonado(s) sem aviso de pagamento em 30 min.`);
       })
       .catch((err) => console.error('[orders] falha ao limpar pedidos Pix direto abandonados:', err.message ?? err));
+    cancelStaleUnifiedOrders(async (order) => {
+      if (order.buyer) {
+        void notify(order.buyer, {
+          icon: '⏰',
+          title: 'Pedido cancelado por falta de pagamento',
+          body: `Pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado — o pagamento não foi confirmado em 30 minutos. Os produtos voltaram para a vitrine.`,
+          link: `/pedido/${order._id}`,
+        });
+        const buyer = await User.findById(order.buyer, 'name email');
+        if (buyer) {
+          void mails.orderCancelled(buyer.email, buyer.name, {
+            id: String(order._id),
+            reason: 'o pagamento não foi confirmado em 30 minutos',
+            items: order.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+          });
+        }
+      }
+    })
+      .then((cancelled) => {
+        if (cancelled > 0) console.log(`[orders] ${cancelled} pedido(s) do checkout único cancelado(s) por expiração (30 min).`);
+      })
+      .catch((err) => console.error('[orders] falha ao cancelar pedidos expirados do checkout único:', err.message ?? err));
   };
   run();
   setInterval(run, 5 * 60 * 1000);
@@ -1693,6 +1740,12 @@ app.post(
   wrap(async (req, res) => {
     const parsed = checkoutSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+
+    const limitCheck = await checkBuyerPendingLimit(() =>
+      Order.countDocuments({ buyer: req.currentUser!._id, status: 'pendente', channel: 'online' }),
+    );
+    if (!limitCheck.ok) return res.status(limitCheck.status).json({ message: limitCheck.message });
+
     const settings = await getSettings();
     const delivery = settings.deliveryOptions.find((d) => d.id === parsed.data.deliveryId);
     if (!delivery) return res.status(400).json({ message: 'Opção de entrega inválida' });
@@ -1796,20 +1849,21 @@ app.post(
       for (let k = 1; k < groupsRaw.length; k++) if (groupsRaw[k]!.groupSubtotal > groupsRaw[biggest]!.groupSubtotal) biggest = k;
       shares[biggest] = round2(shares[biggest]! + roundingGap);
     }
-    // Grupo com qualquer item de produto lacrado/deck (não-oficial) passa pelo Mercado Pago da
-    // plataforma em vez de Pix direto — é o que torna possível reter a comissão depois (ver
-    // PATCH /api/admin/orders/:id). Carta avulsa sozinha continua Pix direto, sem intermediação.
+    // Checkout Único (estilo MYP / LigaSegura / Jornada Games): todos os novos pedidos online
+    // passam pelo pagamento unificado da plataforma (1 Pix dinâmico 30 min ou 1 Cartão MP).
+    // Os paymentGroups continuam representando o recorte financeiro e logístico de cada loja.
     const paymentGroups = groupsRaw.map((g, idx) => {
       const deliveryShare = shares[idx]!;
       const amount = round2(g.groupSubtotal + deliveryShare);
-      const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, discount: 0, amount };
-      const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category) || (i as any).isAuction);
-      if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
-      const normalizedPixKey = g.info.pixKey ? normalizePixKey(g.info.pixKey, g.info.pixKeyType) : '';
-      const pixPayload = normalizedPixKey
-        ? buildPixPayload({ pixKey: normalizedPixKey, pixKeyType: g.info.pixKeyType, merchantName: g.info.name, merchantCity: g.info.city, amount })
-        : '';
-      return { ...base, method: 'pix_direto' as const, pixKey: normalizedPixKey, pixPayload };
+      return {
+        seller: g.sellerId,
+        sellerName: g.info.name,
+        subtotal: g.groupSubtotal,
+        deliveryShare,
+        discount: 0,
+        amount,
+        method: 'mercadopago' as const,
+      };
     });
 
     // Cupom: só os grupos da loja oficial levam desconto (sempre Mercado Pago, sem Pix pronto pra
@@ -1844,7 +1898,10 @@ app.post(
 
     let order: OrderDoc;
     try {
+      const orderId = new mongoose.Types.ObjectId();
+      const expiresAt = new Date(Date.now() + ORDER_RESERVATION_MS);
       order = await Order.create({
+        _id: orderId,
         buyer: req.currentUser!._id,
         items: resolvedItems.map(({ sellerEmail, sellerUserId, sellerCity, sellerIsOfficial, sellerPixKey, sellerPixKeyType, ...i }) => i),
         deliveryId: delivery.id,
@@ -1854,6 +1911,12 @@ app.post(
         total,
         notes: parsed.data.notes,
         paymentGroups,
+        payment: {
+          gateway: 'mercadopago',
+          status: 'pendente',
+          externalReference: String(orderId),
+        },
+        expiresAt,
         couponCode,
         couponDiscount,
         stockDeducted: true,
@@ -1901,7 +1964,7 @@ app.get(
   '/api/orders',
   requireAuth,
   wrap(async (req, res) => {
-    const orders = await Order.find({ buyer: req.currentUser!._id }).sort({ createdAt: -1 });
+    const orders = await Order.find({ buyer: req.currentUser!._id, hiddenByBuyer: { $ne: true } }).sort({ createdAt: -1 });
     const allItems = orders.flatMap((o) => o.items);
     await enrichOrderItems(allItems as any[]);
     const orderIds = orders.map((o) => o._id);
@@ -1951,7 +2014,8 @@ app.get(
     const page = clampInt(req.query.page, 1, 1, 10000);
     const limit = clampInt(req.query.limit, 10, 1, 50);
 
-    const allMeta = await Order.find({ 'paymentGroups.seller': seller._id }, 'status paymentGroups').lean();
+    const sellerFilter = { 'paymentGroups.seller': seller._id, hiddenBySellers: { $ne: seller._id } };
+    const allMeta = await Order.find(sellerFilter, 'status paymentGroups').lean();
     const total = allMeta.length;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(page, totalPages);
@@ -1977,7 +2041,7 @@ app.get(
       }
     }
 
-    const orders = await Order.find({ 'paymentGroups.seller': seller._id })
+    const orders = await Order.find(sellerFilter)
       .sort({ createdAt: -1 })
       .skip((safePage - 1) * limit)
       .limit(limit);
@@ -1996,6 +2060,8 @@ app.get(
           id: String(o._id),
           orderNumber: String(o._id).slice(-6).toUpperCase(),
           createdAt: o.createdAt,
+          expiresAt: o.expiresAt ?? null,
+          cancelledBy: o.cancelledBy || '',
           status: o.status,
           notes: o.notes || '',
           deliveryRegion: o.deliveryRegion,
@@ -2037,6 +2103,7 @@ app.get(
             method: group.method,
             status: group.status,
             amount: group.amount,
+            released: Boolean(group.released),
             paidAt: group.paidAt ?? null,
             buyerMarkedPaidAt: group.buyerMarkedPaidAt ?? null,
             trackingCode: group.trackingCode || null,
@@ -2044,6 +2111,11 @@ app.get(
             melhorEnvioId: group.melhorEnvioId || null,
             postedAt: group.postedAt ?? null,
             deliveredAt: group.deliveredAt ?? null,
+            sellerDeliveredAt: group.sellerDeliveredAt ?? null,
+            buyerConfirmedAt: group.buyerConfirmedAt ?? null,
+            disputedAt: group.disputedAt ?? null,
+            disputeReason: group.disputeReason || '',
+            disputeResolvedAt: group.disputeResolvedAt ?? null,
           },
         };
       }),
@@ -2175,6 +2247,7 @@ app.patch(
     const now = new Date();
     if (!group.postedAt) group.postedAt = now;
     group.deliveredAt = now;
+    group.sellerDeliveredAt = now;
     maybeShipOrder(order);
     if (order.paymentGroups.every((g) => Boolean(g.deliveredAt) && g.method === 'pix_direto')) {
       order.status = 'entregue';
@@ -2185,10 +2258,10 @@ app.patch(
       void notify(order.buyer, {
         icon: '⭐',
         title: needsPaymentConfirm
-          ? 'Pedido entregue — confirme para liberar o pagamento e avaliar!'
+          ? 'Pedido entregue — confirme o recebimento!'
           : 'Pedido entregue — avalie a loja!',
         body: needsPaymentConfirm
-          ? `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Confirme o recebimento para liberar o pagamento ao vendedor e avalie sua experiência.`
+          ? `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Confirme o recebimento para liberar o pagamento agora (ou ele será liberado automaticamente em ${SELLER_DELIVERY_RELEASE_DAYS} dias sem contestação).`
           : `${seller.name} informou a entrega do pedido #${String(order._id).slice(-6).toUpperCase()}. Toque para avaliar sua experiência.`,
         link: `/pedido/${order._id}`,
       });
@@ -2293,8 +2366,229 @@ app.patch(
     if (order.status !== 'confirmado' && order.status !== 'a_caminho') {
       return res.status(400).json({ message: 'Esse pedido ainda não está pronto para ser confirmado como entregue' });
     }
+    if (order.paymentGroups.some((g) => isGroupDisputed(g))) {
+      return res.status(409).json({ message: 'Este pedido possui uma disputa aberta e precisa ser resolvido pelo suporte.' });
+    }
+    const now = new Date();
+    for (const g of order.paymentGroups) {
+      if (!g.buyerConfirmedAt) g.buyerConfirmedAt = now;
+    }
     order.status = 'entregue';
     await releaseDeliveredOrderGroups(order);
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Cancelar pedido pendente (comprador, vendedor do pedido ou admin): invalida Pix pendente no
+// gateway, devolve estoque à vitrine atomicamente e protege contra race de pagamento aprovado.
+app.post(
+  '/api/orders/:id/cancel',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+
+    const isAdmin = req.currentUser!.role === 'admin';
+    const isBuyer = String(order.buyer) === String(req.currentUser!._id);
+    const seller = !isAdmin && !isBuyer ? await ownSeller(req) : null;
+    const isParticipantSeller = Boolean(
+      seller && order.paymentGroups.some((g) => String(g.seller) === String(seller._id)),
+    );
+    if (!isAdmin && !isBuyer && !isParticipantSeller) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+
+    const actor = isAdmin ? 'admin' : isBuyer ? 'buyer' : 'seller';
+    const result = await cancelOrderSafely(order, actor);
+    if (!result.ok) return res.status(result.status).json({ message: result.message });
+
+    if (order.buyer && actor !== 'buyer') {
+      void notify(order.buyer, {
+        icon: '❌',
+        title: 'Pedido cancelado',
+        body: `O pedido #${String(order._id).slice(-6).toUpperCase()} foi cancelado e os itens voltaram à vitrine.`,
+        link: `/pedido/${order._id}`,
+      });
+    }
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Excluir (admin) ou ocultar da lista (comprador/vendedor) um pedido que nunca foi pago.
+// Pedidos pagos são bloqueados com 409 para preservar a integridade financeira.
+app.delete(
+  '/api/orders/:id',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+
+    const isAdmin = req.currentUser!.role === 'admin';
+    const isBuyer = String(order.buyer) === String(req.currentUser!._id);
+    const seller = !isAdmin && !isBuyer ? await ownSeller(req) : null;
+    const isParticipantSeller = Boolean(
+      seller && order.paymentGroups.some((g) => String(g.seller) === String(seller._id)),
+    );
+    if (!isAdmin && !isBuyer && !isParticipantSeller) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+
+    const actor = isAdmin
+      ? ({ role: 'admin' } as const)
+      : isBuyer
+        ? ({ role: 'buyer' } as const)
+        : ({ role: 'seller', sellerId: String(seller!._id) } as const);
+
+    const result = await deleteOrHideOrder(order, actor);
+    if (!result.ok) return res.status(result.status).json({ message: result.message });
+    res.json({ ok: true, mode: result.mode });
+  }),
+);
+
+// Comprador confirma recebimento de UM vendedor específico (escrow independente por loja) —
+// libera o saldo daquela loja na hora (balancePending -> balanceAvailable).
+app.post(
+  '/api/orders/:id/payment-groups/:sellerId/confirm-receipt',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id) && req.currentUser!.role !== 'admin') {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Vendedor não encontrado neste pedido' });
+    if (group.status !== 'pago') {
+      return res.status(400).json({ message: 'Este pagamento ainda não foi confirmado.' });
+    }
+    if (isGroupDisputed(group)) {
+      return res.status(409).json({ message: 'Existe uma disputa aberta para esta loja neste pedido.' });
+    }
+
+    const now = new Date();
+    group.buyerConfirmedAt = now;
+    if (!group.deliveredAt) group.deliveredAt = now;
+    await releasePaymentGroupCommission(order, group);
+    if (order.status !== 'cancelado' && order.paymentGroups.every((g) => g.released || g.method === 'pix_direto')) {
+      order.status = 'entregue';
+    }
+    await order.save();
+
+    const seller = await Seller.findById(group.seller, 'userId name').lean();
+    if (seller?.userId) {
+      void notify(seller.userId, {
+        icon: '💸',
+        title: 'Recebimento confirmado — saldo liberado!',
+        body: `O comprador confirmou o recebimento do pedido #${String(order._id).slice(-6).toUpperCase()}. Seu saldo já está disponível para saque.`,
+        link: '/painel',
+      });
+    }
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Comprador relata problema em um grupo pago — pausa a liberação automática de 5 dias e aciona o Admin.
+const disputeSchema = z.object({
+  reason: z.string().trim().min(5, 'Descreva o problema com pelo menos 5 caracteres').max(500),
+});
+
+app.post(
+  '/api/orders/:id/payment-groups/:sellerId/dispute',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const parsed = disputeSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Motivo inválido' });
+
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (String(order.buyer) !== String(req.currentUser!._id)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Vendedor não encontrado neste pedido' });
+    if (group.status !== 'pago') {
+      return res.status(400).json({ message: 'Só é possível abrir disputa em pedidos pagos.' });
+    }
+    if (group.released) {
+      return res.status(409).json({ message: 'O saldo deste pedido já foi liberado.' });
+    }
+
+    group.disputedAt = new Date();
+    group.disputeReason = parsed.data.reason;
+    group.disputeResolvedAt = undefined;
+    await order.save();
+
+    void notifyDev(
+      `<b>🚨 Disputa aberta em pedido</b>\nPedido #${String(order._id).slice(-6).toUpperCase()} — Loja: ${group.sellerName} — ${brl(group.amount)}\nMotivo: ${parsed.data.reason}`,
+    );
+    void User.find({ role: 'admin' }, '_id')
+      .then((admins) => {
+        for (const admin of admins) {
+          void notify(admin._id, {
+            icon: '🚨',
+            title: 'Disputa aberta em pedido',
+            body: `Pedido #${String(order._id).slice(-6).toUpperCase()} (${group.sellerName}): ${parsed.data.reason.slice(0, 120)}`,
+            link: '/admin?aba=pedidos',
+          });
+        }
+      })
+      .catch(() => undefined);
+
+    res.json(await presentOrder(order));
+  }),
+);
+
+// Admin resolve disputa: libera saldo ao vendedor ou registra estorno manual (baixa balancePending).
+const resolveDisputeSchema = z.object({
+  action: z.enum(['release', 'refund_manual']),
+});
+
+app.post(
+  '/api/admin/orders/:id/payment-groups/:sellerId/resolve-dispute',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const sellerId = String(req.params.sellerId);
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(sellerId)) {
+      return res.status(404).json({ message: 'Pedido não encontrado' });
+    }
+    const parsed = resolveDisputeSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: 'Ação inválida' });
+
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === sellerId);
+    if (!group) return res.status(404).json({ message: 'Vendedor não encontrado neste pedido' });
+
+    group.disputeResolvedAt = new Date();
+    if (parsed.data.action === 'release') {
+      await releasePaymentGroupCommission(order, group);
+      if (order.status !== 'cancelado' && order.paymentGroups.every((g) => g.released || g.method === 'pix_direto')) {
+        order.status = 'entregue';
+      }
+    } else if (!group.released) {
+      const seller = await Seller.findById(group.seller);
+      if (seller && !seller.isOfficial) {
+        const nextPending = Math.max(0, round2((seller.balancePending ?? 0) - group.amount));
+        await Seller.updateOne({ _id: group.seller }, { $set: { balancePending: nextPending } });
+      }
+      group.released = true;
+    }
+    await order.save();
     res.json(await presentOrder(order));
   }),
 );
@@ -3270,6 +3564,7 @@ const settingsInput = z.object({
   originState: z.string().trim().max(2).default(''),
   pickupAddress: z.string().trim().max(300).default('Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'),
   pickupInstructions: z.string().trim().max(500).default('Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.'),
+  minWithdrawalAmount: z.number().min(0).max(10000).default(20),
 });
 
 app.get(
@@ -4215,6 +4510,13 @@ app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
 // confirmou vira "entregue" sozinho depois do mesmo prazo, contado da postagem (ver
 // autoConfirmOverdueDeliveries).
 function scheduleCommissionSafetyNet() {
+  const runEscrow5Days = () => {
+    autoReleaseDeliveredGroups()
+      .then(({ ordersChecked, groupsReleased }) => {
+        if (groupsReleased > 0) console.log(`[escrow] auto-liberação 5 dias: ${groupsReleased} grupo(s) liberado(s) em ${ordersChecked} pedido(s).`);
+      })
+      .catch((err) => console.error('[escrow] falha na auto-liberação 5 dias:', err.message ?? err));
+  };
   const run = () => {
     releaseOverdueOrders()
       .then(({ ordersChecked, groupsReleased }) => {
@@ -4227,7 +4529,9 @@ function scheduleCommissionSafetyNet() {
       })
       .catch((err) => console.error('[commission] falha na rede de segurança de entrega:', err.message ?? err));
   };
+  runEscrow5Days();
   run();
+  setInterval(runEscrow5Days, 60 * 60 * 1000);
   setInterval(run, 6 * 60 * 60 * 1000);
 }
 

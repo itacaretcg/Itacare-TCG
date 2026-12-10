@@ -22,7 +22,7 @@ function resolveDeps(deps?: LifecycleDeps) {
     restoreStock: deps?.restoreStock ?? restoreOrderStockIfDeducted,
     hasLedgerEntry:
       deps?.hasLedgerEntry ??
-      (async (orderId: unknown) => Boolean(await CommissionLedgerEntry.exists({ order: orderId }))),
+      (async (orderId: unknown) => Boolean(await CommissionLedgerEntry.exists({ order: orderId as any }))),
     saveOrder: deps?.saveOrder ?? ((order: OrderDoc) => order.save()),
     deleteOrder: deps?.deleteOrder ?? ((order: OrderDoc) => order.deleteOne()),
   };
