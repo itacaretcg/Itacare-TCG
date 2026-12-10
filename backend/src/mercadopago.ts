@@ -55,11 +55,14 @@ export async function createPixPayment(order: {
   payerLastName: string;
   payerCpf: string;
   expirationMinutes?: number;
+  expiresAt?: Date;
 }): Promise<{ paymentId: string; qrCode: string; expiresAt: string }> {
   if (!client) throw new Error('Mercado Pago não configurado (defina MP_ACCESS_TOKEN).');
   const payment = new Payment(client);
   const ttlMinutes = Math.max(15, Math.min(order.expirationMinutes ?? 30, 48 * 60));
-  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+  const expiresAt = order.expiresAt
+    ? order.expiresAt.toISOString()
+    : new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
   const result = await payment.create({
     body: {
       transaction_amount: Math.round(order.amount * 100) / 100,
@@ -79,6 +82,31 @@ export async function createPixPayment(order: {
   const qrCode = result.point_of_interaction?.transaction_data?.qr_code;
   if (!result.id || !qrCode) throw new Error('Mercado Pago não devolveu o QR Code do Pix.');
   return { paymentId: String(result.id), qrCode, expiresAt };
+}
+
+/**
+ * Cancela um pagamento pendente (ex.: QR Pix ainda não pago) diretamente no Mercado Pago para que
+ * o banco recuse qualquer tentativa tardia de pagamento após desistência/cancelamento do pedido.
+ * Retorna `true` se foi cancelado ou já estava inativo/expirado; `false` se já estiver aprovado
+ * ou se o gateway falhar de forma inesperada.
+ */
+export async function cancelPendingPayment(paymentId: string): Promise<boolean> {
+  if (!client || !paymentId) return false;
+  try {
+    const payment = new Payment(client);
+    await payment.cancel({ id: paymentId });
+    return true;
+  } catch (err) {
+    try {
+      const current = await fetchPayment(paymentId);
+      if (['cancelled', 'rejected', 'refunded', 'charged_back'].includes(current.status)) return true;
+      if (['approved', 'in_process', 'authorized'].includes(current.status)) return false;
+    } catch {
+      // Se nem a consulta respondeu, loga e retorna false por segurança.
+    }
+    console.error(`[mercadopago] Falha ao cancelar pagamento ${paymentId}:`, (err as Error).message ?? err);
+    return false;
+  }
 }
 
 /** Algum pagamento desse grupo ainda pode virar (ou já virou) dinheiro? Boleto esperando
