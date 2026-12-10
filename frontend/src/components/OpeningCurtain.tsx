@@ -47,7 +47,7 @@ export default function OpeningCurtain() {
         }
       }}
     >
-      {/* Brilho subaquático e microbolhas sutis subindo */}
+      {/* Brilho subaquático e bolhas subindo com força */}
       <div className="itacare-curtain__caustics" />
       <div className="itacare-curtain__bubbles">
         <span className="itacare-curtain__bubble b1" />
@@ -56,6 +56,12 @@ export default function OpeningCurtain() {
         <span className="itacare-curtain__bubble b4" />
         <span className="itacare-curtain__bubble b5" />
         <span className="itacare-curtain__bubble b6" />
+        <span className="itacare-curtain__bubble b7" />
+        <span className="itacare-curtain__bubble b8" />
+        <span className="itacare-curtain__bubble b9" />
+        <span className="itacare-curtain__bubble b10" />
+        <span className="itacare-curtain__bubble b11" />
+        <span className="itacare-curtain__bubble b12" />
       </div>
 
       <div className="itacare-curtain__stage">
@@ -79,28 +85,35 @@ export default function OpeningCurtain() {
         </div>
       </div>
 
-      {/* Borda inferior líquida: 3 camadas de ondas animadas que sobem revelando o site */}
+      {/* Borda inferior líquida: 4 camadas de ondas + crista de espuma subindo com movimento real */}
       <div className="itacare-curtain__waves">
         <svg
-          className="itacare-curtain__wave itacare-curtain__wave--back"
-          viewBox="0 0 1440 160"
+          className="itacare-curtain__wave itacare-curtain__wave--foam"
+          viewBox="0 0 1440 240"
           preserveAspectRatio="none"
         >
-          <path d="M0,0 L1440,0 L1440,68 C1260,132 1080,22 900,82 C720,142 540,26 360,86 C180,146 90,54 0,94 Z" />
+          <path d="M0,0 L1440,0 L1440,126 C1320,224 1140,42 960,148 C780,248 600,48 420,152 C240,244 120,76 0,142 Z" />
+        </svg>
+        <svg
+          className="itacare-curtain__wave itacare-curtain__wave--back"
+          viewBox="0 0 1440 240"
+          preserveAspectRatio="none"
+        >
+          <path d="M0,0 L1440,0 L1440,104 C1260,210 1080,28 900,132 C720,234 540,38 360,138 C180,228 90,64 0,126 Z" />
         </svg>
         <svg
           className="itacare-curtain__wave itacare-curtain__wave--mid"
-          viewBox="0 0 1440 160"
+          viewBox="0 0 1440 240"
           preserveAspectRatio="none"
         >
-          <path d="M0,0 L1440,0 L1440,84 C1290,34 1110,136 930,78 C750,20 570,134 390,74 C210,14 90,110 0,68 Z" />
+          <path d="M0,0 L1440,0 L1440,118 C1290,34 1110,208 930,112 C750,22 570,204 390,108 C210,18 90,174 0,98 Z" />
         </svg>
         <svg
           className="itacare-curtain__wave itacare-curtain__wave--front"
-          viewBox="0 0 1440 160"
+          viewBox="0 0 1440 240"
           preserveAspectRatio="none"
         >
-          <path d="M0,0 L1440,0 L1440,56 C1260,118 1080,18 900,72 C720,126 540,14 360,76 C180,138 72,38 0,72 Z" />
+          <path d="M0,0 L1440,0 L1440,86 C1260,186 1080,18 900,110 C720,198 540,22 360,116 C180,204 72,54 0,104 Z" />
         </svg>
       </div>
     </div>

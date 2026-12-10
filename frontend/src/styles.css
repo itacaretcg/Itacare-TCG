@@ -10778,8 +10778,8 @@ tr.empty-row td,
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   will-change: transform;
-  animation: itacare-curtain-water-lift calc(1.08s * var(--curtain-scale))
-    cubic-bezier(0.76, 0, 0.24, 1) calc(1.92s * var(--curtain-scale)) forwards;
+  animation: itacare-curtain-water-lift calc(1.22s * var(--curtain-scale))
+    cubic-bezier(0.72, 0, 0.22, 1) calc(1.88s * var(--curtain-scale)) forwards;
 }
 
 .itacare-curtain--slow {
@@ -10812,12 +10812,18 @@ tr.empty-row td,
   animation: itacare-bubble-rise calc(2.1s * var(--curtain-scale)) ease-out forwards;
 }
 
-.itacare-curtain__bubble.b1 { left: 14%; width: 10px; height: 10px; animation-delay: 0.1s; }
-.itacare-curtain__bubble.b2 { left: 28%; width: 16px; height: 16px; animation-delay: 0.35s; }
-.itacare-curtain__bubble.b3 { left: 46%; width: 8px; height: 8px; animation-delay: 0.2s; }
-.itacare-curtain__bubble.b4 { left: 62%; width: 14px; height: 14px; animation-delay: 0.45s; }
-.itacare-curtain__bubble.b5 { left: 78%; width: 11px; height: 11px; animation-delay: 0.15s; }
-.itacare-curtain__bubble.b6 { left: 88%; width: 7px; height: 7px; animation-delay: 0.55s; }
+.itacare-curtain__bubble.b1 { left: 8%; width: 12px; height: 12px; animation-delay: 0.08s; }
+.itacare-curtain__bubble.b2 { left: 17%; width: 20px; height: 20px; animation-delay: 0.3s; }
+.itacare-curtain__bubble.b3 { left: 26%; width: 10px; height: 10px; animation-delay: 0.16s; }
+.itacare-curtain__bubble.b4 { left: 36%; width: 18px; height: 18px; animation-delay: 0.45s; }
+.itacare-curtain__bubble.b5 { left: 45%; width: 11px; height: 11px; animation-delay: 0.22s; }
+.itacare-curtain__bubble.b6 { left: 54%; width: 22px; height: 22px; animation-delay: 0.55s; }
+.itacare-curtain__bubble.b7 { left: 63%; width: 13px; height: 13px; animation-delay: 0.14s; }
+.itacare-curtain__bubble.b8 { left: 72%; width: 17px; height: 17px; animation-delay: 0.38s; }
+.itacare-curtain__bubble.b9 { left: 81%; width: 10px; height: 10px; animation-delay: 0.25s; }
+.itacare-curtain__bubble.b10 { left: 89%; width: 16px; height: 16px; animation-delay: 0.5s; }
+.itacare-curtain__bubble.b11 { left: 31%; width: 14px; height: 14px; animation-delay: 0.9s; }
+.itacare-curtain__bubble.b12 { left: 68%; width: 15px; height: 15px; animation-delay: 1.05s; }
 
 .itacare-curtain__stage {
   position: relative;
@@ -10834,11 +10840,11 @@ tr.empty-row td,
 }
 
 .itacare-curtain__logo {
-  height: clamp(4.9rem, 14vh, 6.8rem);
+  height: clamp(7.5rem, 23vh, 11.5rem);
   width: auto;
   opacity: 0;
-  transform: translateY(16px) scale(0.92);
-  filter: drop-shadow(0 14px 28px rgba(56, 189, 248, 0.42));
+  transform: translateY(18px) scale(0.9);
+  filter: drop-shadow(0 18px 36px rgba(56, 189, 248, 0.55)) drop-shadow(0 0 24px rgba(45, 212, 191, 0.32));
   will-change: transform, opacity;
   animation: itacare-curtain-logo-in calc(0.68s * var(--curtain-scale))
     cubic-bezier(0.22, 1, 0.36, 1) calc(0.05s * var(--curtain-scale)) forwards;
@@ -10893,13 +10899,13 @@ tr.empty-row td,
     cubic-bezier(0.65, 0, 0.35, 1) calc(0.4s * var(--curtain-scale)) forwards;
 }
 
-/* Ondas líquidas penduradas na base da cortina — sobem com movimento ondulatório real */
+/* Ondas líquidas penduradas na base da cortina — sobem com movimento ondulatório forte */
 .itacare-curtain__waves {
   position: absolute;
   top: calc(100% - 2px);
   left: 0;
   width: 100%;
-  height: clamp(92px, 16vh, 160px);
+  height: clamp(170px, 28vh, 270px);
   overflow: hidden;
   pointer-events: none;
 }
@@ -10913,21 +10919,27 @@ tr.empty-row td,
   will-change: transform;
 }
 
+.itacare-curtain__wave--foam {
+  fill: rgba(224, 247, 255, 0.62);
+  filter: drop-shadow(0 10px 22px rgba(56, 189, 248, 0.45));
+  animation: itacare-wave-slide-right calc(1.9s * var(--curtain-scale)) linear infinite;
+}
+
 .itacare-curtain__wave--back {
-  fill: rgba(56, 189, 248, 0.42);
-  filter: drop-shadow(0 6px 14px rgba(14, 165, 233, 0.32));
-  animation: itacare-wave-slide-left calc(2.2s * var(--curtain-scale)) linear infinite;
+  fill: rgba(56, 189, 248, 0.72);
+  filter: drop-shadow(0 8px 18px rgba(14, 165, 233, 0.42));
+  animation: itacare-wave-slide-left calc(1.55s * var(--curtain-scale)) linear infinite;
 }
 
 .itacare-curtain__wave--mid {
-  fill: rgba(14, 116, 144, 0.72);
-  animation: itacare-wave-slide-right calc(1.75s * var(--curtain-scale)) linear infinite;
+  fill: rgba(8, 145, 178, 0.86);
+  animation: itacare-wave-slide-right calc(1.25s * var(--curtain-scale)) linear infinite;
 }
 
 .itacare-curtain__wave--front {
   fill: #031728;
-  filter: drop-shadow(0 4px 0 rgba(224, 247, 255, 0.55));
-  animation: itacare-wave-slide-left calc(1.4s * var(--curtain-scale)) linear infinite;
+  filter: drop-shadow(0 6px 0 rgba(186, 230, 253, 0.8)) drop-shadow(0 14px 20px rgba(6, 182, 212, 0.5));
+  animation: itacare-wave-slide-left calc(1.05s * var(--curtain-scale)) linear infinite;
 }
 
 @keyframes itacare-curtain-logo-in {
@@ -10962,25 +10974,31 @@ tr.empty-row td,
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(0, calc(-100% - 170px), 0);
+    transform: translate3d(0, calc(-100% - 300px), 0);
   }
 }
 
 @keyframes itacare-wave-slide-left {
   0% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(-25%, 0, 0) scaleY(1.14);
   }
   100% {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(-50%, 0, 0) scaleY(1);
   }
 }
 
 @keyframes itacare-wave-slide-right {
   0% {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(-50%, 0, 0) scaleY(1.12);
+  }
+  50% {
+    transform: translate3d(-25%, 0, 0) scaleY(0.92);
   }
   100% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scaleY(1.12);
   }
 }
 
