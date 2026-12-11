@@ -278,9 +278,22 @@ export default function Cart() {
             <div className="grand"><dt>Total</dt><dd>{brl(Math.max(0, total + (fee ?? 0) - discount))}</dd></div>
           </dl>
 
+          {Math.round(total * 100) < 1000 && (
+            <p className="error small" role="status" style={{ textAlign: 'center', margin: '0 0 10px' }}>
+              Pedido mínimo de {brl(10)} em produtos (faltam {brl(Math.max(0, Math.round((10 - total) * 100) / 100))}).
+            </p>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn btn-gold btn-block" onClick={checkout} disabled={busy || !deliveryId || fee === null}>
-            {busy ? 'Enviando pedido...' : !user ? 'Entrar para finalizar' : fee === null ? 'Calcule o frete pra continuar' : 'Finalizar compra'}
+          <button className="btn btn-gold btn-block" onClick={checkout} disabled={busy || !deliveryId || fee === null || Math.round(total * 100) < 1000}>
+            {busy
+              ? 'Enviando pedido...'
+              : !user
+                ? 'Entrar para finalizar'
+                : Math.round(total * 100) < 1000
+                  ? `Pedido mínimo: ${brl(10)}`
+                  : fee === null
+                    ? 'Calcule o frete pra continuar'
+                    : 'Finalizar compra'}
           </button>
           <p className="muted small center-link">O pagamento acontece na próxima etapa, depois de confirmar o pedido.</p>
           <Link to="/produtos" className="link small center-link">Continuar comprando</Link>

@@ -47,6 +47,11 @@ export default function CartDrawer() {
           </div>
           <div className="cart-drawer-footer">
             <div className="cart-drawer-subtotal"><span>Subtotal</span><strong>{brl(total)}</strong></div>
+            {Math.round(total * 100) < 1000 && (
+              <p className="error small" style={{ textAlign: 'center', margin: '0 0 8px' }}>
+                Pedido mínimo de {brl(10)} em produtos (faltam {brl(Math.max(0, Math.round((10 - total) * 100) / 100))}).
+              </p>
+            )}
             <button type="button" className="btn btn-gold btn-block" onClick={goToCheckout}>Ir para pagamento</button>
           </div>
         </>

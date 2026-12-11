@@ -1754,6 +1754,11 @@ app.post(
     }
 
     const subtotal = resolvedItems.reduce((n, i) => n + i.price * i.qty, 0);
+    const MIN_ORDER_SUBTOTAL = 10;
+    if (round2(subtotal) < MIN_ORDER_SUBTOTAL) {
+      await rollbackStock();
+      return res.status(400).json({ message: `O pedido mínimo é de ${brl(MIN_ORDER_SUBTOTAL)} em produtos.` });
+    }
     // Regiões cotadas por CEP (ver docs/entrega-correios.md): com Melhor Envio configurado e um
     // CEP em mãos (o que veio da calculadora do carrinho, ou o do perfil como reserva), cota o
     // frete real na hora; sem isso (ou se a cotação falhar), cai pro valor fixo cadastrado em
