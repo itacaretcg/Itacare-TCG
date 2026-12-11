@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Itacaré TCG — Avaliação de Mercado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#09243b; --navy-2:#0e4a73; --navy-3:#127894;
+    --ink:#12283b; --muted:#52657a; --line:#dde6ef; --paper:#ffffff; --soft:#f4f8fc;
+    --blue:#0e4a73; --blue-2:#127894; --gold:#f59e0b; --gold-2:#fde68a; --orange:#ea8c15;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  @page{size:A4;margin:0}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-family:Manrope,system-ui,sans-serif;color:var(--ink);background:#e6eef5;font-size:10.5pt;line-height:1.6}
+  .page{width:210mm;min-height:297mm;margin:0 auto 8mm;background:var(--paper);position:relative;overflow:hidden;padding:18mm 17mm 22mm;page-break-after:always;break-after:page}
+  .page:last-child{page-break-after:auto;break-after:auto}
+  @media print{body{background:none}.page{margin:0;height:297mm}}
+  h1,h2,h3,.display{font-family:"Chakra Petch",sans-serif;letter-spacing:.01em}
+  h2{font-size:19pt;font-weight:700;color:var(--navy);margin-bottom:2mm;line-height:1.2}
+  h3{font-size:11.5pt;font-weight:600;color:var(--navy);margin:6mm 0 2.5mm}
+  p{margin-bottom:3mm}
+  .eyebrow{font-family:"Chakra Petch";font-weight:600;font-size:8.5pt;letter-spacing:.18em;text-transform:uppercase;color:var(--blue-2);margin-bottom:2mm;display:flex;align-items:center;gap:3mm}
+  .eyebrow::before{content:"";width:8mm;height:2px;background:linear-gradient(90deg,var(--blue-2),var(--gold))}
+  .lead{color:var(--muted);font-size:10.8pt;margin-bottom:6.5mm;max-width:158mm}
+  .foot{position:absolute;left:17mm;right:17mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#8a9cb0;border-top:1px solid var(--line);padding-top:3mm}
+  .foot b{font-family:"Chakra Petch";color:var(--navy);font-weight:600;letter-spacing:.06em}
+
+  /* ---------- CAPA ---------- */
+  .cover{background:radial-gradient(120% 80% at 88% 0%,#127894 0%,transparent 54%),radial-gradient(90% 60% at 0% 100%,#3a280d 0%,transparent 58%),linear-gradient(155deg,#071c2e 0%,#09243b 52%,#0c3b5e 100%);color:#fff;display:flex;flex-direction:column;padding:20mm 18mm}
+  .cover .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.038) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.038) 1px,transparent 1px);background-size:12mm 12mm;mask-image:linear-gradient(180deg,#000 0%,transparent 72%)}
+  .cover .top{display:flex;justify-content:space-between;align-items:center;position:relative}
+  .badge{font-family:"Chakra Petch";font-size:8pt;letter-spacing:.2em;text-transform:uppercase;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);padding:1.8mm 4mm;border-radius:99px;color:#d6eaf8}
+  .cover .logo{width:54mm;height:54mm;object-fit:contain;margin:26mm 0 12mm;position:relative;filter:drop-shadow(0 12px 28px rgba(245,158,11,.24))}
+  .cover h1{font-size:33pt;font-weight:700;line-height:1.06;position:relative}
+  .cover h1 span{background:linear-gradient(90deg,var(--gold-2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .cover .sub{color:#c0d8eb;font-size:11.8pt;margin-top:5mm;max-width:145mm;position:relative}
+  .hero-value{margin-top:auto;position:relative;display:grid;grid-template-columns:1.25fr 1fr;gap:5mm}
+  .hv{border:1px solid rgba(255,255,255,.15);background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border-radius:5mm;padding:6mm 7mm}
+  .hv .k{font-size:8pt;letter-spacing:.16em;text-transform:uppercase;color:#a5d3ec;font-family:"Chakra Petch"}
+  .hv .v{font-family:"Chakra Petch";font-size:26pt;font-weight:700;margin-top:1.5mm;line-height:1.1}
+  .hv .v.gold{color:var(--gold-2)}
+  .hv .n{font-size:8.5pt;color:#b2cde0;margin-top:1.5mm}
+  .cover .meta{position:relative;display:flex;gap:9mm;margin-top:8mm;font-size:8.5pt;color:#9ab9d1}
+  .cover .meta b{display:block;color:#eef7ff;font-weight:600;font-size:9.5pt}
+
+  /* ---------- COMPONENTES ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:3.5mm;margin:5mm 0 6.5mm}
+  .stat{background:var(--soft);border:1px solid var(--line);border-radius:4mm;padding:4.5mm 4mm}
+  .stat .v{font-family:"Chakra Petch";font-size:19pt;font-weight:700;color:var(--navy);line-height:1}
+  .stat .v small{font-size:10pt;color:var(--blue-2)}
+  .stat .l{font-size:8pt;color:var(--muted);margin-top:2mm;line-height:1.35}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:3.5mm}
+  .card{border:1px solid var(--line);border-radius:4mm;padding:4.2mm 4.8mm;background:#fff;box-shadow:0 1px 2px rgba(9,36,59,.04)}
+  .card .t{display:flex;align-items:center;gap:2.5mm;font-weight:700;color:var(--navy);font-size:9.8pt;margin-bottom:1.2mm}
+  .card .t svg{width:4.6mm;height:4.6mm;color:var(--blue-2);flex:none}
+  .card p{font-size:8.6pt;color:var(--muted);margin:0;line-height:1.48}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:8.8pt;border:1px solid var(--line);border-radius:4mm;overflow:hidden}
+  th{background:var(--navy);color:#dceef9;font-family:"Chakra Petch";font-weight:600;font-size:7.8pt;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:2.8mm 3.8mm}
+  td{padding:2.35mm 3.8mm;border-top:1px solid var(--line);vertical-align:top}
+  tr:nth-child(even) td{background:#f9fbfd}
+  td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tr.total td{background:#eaf4fb;font-weight:800;color:var(--navy);border-top:2px solid var(--navy)}
+  td .d{display:block;color:var(--muted);font-size:7.8pt;margin-top:.4mm}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:5mm 0 6mm}
+  .tier{border:1px solid var(--line);border-radius:5mm;padding:5.5mm 5mm;background:#fff;position:relative}
+  .tier.ref{border:1.5px solid var(--blue-2);box-shadow:0 8px 24px rgba(14,74,115,.14)}
+  .tier .pill{position:absolute;top:-3mm;left:5mm;background:linear-gradient(90deg,var(--blue),var(--blue-2));color:#fff;font-family:"Chakra Petch";font-size:7pt;letter-spacing:.14em;text-transform:uppercase;padding:1mm 3mm;border-radius:99px}
+  .tier .who{font-weight:700;color:var(--navy);font-size:10pt}
+  .tier .price{font-family:"Chakra Petch";font-size:17pt;font-weight:700;color:var(--navy);margin:2.5mm 0 1mm;line-height:1.1}
+  .tier.ref .price{color:var(--blue-2)}
+  .tier .rate{font-size:8pt;color:var(--muted)}
+  .tier ul{list-style:none;margin-top:3mm;font-size:8.3pt;color:var(--ink)}
+  .tier li{padding:1.3mm 0 1.3mm 4.5mm;position:relative;border-top:1px dashed var(--line)}
+  .tier li::before{content:"";position:absolute;left:0;top:3mm;width:1.8mm;height:1.8mm;border-radius:50%;background:var(--gold)}
+  .callout{display:flex;gap:4mm;align-items:flex-start;background:linear-gradient(120deg,#09243b,#0e4a73 60%,#127894);color:#e8f4fc;border-radius:5mm;padding:6mm 7mm;margin-top:5mm}
+  .callout .big{font-family:"Chakra Petch";font-size:24pt;font-weight:700;color:var(--gold-2);line-height:1;white-space:nowrap}
+  .callout p{margin:0;font-size:9.3pt;color:#cde4f5}
+  .callout b{color:#fff}
+  .note{font-size:8pt;color:var(--muted);background:var(--soft);border-left:3px solid var(--gold);padding:3mm 4mm;border-radius:0 3mm 3mm 0;margin-top:4.5mm}
+  .bar{height:2.2mm;border-radius:99px;background:var(--line);overflow:hidden;margin-top:1.2mm}
+  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--blue-2))}
+</style>
+</head>
+<body>
+
+<!-- ================= CAPA ================= -->
+<section class="page cover">
+  <div class="grid"></div>
+  <div class="top">
+    <span class="badge">Avaliação de mercado</span>
+    <span class="badge">Dezembro · 2026</span>
+  </div>
+  <img class="logo" src="../frontend/public/logo.png" alt="Itacaré TCG">
+  <h1>Quanto vale um marketplace<br>como a <span>Itacaré TCG</span>?</h1>
+  <p class="sub">Estimativa de quanto custaria contratar hoje, no mercado brasileiro e já com o uso de inteligência artificial, um marketplace multi-vendedor com o mesmo escopo, integrações e nível de acabamento.</p>
+
+  <div class="hero-value">
+    <div class="hv">
+      <div class="k">Valor de referência</div>
+      <div class="v gold">R$ 27 mil</div>
+      <div class="n">Profissional sênior trabalhando com IA · faixa de R$ 24 mil a R$ 30 mil</div>
+    </div>
+    <div class="hv">
+      <div class="k">Esforço equivalente</div>
+      <div class="v">≈ 570 h</div>
+      <div class="n">Cerca de 2,5 meses de trabalho intenso</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><b>itacaretcg.com.br</b>Marketplace em produção</div>
+    <div><b>Loja + multi-vendedor + leilões</b>Escopo avaliado</div>
+    <div><b>AlphaLabs</b>Desenvolvimento</div>
+  </div>
+</section>
+
+<!-- ================= 1. O PRODUTO ================= -->
+<section class="page">
+  <div class="eyebrow">01 · O produto</div>
+  <h2>Um marketplace completo para o mercado brasileiro de TCG</h2>
+  <p class="lead">A Itacaré TCG não é uma loja virtual genérica: é um marketplace multi-vendedor sob medida para cartas colecionáveis, com catálogo nacional, checkout integrado, cálculo automático de frete, leilões ao vivo e importação de lojas MYP Cards.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="v">50<small> mil</small></div><div class="l">linhas de código escritas sob medida</div></div>
+    <div class="stat"><div class="v">28</div><div class="l">páginas completas, todas responsivas</div></div>
+    <div class="stat"><div class="v">233</div><div class="l">funções de servidor (rotas de sistema)</div></div>
+    <div class="stat"><div class="v">374</div><div class="l">versões publicadas desde set/2026</div></div>
+  </div>
+
+  <h3>O que a plataforma entrega</h3>
+  <div class="cards">
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Catálogo nacional multi-TCG</div><p>Cartas avulsas, selados e sets completos em PT-BR, busca global instantânea e preço sugerido de mercado.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Marketplace multi-vendedor</div><p>Loja oficial e lojistas independentes com vitrine própria, estoque, saldo isolado e avaliação em 3 critérios.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Checkout, Pix e comissões</div><p>Mercado Pago (cartão), Pix EMV nativo, cupons promocionais, split/comissões e devolução automática de estoque.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>Leilões ao vivo em tempo real</div><p>Sala ao vivo via SSE, lances automáticos (proxy bidding), anti-sniping, spoilers de lote e arremate virando pedido.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete e retirada integrados</div><p>Cotação e emissão de etiquetas pelo Melhor Envio, rastreamento de entregas e retirada presencial configurável.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Importação de lojas MYP Cards</div><p>Leitura em tempo real da vitrine MYP do lojista com arquivamento prévio, edição em lote e publicação controlada.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel administrativo completo</div><p>Gestão de lojistas, pedidos, cupons, leilões, parceiros, auditoria, exclusão em cascata e analytics sem cookies.</p></div>
+    <div class="card"><div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Segurança, SEO e operação</div><p>Validação de CPF, auditoria de segurança, CSP/CORS, sitemap dinâmico, alertas WhatsApp/Telegram e LGPD.</p></div>
+  </div>
+
+  <div class="foot"><b>ITACARÉ TCG</b><span>Avaliação de mercado · Dez/2026</span><span>2</span></div>
+</section>
+
+<!-- ================= 2. ESFORÇO ================= -->
+<section class="page">
+  <div class="eyebrow">02 · Esforço de construção</div>
+  <h2>O que seria preciso para construir do zero</h2>
+  <p class="lead">Horas por módulo para um profissional sênior que já trabalha com inteligência artificial. A IA acelera muito a escrita do código; o tempo que sobra é o que ela não resolve sozinha: regras financeiras, integrações reais, testes e acabamento.</p>
+
+  <table>
+    <thead><tr><th>Módulo</th><th class="num" style="width:22mm">Horas</th><th style="width:36mm">Peso no projeto</th></tr></thead>
+    <tbody>
+      <tr><td>Catálogo multi-TCG, sets completos e busca global<span class="d">Páginas de jogo, coleção, ofertas, fichas de cartas e preço sugerido</span></td><td class="num">85 h</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+      <tr><td>Marketplace multi-vendedor e painel do lojista<span class="d">Vitrine própria, estoque, cadastro em lote, vendas, status e avaliações</span></td><td class="num">75 h</td><td><div class="bar"><i style="width:88%"></i></div></td></tr>
+      <tr><td>Checkout, Mercado Pago, Pix, cupons e saldo<span class="d">Split/comissões, webhooks, expiração automática e estorno de estoque</span></td><td class="num">70 h</td><td><div class="bar"><i style="width:82%"></i></div></td></tr>
+      <tr><td>Leilões em tempo real (SSE) e spoilers<span class="d">Proxy bidding, anti-sniping, sala ao vivo e conversão em pedido</span></td><td class="num">55 h</td><td><div class="bar"><i style="width:65%"></i></div></td></tr>
+      <tr><td>Painel administrativo completo<span class="d">Aprovações, pedidos, cupons, leilões, parceiros, auditoria e exclusão segura</span></td><td class="num">55 h</td><td><div class="bar"><i style="width:65%"></i></div></td></tr>
+      <tr><td>Planejamento, UX e identidade visual (28 páginas)<span class="d">Design responsivo celular/desktop, modais e acabamento editorial</span></td><td class="num">45 h</td><td><div class="bar"><i style="width:53%"></i></div></td></tr>
+      <tr><td>Frete Melhor Envio e retirada presencial<span class="d">Cotação automática, regras de entrega, rastreio e endereço de retirada</span></td><td class="num">35 h</td><td><div class="bar"><i style="width:41%"></i></div></td></tr>
+      <tr><td>Importação arquivada de loja MYP Cards<span class="d">Scan em tempo real (SSE), re-sync, edição em lote e publicação manual</span></td><td class="num">35 h</td><td><div class="bar"><i style="width:41%"></i></div></td></tr>
+      <tr><td>Testes, hospedagem, backups e documentação<span class="d">Deploy único no Render, validação real e guias para administração</span></td><td class="num">35 h</td><td><div class="bar"><i style="width:41%"></i></div></td></tr>
+      <tr><td>Contas, CPF, verificação de e-mail, wishlist e LGPD</td><td class="num">30 h</td><td><div class="bar"><i style="width:35%"></i></div></td></tr>
+      <tr><td>Segurança, auditoria, CSP/CORS e alertas WhatsApp/Telegram</td><td class="num">30 h</td><td><div class="bar"><i style="width:35%"></i></div></td></tr>
+      <tr><td>SEO técnico (Sitemap, Schema.org) e Analytics sem cookies</td><td class="num">20 h</td><td><div class="bar"><i style="width:24%"></i></div></td></tr>
+      <tr class="total"><td>Total estimado</td><td class="num">570 h</td><td>≈ 2,5 meses</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">Sem IA, o mesmo escopo levaria cerca de 1.600 horas. Os módulos que menos encolhem com IA são justamente os que mais protegem o negócio: fluxo financeiro (pagamentos/estoque/comissões), leilões em tempo real, integrações externas e segurança.</div>
+
+  <div class="foot"><b>ITACARÉ TCG</b><span>Avaliação de mercado · Dez/2026</span><span>3</span></div>
+</section>
+
+<!-- ================= 3. QUANTO CUSTA ================= -->
+<section class="page">
+  <div class="eyebrow">03 · Quanto custa no mercado</div>
+  <h2>O valor em reais</h2>
+  <p class="lead">Composição do custo com profissionais sêniores que trabalham com IA, nos valores realmente praticados no Brasil para projetos desse porte (dezembro de 2026).</p>
+
+  <table>
+    <thead><tr><th>Perfil</th><th class="num">Horas</th><th class="num">Valor/hora</th><th class="num">Subtotal</th></tr></thead>
+    <tbody>
+      <tr><td>Desenvolvedor full-stack sênior</td><td class="num">455 h</td><td class="num">R$ 48</td><td class="num">R$ 21.840</td></tr>
+      <tr><td>Designer de interface e experiência</td><td class="num">45 h</td><td class="num">R$ 45</td><td class="num">R$ 2.025</td></tr>
+      <tr><td>Infraestrutura e publicação</td><td class="num">25 h</td><td class="num">R$ 50</td><td class="num">R$ 1.250</td></tr>
+      <tr><td>Testes e qualidade</td><td class="num">45 h</td><td class="num">R$ 35</td><td class="num">R$ 1.575</td></tr>
+      <tr class="total"><td>Custo de reconstrução</td><td class="num">570 h</td><td class="num"></td><td class="num">R$ 26.690</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Comparando formas de contratação</h3>
+  <div class="tiers">
+    <div class="tier">
+      <div class="who">Freelancer com IA</div>
+      <div class="price">R$ 12–18 mil</div>
+      <div class="rate">R$ 20 a R$ 30 por hora</div>
+      <ul><li>3,5 a 5 meses de prazo</li><li>Qualidade varia muito</li><li>Regras financeiras e segurança ficam por conta do cliente</li></ul>
+    </div>
+    <div class="tier ref">
+      <span class="pill">Referência</span>
+      <div class="who">Profissional sênior com IA</div>
+      <div class="price">R$ 24–30 mil</div>
+      <div class="rate">R$ 40 a R$ 55 por hora</div>
+      <ul><li>Cerca de 2,5 meses de prazo</li><li>Design, integrações, testes e publicação inclusos</li><li>Nível equivalente ao atual</li></ul>
+    </div>
+    <div class="tier">
+      <div class="who">Agência / software house</div>
+      <div class="price">R$ 55–85 mil</div>
+      <div class="rate">R$ 95 a R$ 150 por hora</div>
+      <ul><li>2 a 3 meses de prazo</li><li>Equipe maior e mais processos</li><li>Margem comercial embutida</li></ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <div class="big">R$ 27 mil</div>
+    <p><b>É o valor de referência hoje</b>, já considerando o ganho de velocidade da IA. Uma contratação internacional equivalente (US$ 20 a 35 por hora) ficaria entre <b>US$ 11 mil e US$ 20 mil</b>.</p>
+  </div>
+
+  <div class="foot"><b>ITACARÉ TCG</b><span>Avaliação de mercado · Dez/2026</span><span>4</span></div>
+</section>
+
+<!-- ================= 4. ALÉM DO CÓDIGO ================= -->
+<section class="page">
+  <div class="eyebrow">04 · Onde está a diferença</div>
+  <h2>Com IA, qualquer um faz uma loja. O que muda é a qualidade.</h2>
+  <p class="lead">Ferramentas de IA geram em poucos dias algo com cara de e-commerce. O que separa um protótipo de um marketplace em que compradores e lojistas confiam dinheiro real é o que vem depois.</p>
+
+  <table>
+    <thead><tr><th style="width:34mm">Ponto</th><th>Gerado só com IA</th><th>Itacaré TCG</th></tr></thead>
+    <tbody>
+      <tr><td><b>Visual</b></td><td>Template genérico, igual a tantos outros</td><td>Identidade própria, editorial e responsiva em 28 páginas</td></tr>
+      <tr><td><b>Pagamentos</b></td><td>Fluxo frágil, estoque preso ou pedido duplicado</td><td>Mercado Pago + Pix EMV, webhooks reais e devolução automática de estoque</td></tr>
+      <tr><td><b>Leilões</b></td><td>Lances simultâneos causam conflito</td><td>Sala ao vivo SSE com proxy bidding, anti-sniping e arremate virando pedido</td></tr>
+      <tr><td><b>Integrações</b></td><td>Quebram em produção ou exigem trabalho manual</td><td>Melhor Envio, Cloudinary, Brevo e importação de loja MYP funcionando em produção</td></tr>
+      <tr><td><b>Segurança</b></td><td>Costuma ser esquecida</td><td>Auditoria de segurança aplicada, validação de CPF, CSP/CORS e alertas ativos</td></tr>
+      <tr><td><b>Validação</b></td><td>Nunca foi usado por ninguém</td><td>374 versões refinadas com lojistas e compradores reais usando</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Para manter e evoluir</h3>
+  <table>
+    <thead><tr><th>Referência de mercado</th><th class="num">Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Manutenção e evolução contínua<span class="d">Mercado pratica 15% a 25% do custo de construção por ano</span></td><td class="num">R$ 4,0 a 6,7 mil / ano</td></tr>
+      <tr><td>Equivalente mensal</td><td class="num">R$ 350 a 550 / mês</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Em resumo</h3>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-top:2mm">
+    <div class="stat"><div class="v">R$ 27<small> mil</small></div><div class="l">para reconstruir com profissional sênior e IA</div></div>
+    <div class="stat"><div class="v">~2,5<small> meses</small></div><div class="l">de espera que o negócio não precisa ter</div></div>
+    <div class="stat"><div class="v">0</div><div class="l">risco de projeto não entregue: já está no ar</div></div>
+  </div>
+
+  <div class="note"><b>Sobre esta avaliação.</b> Estimativa de custo de reconstrução, com base no escopo real da plataforma e em valores de contratação praticados no Brasil em dezembro de 2026. Não é um laudo contábil. Valores de revenda ou de participação societária dependem de receita, base de usuários e negociação.</div>
+
+  <div class="foot"><b>ITACARÉ TCG</b><span>Desenvolvido por AlphaLabs</span><span>5</span></div>
+</section>
+
+</body>
+</html>
