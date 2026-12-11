@@ -2252,12 +2252,16 @@ app.patch(
       } else if (target === 'entregue') {
         if (!group.postedAt) group.postedAt = now;
         if (!group.deliveredAt) group.deliveredAt = now;
+        const activeGroups = order.paymentGroups.filter((g) => g.status !== 'falhou');
         if (
           order.paymentGroups.length === 1 ||
-          order.paymentGroups.every((g) => Boolean(g.deliveredAt) && g.method === 'pix_direto')
+          (activeGroups.length > 0 && activeGroups.every((g) => Boolean(g.deliveredAt)))
         ) {
           order.status = 'entregue';
         } else {
+          if (order.status === 'cancelado' || order.status === 'pendente') {
+            order.status = 'confirmado';
+          }
           maybeShipOrder(order);
         }
       }
