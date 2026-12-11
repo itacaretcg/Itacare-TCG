@@ -1691,6 +1691,381 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
   text-align: center;
   margin-top: 14px; padding-top: 14px; border-top: 1px solid #f0f2f4;
 }
+.seller-tracking-input {
+  width: 200px;
+  max-width: 100%;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid #d5dfe9;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 0.82rem;
+  text-align: center;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.seller-tracking-input::placeholder {
+  color: #7b8ca0;
+}
+.seller-tracking-input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(11, 111, 214, 0.14);
+}
+/* ---------- Painel Premium de Avaliações da Loja (SellerDashboard) ---------- */
+.seller-reviews-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 24px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.16);
+  text-align: center;
+}
+.seller-reviews-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 180px;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0), #f59e0b, #0b6fd6, rgba(11, 111, 214, 0));
+}
+.srp-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.srp-kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  color: #b45309;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.srp-kicker svg {
+  width: 13px;
+  height: 13px;
+  color: #f59e0b;
+}
+.srp-title-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.srp-title-row h3 {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.srp-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  background: #eff6ff;
+  border: 1px solid rgba(11, 111, 214, 0.18);
+  color: #0b6fd6;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.srp-subtitle {
+  margin: 0;
+  max-width: 520px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.srp-score-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 18px;
+  margin: 0 auto 20px;
+  max-width: 720px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fffbeb 0%, #f8fafc 100%);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+.srp-score-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.srp-score-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.srp-score-number strong {
+  font-size: 2.2rem;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+.srp-score-number span {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.srp-criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.srp-criterion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.srp-criterion-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 158, 11, 0.35);
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.2);
+}
+.srp-criterion-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.srp-criterion-stars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.srp-criterion-stars strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.srp-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 12px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.srp-loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.srp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 20px;
+  margin: 0 auto;
+  max-width: 620px;
+  border-radius: 18px;
+  background: radial-gradient(circle at top, rgba(255, 247, 230, 0.85) 0%, #f8fafc 68%);
+  border: 1px dashed rgba(148, 163, 184, 0.42);
+}
+.srp-empty-badge {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.srp-empty-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0) 70%);
+}
+.srp-empty-icon {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -8px rgba(217, 119, 6, 0.55);
+}
+.srp-empty-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.srp-empty h4 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+.srp-empty p {
+  margin: 0;
+  max-width: 460px;
+  font-size: 0.87rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.srp-empty-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.srp-pillar-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.srp-pillar-pill svg {
+  width: 12px;
+  height: 12px;
+  color: #16a34a;
+}
+.srp-empty-cta {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.srp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.srp-review-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.srp-review-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(11, 111, 214, 0.22);
+  box-shadow: 0 12px 24px -14px rgba(15, 23, 42, 0.22);
+}
+.srp-review-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.srp-review-top strong {
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+.srp-review-date {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.srp-review-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.srp-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  color: #475569;
+}
+.srp-metric-chip strong {
+  color: var(--ink);
+}
+.srp-review-comment {
+  margin: 2px 0 0;
+  max-width: 560px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #334155;
+}
+.srp-pagination {
+  margin-top: 16px;
+}
+@media (max-width: 640px) {
+  .seller-reviews-panel {
+    padding: 22px 14px;
+    border-radius: 18px;
+  }
+  .srp-criteria-grid {
+    grid-template-columns: 1fr;
+  }
+  .srp-empty {
+    padding: 22px 14px;
+  }
+}
 .btn-outline-danger {
   background: #ffffff;
   color: #b91c1c;

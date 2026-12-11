@@ -597,11 +597,11 @@ function SalesPanel({
                             {!o.group.trackingCode && !o.group.melhorEnvioId && (
                               <input
                                 type="text"
+                                className="seller-tracking-input"
                                 placeholder="Cód. rastreio (opcional)"
                                 aria-label="Código de rastreio opcional"
                                 value={trackingDrafts[o.id] ?? ''}
                                 onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
-                                style={{ maxWidth: 180, padding: '5px 8px', fontSize: '0.82rem' }}
                               />
                             )}
                             <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
@@ -804,7 +804,7 @@ function SalesPanel({
 }
 
 /** Avaliações recebidas pela loja — exibe média, notas por critério e comentários dos compradores. */
-function SellerReviewsPanel({ seller }: { seller: Seller }) {
+function SellerReviewsPanel({ seller, onOpenSales }: { seller: Seller; onOpenSales: () => void }) {
   const [items, setItems] = useState<Review[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -824,54 +824,106 @@ function SellerReviewsPanel({ seller }: { seller: Seller }) {
       .finally(() => setLoading(false));
   }, [seller.id, page]);
 
-  return (
-    <div className="panel card">
-      <div className="panel-head">
-        <div>
-          <h3>Avaliações da loja ({total})</h3>
-          <p className="muted small">
-            {seller.ratingCount > 0
-              ? `Média geral: ${seller.ratingAvg.toFixed(1)} de 5 estrelas.`
-              : 'Quando um pedido for marcado como entregue, o comprador recebe uma notificação para avaliar sua loja.'}
-          </p>
-        </div>
-        {seller.ratingCount > 0 && <StarDisplay value={seller.ratingAvg} size={18} />}
-      </div>
+  const criteria = [
+    { label: 'Eficiência no envio', value: seller.shippingRatingAvg },
+    { label: 'Embalagem', value: seller.packagingRatingAvg },
+    { label: 'Exatidão do envio', value: seller.accuracyRatingAvg },
+  ];
 
-      {seller.detailedRatingCount > 0 && (
-        <div className="rating-breakdown" style={{ marginBottom: 14 }}>
-          <div><StarDisplay value={seller.shippingRatingAvg} size={14} /> Eficiência no envio</div>
-          <div><StarDisplay value={seller.packagingRatingAvg} size={14} /> Embalagem</div>
-          <div><StarDisplay value={seller.accuracyRatingAvg} size={14} /> Exatidão do envio</div>
+  return (
+    <section className="panel card seller-reviews-panel" aria-label="Avaliações da loja">
+      <header className="srp-head">
+        <span className="srp-kicker">
+          <StarIcon filled /> Reputação da loja
+        </span>
+        <div className="srp-title-row">
+          <h3>Avaliações da loja</h3>
+          <span className="srp-count">{total}</span>
+        </div>
+        <p className="srp-subtitle">
+          {seller.ratingCount > 0
+            ? `Baseado em ${seller.ratingCount} avaliaç${seller.ratingCount === 1 ? 'ão verificada' : 'ões verificadas'} de compradores.`
+            : 'Quando um pedido for marcado como entregue, o comprador recebe uma notificação para avaliar sua loja.'}
+        </p>
+      </header>
+
+      {seller.ratingCount > 0 && (
+        <div className="srp-score-banner">
+          <div className="srp-score-main">
+            <div className="srp-score-number">
+              <strong>{seller.ratingAvg.toFixed(1)}</strong>
+              <span>/ 5</span>
+            </div>
+            <StarDisplay value={seller.ratingAvg} size={18} />
+          </div>
+
+          {seller.detailedRatingCount > 0 && (
+            <div className="srp-criteria-grid">
+              {criteria.map((c) => (
+                <div key={c.label} className="srp-criterion-card">
+                  <span className="srp-criterion-label">{c.label}</span>
+                  <div className="srp-criterion-stars">
+                    <StarDisplay value={c.value} size={13} />
+                    <strong>{c.value.toFixed(1)}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {loading ? (
-        <p className="muted small">Carregando avaliações…</p>
+        <div className="srp-loading" role="status" aria-live="polite">
+          <span className="srp-loading-dot" aria-hidden="true" />
+          <span>Carregando avaliações…</span>
+        </div>
       ) : items.length === 0 ? (
-        <p className="empty">Nenhuma avaliação recebida ainda. Marque seus pedidos concluídos como entregues na aba Vendas para liberar a avaliação aos compradores.</p>
+        <div className="srp-empty">
+          <div className="srp-empty-badge" aria-hidden="true">
+            <span className="srp-empty-glow" />
+            <span className="srp-empty-icon"><StarIcon filled /></span>
+          </div>
+          <h4>Sua reputação começa na primeira entrega</h4>
+          <p>
+            Nenhuma avaliação recebida ainda. Marque seus pedidos concluídos como entregues na aba{' '}
+            <strong>Vendas</strong> para liberar a avaliação aos compradores.
+          </p>
+          <div className="srp-empty-pillars" aria-label="Critérios avaliados">
+            {criteria.map((c) => (
+              <span key={c.label} className="srp-pillar-pill">
+                <CheckIcon /> {c.label}
+              </span>
+            ))}
+          </div>
+          <button type="button" className="btn btn-blue btn-sm srp-empty-cta" onClick={onOpenSales}>
+            <BarChartIcon /> Ir para Vendas
+          </button>
+        </div>
       ) : (
         <>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="srp-list">
             {items.map((r) => (
-              <article key={r.id} className="review-card">
-                <div className="review-head">
+              <article key={r.id} className="srp-review-card">
+                <div className="srp-review-top">
                   <StarDisplay value={r.stars} size={14} />
                   <strong>{r.buyerName}</strong>
-                  <span className="muted small">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
+                  <span className="srp-review-date">{new Date(r.createdAt).toLocaleDateString('pt-BR')}</span>
                 </div>
                 {r.shippingStars && r.packagingStars && r.accuracyStars && (
-                  <p className="muted small" style={{ margin: '4px 0' }}>
-                    Envio: {r.shippingStars}/5 · Embalagem: {r.packagingStars}/5 · Exatidão: {r.accuracyStars}/5
-                  </p>
+                  <div className="srp-review-metrics">
+                    <span className="srp-metric-chip">Envio <strong>{r.shippingStars}/5</strong></span>
+                    <span className="srp-metric-chip">Embalagem <strong>{r.packagingStars}/5</strong></span>
+                    <span className="srp-metric-chip">Exatidão <strong>{r.accuracyStars}/5</strong></span>
+                  </div>
                 )}
-                {r.comment && <p className="review-comment">{r.comment}</p>}
+                {r.comment && <p className="srp-review-comment">&ldquo;{r.comment}&rdquo;</p>}
               </article>
             ))}
           </div>
 
           {pages > 1 && (
-            <div className="myp-pagination" style={{ marginTop: 12 }}>
+            <div className="myp-pagination srp-pagination">
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
@@ -893,7 +945,7 @@ function SellerReviewsPanel({ seller }: { seller: Seller }) {
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -1731,7 +1783,13 @@ export default function SellerDashboard() {
                 />
               </div>
             </div>
-            <SellerReviewsPanel seller={seller} />
+            <SellerReviewsPanel
+              seller={seller}
+              onOpenSales={() => {
+                setActiveTab('vendas');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           </div>
         </>
       )}
