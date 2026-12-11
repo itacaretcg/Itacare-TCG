@@ -91,7 +91,7 @@ Toda informação da plataforma — contas de compradores, lojistas, catálogo d
 
 ## 💻 Repositório de código — seu, no GitHub
 
-Todo o código-fonte da plataforma possui uma cópia automática e sempre atualizada no **GitHub**, numa conta própria sua (separada da conta da equipe técnica). A cada atualização publicada em produção, o espelho é sincronizado automaticamente em poucos minutos.
+Todo o código-fonte da plataforma possui uma cópia automática e sempre atualizada no **GitHub**, numa conta própria sua ([github.com/itacaretcg/Itacare-TCG](https://github.com/itacaretcg/Itacare-TCG), separada da conta da equipe técnica). A cada atualização publicada em produção, o espelho é sincronizado automaticamente em poucos minutos.
 
 **Esse repositório é só leitura do seu lado** — funciona como um espelho contínuo de segurança e propriedade. Alterações no código continuam sendo feitas pela equipe técnica responsável pelo desenvolvimento; qualquer commit feito direto no espelho não reflete na plataforma e é sobrescrito no próximo sincronismo.
 
