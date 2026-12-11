@@ -739,6 +739,7 @@ function SalesPanel({
           panelClassName="confirm-delivery-modal-panel"
         >
           {(() => {
+            const targetQty = cancelTarget.items.reduce((s, it) => s + it.qty, 0);
             const submitting = busyId === cancelTarget.id;
             return (
               <div className="cdm-wrap cdm-danger">
@@ -759,6 +760,12 @@ function SalesPanel({
                     <div className="cdm-summary-item">
                       <span className="cdm-summary-label">Comprador</span>
                       <strong className="cdm-summary-value">{cancelTarget.buyer?.name ?? '—'}</strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Itens</span>
+                      <strong className="cdm-summary-value">
+                        {targetQty} {targetQty === 1 ? 'unidade' : 'unidades'}
+                      </strong>
                     </div>
                     <div className="cdm-summary-item">
                       <span className="cdm-summary-label">Valor</span>
@@ -785,7 +792,7 @@ function SalesPanel({
                     </button>
                     <button
                       type="button"
-                      className="cdm-btn-confirm cdm-btn-danger"
+                      className="cdm-btn-confirm"
                       disabled={submitting}
                       onClick={confirmCancel}
                     >

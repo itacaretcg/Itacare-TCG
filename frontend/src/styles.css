@@ -2088,24 +2088,6 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .btn-outline-danger:active:not(:disabled) {
   transform: translateY(0);
 }
-.cdm-danger .cdm-hero {
-  background: linear-gradient(150deg, #fff5f5 0%, #fee2e2 100%);
-}
-.cdm-danger .cdm-hero-icon {
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  color: #ffffff;
-}
-.cdm-danger .cdm-kicker {
-  color: #b91c1c;
-}
-.cdm-btn-danger {
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.28);
-}
-.cdm-btn-danger:hover:not(:disabled) {
-  background: linear-gradient(135deg, #b91c1c, #991b1b);
-  box-shadow: 0 8px 22px rgba(185, 28, 28, 0.36);
-}
 .commission-progress { margin: 4px 0 16px; }
 .commission-progress-bar { height: 8px; border-radius: 999px; background: #eef1f4; overflow: hidden; margin-bottom: 6px; }
 .commission-progress-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--turq), var(--blue)); border-radius: 999px; transition: width 0.3s; }
@@ -10314,6 +10296,64 @@ tr.empty-row td,
 .cdm-btn-confirm:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* Variante danger do Confirm Delivery Modal — alto contraste, rubi editorial e 100% centralizado */
+.cdm-danger .cdm-hero {
+  background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 52%, #dc2626 100%);
+  color: #ffffff;
+}
+.cdm-danger .cdm-hero-glow {
+  background: radial-gradient(circle, rgba(252, 165, 165, 0.34) 0%, rgba(220, 38, 38, 0) 70%);
+}
+.cdm-danger .cdm-hero-icon {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -8px rgba(69, 10, 10, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.cdm-danger .cdm-kicker {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+.cdm-danger .cdm-title {
+  color: #ffffff;
+}
+.cdm-danger .cdm-lead {
+  color: rgba(255, 255, 255, 0.9);
+}
+.cdm-danger .cdm-summary {
+  background: linear-gradient(180deg, #fffafa, #fef2f2);
+  border: 1px solid rgba(220, 38, 38, 0.16);
+  text-align: center;
+}
+.cdm-danger .cdm-summary-item {
+  align-items: center;
+  text-align: center;
+}
+.cdm-danger .cdm-notice {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(255, 250, 236, 0.98), rgba(255, 243, 212, 0.88));
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.cdm-danger .cdm-actions {
+  justify-content: center;
+}
+.cdm-danger .cdm-btn-cancel {
+  border-radius: 9999px;
+}
+.cdm-danger .cdm-btn-confirm {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  box-shadow: 0 10px 22px -8px rgba(185, 28, 28, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.cdm-danger .cdm-btn-confirm:hover:not(:disabled) {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  box-shadow: 0 14px 26px -8px rgba(185, 28, 28, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 @media (max-width: 480px) {
