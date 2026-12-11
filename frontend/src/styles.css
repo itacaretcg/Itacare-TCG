@@ -1524,6 +1524,99 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
   gap: 8px;
   margin-bottom: 14px;
 }
+.seller-sales-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 16px;
+}
+.seller-sales-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  border: 1px solid #dbe2ea;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.seller-sales-filter-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: var(--blue);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+.seller-sales-filter-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.seller-sales-filter-btn:active {
+  transform: translateY(0);
+}
+.seller-sales-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.seller-sales-filter-btn.is-active {
+  background: linear-gradient(135deg, #0b6fd6, #0284c7);
+  border-color: #0b6fd6;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(11, 111, 214, 0.3);
+}
+.seller-sales-filter-btn.status-pendente.is-active {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  border-color: #d97706;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.3);
+}
+.seller-sales-filter-btn.status-a_caminho.is-active {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  border-color: #4f46e5;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.3);
+}
+.seller-sales-filter-btn.status-entregue.is-active {
+  background: linear-gradient(135deg, #15803d, #16a34a);
+  border-color: #15803d;
+  box-shadow: 0 3px 10px rgba(21, 128, 61, 0.3);
+}
+.seller-sales-filter-btn.status-cancelado.is-active {
+  background: linear-gradient(135deg, #b91c1c, #dc2626);
+  border-color: #b91c1c;
+  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.28);
+}
+.seller-sales-filter-btn.is-active .seller-sales-filter-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+.seller-sales-empty {
+  padding: 26px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.seller-sales-empty p {
+  margin: 0;
+}
+.seller-sales-empty .btn {
+  margin-top: 6px;
+}
 /* Sem isso, cada `.panel` empilhado ficava só com uma borda quase invisível (#eef1f4) direto
    em cima do fundo areia da página (--sand) — sem contraste nenhum, a seção inteira lia como
    texto solto flutuando, sem separação visual alguma entre "Logo", "Vendas", "Pix" etc. Dá o
@@ -9075,6 +9168,14 @@ tr.empty-row td,
   }
   .seller-sales-summary .myp-mini-stat {
     justify-content: center;
+  }
+  .seller-sales-filters {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .seller-sales-filter-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
   }
 
   .seller-order-card {

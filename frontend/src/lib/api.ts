@@ -1118,6 +1118,8 @@ export interface SellerOrdersResponse {
     paidSalesValue: number;
     pendingSalesValue: number;
     pendingActionCount: number;
+    totalOrders?: number;
+    byStatus?: Record<OrderStatus, number>;
   };
 }
 
@@ -1343,8 +1345,11 @@ export const api = {
   requestWithdrawal: (amount: number) =>
     request<WithdrawalRequest>('/sellers/me/withdrawals', { method: 'POST', body: JSON.stringify({ amount }) }),
   myWithdrawals: () => request<WithdrawalRequest[]>('/sellers/me/withdrawals'),
-  mySales: (page = 1, limit = 10) =>
-    request<SellerOrdersResponse>(`/sellers/me/orders?page=${page}&limit=${limit}`),
+  mySales: (page = 1, limit = 10, status?: OrderStatus | 'all') => {
+    const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (status && status !== 'all') qs.set('status', status);
+    return request<SellerOrdersResponse>(`/sellers/me/orders?${qs.toString()}`);
+  },
   confirmPixReceived: (orderId: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
   confirmPosted: (orderId: string, trackingCode?: string) =>

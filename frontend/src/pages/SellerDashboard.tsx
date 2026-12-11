@@ -18,6 +18,7 @@ import {
   type Condition,
   type Language,
   type MypArchiveSummary,
+  type OrderStatus,
   type PaymentStatus,
   type PixKeyType,
   type Product,
@@ -217,6 +218,15 @@ function CommissionPanel({ seller }: { seller: Seller }) {
 
 const PAYMENT_STATUS_LABEL_SELLER: Record<PaymentStatus, string> = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou' };
 
+const SALES_STATUS_FILTERS: { id: 'all' | OrderStatus; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'pendente', label: 'Pendentes' },
+  { id: 'confirmado', label: 'Confirmados' },
+  { id: 'a_caminho', label: 'A caminho' },
+  { id: 'entregue', label: 'Entregues' },
+  { id: 'cancelado', label: 'Cancelados' },
+];
+
 /** Uma venda precisa da atenção do vendedor em dois casos: Pix direto ainda não confirmado (não
  * tem webhook — só ele mesmo, olhando o extrato, sabe se caiu) ou etiqueta dos Correios pronta
  * mas ainda não levada na agência. Vira um selo "Precisa de ação" no card, sem mudar a ordem (mais
@@ -234,12 +244,16 @@ function needsSellerAction(o: SellerOrder) {
 function SalesPanel({
   data,
   loading,
+  statusFilter,
+  onStatusFilterChange,
   onPageChange,
   onChanged,
   onClose,
 }: {
   data: SellerOrdersResponse | null;
   loading: boolean;
+  statusFilter: 'all' | OrderStatus;
+  onStatusFilterChange: (next: 'all' | OrderStatus) => void;
   onPageChange: (page: number) => void;
   onChanged: () => void;
   onClose: () => void;
@@ -326,6 +340,7 @@ function SalesPanel({
   const list = data?.orders ?? [];
   const pagination = data?.pagination;
   const stats = data?.stats;
+  const activeFilterLabel = SALES_STATUS_FILTERS.find((f) => f.id === statusFilter)?.label ?? 'Todos';
 
   return (
     <div className="panel seller-my-products-panel">
@@ -353,8 +368,34 @@ function SalesPanel({
           Aguardando pagamento: <strong>{brl(stats?.pendingSalesValue ?? 0)}</strong>
         </span>
         <span className="myp-mini-stat">
-          Pedidos: <strong>{pagination?.total ?? 0}</strong>
+          {statusFilter === 'all' ? 'Pedidos' : `Pedidos (${activeFilterLabel})`}:{' '}
+          <strong>{pagination?.total ?? 0}</strong>
         </span>
+      </div>
+
+      <div className="seller-sales-filters" role="group" aria-label="Filtrar vendas por status">
+        {SALES_STATUS_FILTERS.map((f) => {
+          const isActive = statusFilter === f.id;
+          const count =
+            f.id === 'all'
+              ? (stats?.totalOrders ?? pagination?.total ?? 0)
+              : (stats?.byStatus?.[f.id] ?? 0);
+          return (
+            <button
+              key={f.id}
+              type="button"
+              className={`seller-sales-filter-btn status-${f.id}${isActive ? ' is-active' : ''}`}
+              aria-pressed={isActive}
+              disabled={loading && isActive}
+              onClick={() => {
+                if (!isActive) onStatusFilterChange(f.id);
+              }}
+            >
+              <span>{f.label}</span>
+              <span className="seller-sales-filter-count">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {error && <p className="error small center">{error}</p>}
@@ -362,9 +403,25 @@ function SalesPanel({
       {data === null || loading ? (
         <p className="empty">Carregando vendas...</p>
       ) : list.length === 0 ? (
-        <div className="empty" style={{ padding: '24px 12px' }}>
-          <p><strong>Nenhuma venda registrada ainda.</strong></p>
-          <p className="muted small">Quando alguém comprar da sua loja, os pedidos e confirmações de Pix aparecem aqui.</p>
+        <div className="empty seller-sales-empty">
+          {statusFilter === 'all' ? (
+            <>
+              <p><strong>Nenhuma venda registrada ainda.</strong></p>
+              <p className="muted small">Quando alguém comprar da sua loja, os pedidos e confirmações de Pix aparecem aqui.</p>
+            </>
+          ) : (
+            <>
+              <p><strong>Nenhuma venda com status &ldquo;{activeFilterLabel}&rdquo;.</strong></p>
+              <p className="muted small">Selecione outro status acima ou limpe o filtro para ver todas as vendas.</p>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => onStatusFilterChange('all')}
+              >
+                Ver todas as vendas
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -1284,6 +1341,7 @@ export default function SellerDashboard() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'anuncios' | 'vendas' | 'myp'>('dashboard');
   const [salesData, setSalesData] = useState<SellerOrdersResponse | null>(null);
   const [salesPage, setSalesPage] = useState(1);
+  const [salesStatusFilter, setSalesStatusFilter] = useState<'all' | OrderStatus>('all');
   const [salesLoading, setSalesLoading] = useState(false);
   const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
@@ -1324,10 +1382,10 @@ export default function SellerDashboard() {
     return filteredProducts.slice(start, start + PRODUCTS_PER_PAGE);
   }, [filteredProducts, safeProductsPage]);
 
-  const loadSales = (page = salesPage) => {
+  const loadSales = (page = salesPage, status = salesStatusFilter) => {
     setSalesLoading(true);
     api
-      .mySales(page, 10)
+      .mySales(page, 10, status)
       .then((res) => {
         setSalesData(res);
         setSalesPage(res.pagination.page);
@@ -1336,7 +1394,15 @@ export default function SellerDashboard() {
         setSalesData({
           orders: [],
           pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
-          stats: { validCount: 0, totalSalesValue: 0, paidSalesValue: 0, pendingSalesValue: 0, pendingActionCount: 0 },
+          stats: {
+            validCount: 0,
+            totalSalesValue: 0,
+            paidSalesValue: 0,
+            pendingSalesValue: 0,
+            pendingActionCount: 0,
+            totalOrders: 0,
+            byStatus: { pendente: 0, confirmado: 0, a_caminho: 0, entregue: 0, cancelado: 0 },
+          },
         }),
       )
       .finally(() => setSalesLoading(false));
@@ -1345,7 +1411,7 @@ export default function SellerDashboard() {
   const load = () => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
-    loadSales(salesPage);
+    loadSales(salesPage, salesStatusFilter);
     api.mypImportArchive({ limit: 1 }).then((r) => setMypSummary(r.summary)).catch(() => undefined);
   };
 
@@ -1400,7 +1466,7 @@ export default function SellerDashboard() {
   const paidSalesValue = salesStats?.paidSalesValue ?? 0;
   const pendingSalesValue = salesStats?.pendingSalesValue ?? 0;
   const pendingSalesActionCount = salesStats?.pendingActionCount ?? 0;
-  const salesCount = salesData?.pagination.total ?? 0;
+  const salesCount = salesStats?.totalOrders ?? salesData?.pagination.total ?? 0;
 
   return (
     <section className="section">
@@ -1719,8 +1785,14 @@ export default function SellerDashboard() {
           <SalesPanel
             data={salesData}
             loading={salesLoading}
+            statusFilter={salesStatusFilter}
+            onStatusFilterChange={(nextStatus) => {
+              setSalesStatusFilter(nextStatus);
+              setSalesPage(1);
+              loadSales(1, nextStatus);
+            }}
             onPageChange={(nextPage) => {
-              loadSales(nextPage);
+              loadSales(nextPage, salesStatusFilter);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onChanged={load}

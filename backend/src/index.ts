@@ -1955,19 +1955,32 @@ app.get(
     if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
     const page = clampInt(req.query.page, 1, 1, 10000);
     const limit = clampInt(req.query.limit, 10, 1, 50);
+    const VALID_ORDER_STATUSES = ['pendente', 'confirmado', 'a_caminho', 'entregue', 'cancelado'] as const;
+    type ValidOrderStatus = (typeof VALID_ORDER_STATUSES)[number];
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const statusFilter: ValidOrderStatus | null = (VALID_ORDER_STATUSES as readonly string[]).includes(rawStatus)
+      ? (rawStatus as ValidOrderStatus)
+      : null;
 
     const allMeta = await Order.find({ 'paymentGroups.seller': seller._id }, 'status paymentGroups').lean();
-    const total = allMeta.length;
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    const safePage = Math.min(page, totalPages);
 
     let validCount = 0;
     let totalSalesValue = 0;
     let paidSalesValue = 0;
     let pendingSalesValue = 0;
     let pendingActionCount = 0;
+    const byStatus: Record<ValidOrderStatus, number> = {
+      pendente: 0,
+      confirmado: 0,
+      a_caminho: 0,
+      entregue: 0,
+      cancelado: 0,
+    };
 
     for (const o of allMeta) {
+      if (o.status in byStatus) {
+        byStatus[o.status as ValidOrderStatus] += 1;
+      }
       const g = o.paymentGroups.find((pg) => String(pg.seller) === String(seller._id));
       if (!g) continue;
       const isCancelled = o.status === 'cancelado';
@@ -1982,7 +1995,14 @@ app.get(
       }
     }
 
-    const orders = await Order.find({ 'paymentGroups.seller': seller._id })
+    const total = statusFilter ? byStatus[statusFilter] : allMeta.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+
+    const orderQuery: Record<string, unknown> = { 'paymentGroups.seller': seller._id };
+    if (statusFilter) orderQuery.status = statusFilter;
+
+    const orders = await Order.find(orderQuery)
       .sort({ createdAt: -1 })
       .skip((safePage - 1) * limit)
       .limit(limit);
@@ -2053,7 +2073,15 @@ app.get(
         };
       }),
       pagination: { page: safePage, limit, total, totalPages },
-      stats: { validCount, totalSalesValue, paidSalesValue, pendingSalesValue, pendingActionCount },
+      stats: {
+        validCount,
+        totalSalesValue,
+        paidSalesValue,
+        pendingSalesValue,
+        pendingActionCount,
+        totalOrders: allMeta.length,
+        byStatus,
+      },
     });
   }),
 );
