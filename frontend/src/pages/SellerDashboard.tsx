@@ -405,9 +405,12 @@ function SalesPanel({
   const activeFilterLabel = SALES_STATUS_FILTERS.find((f) => f.id === statusFilter)?.label ?? 'Todos';
 
   return (
-    <div className="panel seller-my-products-panel">
+    <div className="panel seller-my-products-panel seller-sales-panel">
       <div className="panel-head centered seller-sales-head">
-        <h3>Vendas</h3>
+        <div className="seller-sales-title-wrap">
+          <span className="seller-sales-kicker">Gestão de pedidos</span>
+          <h3>Vendas</h3>
+        </div>
         <button
           type="button"
           className="btn btn-ghost btn-sm seller-panel-close"
@@ -420,19 +423,24 @@ function SalesPanel({
       </div>
 
       <div className="seller-sales-summary">
-        <span className="myp-mini-stat">
-          Total em vendas: <strong>{brl(stats?.totalSalesValue ?? 0)}</strong>
-        </span>
-        <span className="myp-mini-stat myp-mini-stat-ok">
-          Confirmado: <strong>{brl(stats?.paidSalesValue ?? 0)}</strong>
-        </span>
-        <span className="myp-mini-stat myp-mini-stat-accent">
-          Aguardando pagamento: <strong>{brl(stats?.pendingSalesValue ?? 0)}</strong>
-        </span>
-        <span className="myp-mini-stat">
-          {statusFilter === 'all' ? 'Pedidos' : `Pedidos (${activeFilterLabel})`}:{' '}
-          <strong>{pagination?.total ?? 0}</strong>
-        </span>
+        <div className="seller-kpi-card">
+          <span className="seller-kpi-label">Total em vendas</span>
+          <strong className="seller-kpi-value">{brl(stats?.totalSalesValue ?? 0)}</strong>
+        </div>
+        <div className="seller-kpi-card is-ok">
+          <span className="seller-kpi-label">Confirmado</span>
+          <strong className="seller-kpi-value">{brl(stats?.paidSalesValue ?? 0)}</strong>
+        </div>
+        <div className="seller-kpi-card is-accent">
+          <span className="seller-kpi-label">Aguardando pagamento</span>
+          <strong className="seller-kpi-value">{brl(stats?.pendingSalesValue ?? 0)}</strong>
+        </div>
+        <div className="seller-kpi-card is-count">
+          <span className="seller-kpi-label">
+            {statusFilter === 'all' ? 'Pedidos' : `Pedidos · ${activeFilterLabel}`}
+          </span>
+          <strong className="seller-kpi-value">{pagination?.total ?? 0}</strong>
+        </div>
       </div>
 
       <div className="seller-sales-filters" role="group" aria-label="Filtrar vendas por status">
@@ -463,7 +471,11 @@ function SalesPanel({
       {error && <p className="error small center">{error}</p>}
 
       {data === null || loading ? (
-        <p className="empty">Carregando vendas...</p>
+        <div className="seller-sales-skeleton-list" aria-busy="true" aria-label="Carregando vendas">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="seller-order-skeleton" />
+          ))}
+        </div>
       ) : list.length === 0 ? (
         <div className="empty seller-sales-empty">
           {statusFilter === 'all' ? (
@@ -494,12 +506,44 @@ function SalesPanel({
               const totalQty = o.items.reduce((s, it) => s + it.qty, 0);
               const isCancelConfirmed = o.status === 'cancelado' && Boolean(o.group.cancelConfirmedAt);
               const canConfirmPix = o.group.method === 'pix_direto' && o.group.status !== 'pago' && !isCancelConfirmed;
+              const isPaid = o.group.status === 'pago' && o.status !== 'cancelado';
+              const isDelivered = o.status === 'entregue' || Boolean(o.group.deliveredAt);
+              const canMarkPosted = isPaid && !o.group.postedAt && !isDelivered;
+              const canMarkDelivered = isPaid && !isDelivered;
+              const hasFooterActions =
+                canConfirmPix ||
+                Boolean(o.group.trackingCode) ||
+                Boolean(o.group.melhorEnvioId) ||
+                canMarkPosted ||
+                canMarkDelivered;
+
+              const addr = o.buyer?.address;
+              const addrLine1 = addr
+                ? [
+                    [addr.street?.trim(), addr.number?.trim()].filter(Boolean).join(', '),
+                    addr.complement?.trim(),
+                  ]
+                    .filter(Boolean)
+                    .join(' – ')
+                : '';
+              const cityState = addr
+                ? [addr.city?.trim(), addr.state?.trim()].filter(Boolean).join('/')
+                : '';
+              const addrLine2 = addr
+                ? [addr.neighborhood?.trim(), cityState, addr.zip?.trim()].filter(Boolean).join(' · ')
+                : '';
+
               return (
-                <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
+                <article
+                  key={o.id}
+                  className={`card seller-order-card status-${o.status}${action ? ' needs-action' : ''}`}
+                >
                   <div className="seller-order-head">
-                    <div>
-                      <strong>Pedido #{o.orderNumber}</strong>
-                      <span className="muted small"> · {new Date(o.createdAt).toLocaleDateString('pt-BR')}</span>
+                    <div className="seller-order-id-wrap">
+                      <span className="seller-order-code">Pedido #{o.orderNumber}</span>
+                      <span className="seller-order-date">
+                        {new Date(o.createdAt).toLocaleDateString('pt-BR')}
+                      </span>
                     </div>
                     <div className="seller-order-badges">
                       {action && <span className="pill pendente">Precisa de ação</span>}
@@ -508,21 +552,32 @@ function SalesPanel({
                   </div>
 
                   <div className="seller-order-grid">
-                    <div>
+                    <div className="seller-order-cell">
                       <span className="seller-order-label">Comprador</span>
-                      <p>{o.buyer?.name ?? '—'}</p>
+                      <p className="seller-order-primary">{o.buyer?.name ?? '—'}</p>
                       {o.buyer?.phone && <p className="muted small">{o.buyer.phone}</p>}
                     </div>
-                    <div className="seller-order-items-col">
+
+                    <div className="seller-order-cell seller-order-items-col">
                       <span className="seller-order-label">Itens a enviar ({totalQty})</span>
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm seller-items-toggle"
-                        aria-expanded={isExpanded}
-                        onClick={() => setExpandedIds((prev) => ({ ...prev, [o.id]: !prev[o.id] }))}
-                      >
-                        {isExpanded ? 'Ocultar produtos ▴' : `Ver produtos (${o.items.length}) ▾`}
-                      </button>
+                      <div className="seller-order-items-bar">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm seller-items-toggle"
+                          aria-expanded={isExpanded}
+                          onClick={() => setExpandedIds((prev) => ({ ...prev, [o.id]: !prev[o.id] }))}
+                        >
+                          {isExpanded ? 'Ocultar produtos ▴' : `Ver produtos (${o.items.length}) ▾`}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm seller-status-edit-btn"
+                          disabled={busyId === o.id}
+                          onClick={() => openStatusModal(o)}
+                        >
+                          <EditIcon /> Alterar status
+                        </button>
+                      </div>
                       {isExpanded && (
                         <div className="seller-order-items-list">
                           {o.items.map((item, idx) => (
@@ -552,117 +607,112 @@ function SalesPanel({
                         </div>
                       )}
                     </div>
-                    <div>
+
+                    <div className="seller-order-cell">
                       <span className="seller-order-label">Entrega</span>
-                      <p>{o.deliveryRegion}</p>
-                      {o.buyer?.address && (
-                        <p className="muted small">
-                          {o.buyer.address.street}, {o.buyer.address.number}
-                          {o.buyer.address.complement && ` – ${o.buyer.address.complement}`}<br />
-                          {o.buyer.address.neighborhood} · {o.buyer.address.city}/{o.buyer.address.state} · {o.buyer.address.zip}
+                      <p className="seller-order-primary">{o.deliveryRegion}</p>
+                      {(addrLine1 || addrLine2) && (
+                        <p className="muted small seller-order-addr">
+                          {addrLine1}
+                          {addrLine1 && addrLine2 && <br />}
+                          {addrLine2}
                         </p>
                       )}
                     </div>
-                    <div>
+
+                    <div className="seller-order-cell seller-order-pay-col">
                       <span className="seller-order-label">Pagamento</span>
-                      <p>{o.group.method === 'mercadopago' ? 'Mercado Pago' : 'Pix direto'} · {brl(o.group.amount)}</p>
-                      <span className={`pill ${o.group.status === 'pago' ? 'ativo' : o.group.status === 'falhou' ? 'inativo' : 'pendente'}`}>
-                        {PAYMENT_STATUS_LABEL_SELLER[o.group.status]}
-                      </span>
+                      <p className="seller-order-primary">
+                        {o.group.method === 'mercadopago' ? 'Mercado Pago' : 'Pix direto'} ·{' '}
+                        <strong className="seller-order-amount">{brl(o.group.amount)}</strong>
+                      </p>
+                      <div className="seller-order-pay-pills">
+                        <span className={`pill ${o.group.status === 'pago' ? 'ativo' : o.group.status === 'falhou' ? 'inativo' : 'pendente'}`}>
+                          {PAYMENT_STATUS_LABEL_SELLER[o.group.status]}
+                        </span>
+                        {isDelivered && (
+                          <span className="pill order-entregue seller-delivered-pill">
+                            ✓ Entregue{o.group.deliveredAt ? ` em ${new Date(o.group.deliveredAt).toLocaleDateString('pt-BR')}` : ''}
+                          </span>
+                        )}
+                        {o.group.postedAt && !isDelivered && (
+                          <span className="pill order-a_caminho seller-delivered-pill">
+                            Enviado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   {o.notes && <p className="seller-order-notes"><strong>Observação do comprador:</strong> {o.notes}</p>}
 
-                  {(() => {
-                    const isPaid = o.group.status === 'pago' && o.status !== 'cancelado';
-                    const isDelivered = o.status === 'entregue' || Boolean(o.group.deliveredAt);
-                    const canMarkPosted = isPaid && !o.group.postedAt && !isDelivered;
-                    const canMarkDelivered = isPaid && !isDelivered;
-                    return (
-                      <div className="seller-order-actions">
-                        {canConfirmPix && (
-                          <>
-                            {o.group.buyerMarkedPaidAt ? (
-                              <span className="pill order-entregue">Comprador avisou que pagou</span>
-                            ) : o.status === 'cancelado' ? (
-                              <span className="pill inativo">Cancelado · Pix não confirmado</span>
-                            ) : (
-                              <span className="pill pendente">Aguardando Pix · reservado (30 min)</span>
-                            )}
-                            <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
-                              {busyId === o.id
-                                ? 'Confirmando...'
-                                : o.status === 'cancelado'
-                                  ? 'Confirmar Pix e reativar pedido'
-                                  : 'Marcar Pix como recebido'}
-                            </button>
-                            {o.status === 'cancelado' && (
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger btn-sm"
-                                disabled={busyId === o.id}
-                                onClick={() => openCancelModal(o)}
-                              >
-                                Confirmar cancelamento
-                              </button>
-                            )}
-                          </>
-                        )}
-                        {o.group.trackingCode ? (
-                          <>
-                            <span className="muted small">Rastreio: {o.group.trackingCode}</span>
-                            {o.group.melhorEnvioId && (
-                              <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
-                                {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
-                              </button>
-                            )}
-                          </>
-                        ) : o.group.melhorEnvioId ? (
-                          <span className="muted small">Etiqueta processando...</span>
-                        ) : null}
-                        {o.group.postedAt && !isDelivered && (
-                          <span className="muted small">Enviado em {new Date(o.group.postedAt).toLocaleDateString('pt-BR')}</span>
-                        )}
-                        {canMarkPosted && (
-                          <>
-                            {!o.group.trackingCode && !o.group.melhorEnvioId && (
-                              <input
-                                type="text"
-                                className="seller-tracking-input"
-                                placeholder="Cód. rastreio (opcional)"
-                                aria-label="Código de rastreio opcional"
-                                value={trackingDrafts[o.id] ?? ''}
-                                onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
-                              />
-                            )}
-                            <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
-                              {busyId === o.id ? 'Marcando...' : o.group.trackingCode ? 'Marcar como postado' : 'Marcar como enviado'}
-                            </button>
-                          </>
-                        )}
-                        {canMarkDelivered && (
-                          <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => openDeliverModal(o)}>
-                            {busyId === o.id ? 'Salvando...' : 'Marcar como entregue'}
+                  {hasFooterActions && (
+                    <div className="seller-order-actions">
+                      {canConfirmPix && (
+                        <>
+                          {o.group.buyerMarkedPaidAt ? (
+                            <span className="pill order-entregue">Comprador avisou que pagou</span>
+                          ) : o.status === 'cancelado' ? (
+                            <span className="pill inativo">Cancelado · Pix não confirmado</span>
+                          ) : (
+                            <span className="pill pendente">Aguardando Pix · reservado (30 min)</span>
+                          )}
+                          <button type="button" className="btn btn-blue btn-sm" disabled={busyId === o.id} onClick={() => confirm(o.id)}>
+                            {busyId === o.id
+                              ? 'Confirmando...'
+                              : o.status === 'cancelado'
+                                ? 'Confirmar Pix e reativar pedido'
+                                : 'Marcar Pix como recebido'}
                           </button>
-                        )}
-                        {isDelivered && (
-                          <span className="pill order-entregue">
-                            ✓ Entregue{o.group.deliveredAt ? ` em ${new Date(o.group.deliveredAt).toLocaleDateString('pt-BR')}` : ''}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm seller-status-edit-btn"
-                          disabled={busyId === o.id}
-                          onClick={() => openStatusModal(o)}
-                        >
-                          <EditIcon /> Alterar status
+                          {o.status === 'cancelado' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm"
+                              disabled={busyId === o.id}
+                              onClick={() => openCancelModal(o)}
+                            >
+                              Confirmar cancelamento
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {o.group.trackingCode ? (
+                        <>
+                          <span className="muted small">Rastreio: {o.group.trackingCode}</span>
+                          {o.group.melhorEnvioId && (
+                            <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => downloadLabel(o.id)}>
+                              {busyId === o.id ? 'Abrindo...' : 'Baixar etiqueta'}
+                            </button>
+                          )}
+                        </>
+                      ) : o.group.melhorEnvioId ? (
+                        <span className="muted small">Etiqueta processando...</span>
+                      ) : null}
+                      {canMarkPosted && (
+                        <>
+                          {!o.group.trackingCode && !o.group.melhorEnvioId && (
+                            <input
+                              type="text"
+                              className="seller-tracking-input"
+                              placeholder="Cód. rastreio (opcional)"
+                              aria-label="Código de rastreio opcional"
+                              value={trackingDrafts[o.id] ?? ''}
+                              onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                            />
+                          )}
+                          <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => markPosted(o.id)}>
+                            {busyId === o.id ? 'Marcando...' : o.group.trackingCode ? 'Marcar como postado' : 'Marcar como enviado'}
+                          </button>
+                        </>
+                      )}
+                      {canMarkDelivered && (
+                        <button type="button" className="table-btn ok" disabled={busyId === o.id} onClick={() => openDeliverModal(o)}>
+                          {busyId === o.id ? 'Salvando...' : 'Marcar como entregue'}
                         </button>
-                      </div>
-                    );
-                  })()}
-                </div>
+                      )}
+                    </div>
+                  )}
+                </article>
               );
             })}
           </div>
