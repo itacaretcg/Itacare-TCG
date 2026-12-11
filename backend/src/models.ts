@@ -272,31 +272,6 @@ const orderPaymentGroupSchema = new Schema(
     shippedAt: { type: Date },
     postedAt: { type: Date },
     deliveredAt: { type: Date },
-    // Escrow independente por vendedor: quando o vendedor marca entregue, inicia a janela de
-    // 5 dias para o comprador confirmar ou abrir disputa antes da liberação automática.
-    sellerDeliveredAt: { type: Date },
-    buyerConfirmedAt: { type: Date },
-    disputedAt: { type: Date },
-    disputeReason: { type: String, default: '', trim: true, maxlength: 500 },
-    disputeResolvedAt: { type: Date },
-  },
-  { _id: false },
-);
-
-// Pagamento único no nível do pedido (Checkout Único via plataforma): 1 Pix dinâmico (30 min)
-// ou 1 Checkout Pro cobrindo todas as lojas do carrinho. Pedidos legados não possuem este campo.
-const orderPaymentSchema = new Schema(
-  {
-    gateway: { type: String, enum: ['mercadopago'], default: 'mercadopago' },
-    status: { type: String, enum: ['pendente', 'pago', 'cancelado', 'falhou'], default: 'pendente' },
-    externalReference: { type: String, default: '' },
-    preferenceId: { type: String, default: '' },
-    initPoint: { type: String, default: '' },
-    paymentId: { type: String, default: '' },
-    pixPaymentId: { type: String, default: '' },
-    pixQrCode: { type: String, default: '' },
-    pixExpiresAt: { type: Date },
-    paidAt: { type: Date },
   },
   { _id: false },
 );
@@ -324,23 +299,16 @@ const orderSchema = new Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'pendente' },
     notes: { type: String, default: '', maxlength: 300 },
     paymentGroups: { type: [orderPaymentGroupSchema], default: [] },
-    payment: { type: orderPaymentSchema },
     // Snapshot do cupom (por código, não ref) — excluir o cupom depois não mexe no histórico.
     couponCode: { type: String, default: '', trim: true, uppercase: true },
     couponDiscount: { type: Number, default: 0, min: 0 },
     // true = estoque já baixado na vitrine (pedidos antigos, vendas manuais, leilões e pedidos
     // já pagos). false = pedido online aguardando confirmação de pagamento sem travar a vitrine.
     stockDeducted: { type: Boolean, default: true },
-    expiresAt: { type: Date, index: true },
-    cancelledAt: { type: Date },
-    cancelledBy: { type: String, enum: ['', 'buyer', 'seller', 'admin', 'expired'], default: '' },
-    hiddenByBuyer: { type: Boolean, default: false },
-    hiddenBySellers: { type: [Schema.Types.ObjectId], ref: 'Seller', default: [] },
   },
   { timestamps: true, toJSON },
 );
 orderSchema.index({ buyer: 1, createdAt: -1 });
-orderSchema.index({ status: 1, expiresAt: 1 });
 orderSchema.index({ couponCode: 1, buyer: 1 }, { partialFilterExpression: { couponCode: { $gt: '' } } });
 orderSchema.index({ 'paymentGroups.seller': 1, createdAt: -1 });
 
@@ -510,7 +478,6 @@ const settingsSchema = new Schema(
       default: 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
       trim: true,
     },
-    minWithdrawalAmount: { type: Number, default: 20, min: 0 },
   },
   { timestamps: true },
 );

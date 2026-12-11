@@ -55,79 +55,20 @@ export function resolveSellerCommission(seller: {
   return { ...commissionTierForUnits(seller.feeUnitsSold), isCustom: false };
 }
 
-export const SELLER_DELIVERY_RELEASE_DAYS = 5;
-
-export function isGroupDisputed(group: { disputedAt?: Date | null; disputeResolvedAt?: Date | null }): boolean {
-  return Boolean(group.disputedAt && !group.disputeResolvedAt);
-}
-
-export interface ReleaseGroupDeps {
-  claimGroupRelease?: (orderId: unknown, sellerId: unknown) => Promise<boolean>;
-  findSeller?: (sellerId: unknown) => Promise<{
-    _id: unknown;
-    isOfficial?: boolean;
-    feeUnitsSold: number;
-    customCommissionRate?: number | null;
-  } | null>;
-  createLedgerEntry?: (entry: {
-    seller: unknown;
-    order: unknown;
-    product: unknown;
-    productName: string;
-    category: string;
-    qty: number;
-    grossAmount: number;
-    ratePercent: number;
-    commissionAmount: number;
-  }) => Promise<unknown>;
-  creditSellerBalance?: (sellerId: unknown, grossAmount: number, netReleased: number, feeUnits: number) => Promise<unknown>;
-}
-
 /**
- * Libera o saldo de UM grupo de pagamento, descontando a comissão apenas nos itens tarifados
- * (cartas avulsas = 0% de comissão) e gravando o extrato — com trava atômica no MongoDB
- * (`released: false -> true`) para impedir crédito duplicado em chamadas concorrentes.
+ * Libera o saldo de UM grupo de pagamento (produto lacrado/deck de vendedor comum), descontando
+ * a comissão e gravando o extrato — só quando as duas condições já aconteceram: o Mercado Pago
+ * confirmou o pagamento (group.status === 'pago') e o pedido foi marcado como entregue.
+ * Essas duas coisas podem acontecer em qualquer ordem (confirmação de pagamento pode demorar mais
+ * que a entrega, ou o contrário) — por isso isso é chamado tanto do webhook do Mercado Pago
+ * (payments.ts) quanto de PATCH /api/admin/orders/:id (index.ts), e `group.released` garante que
+ * só processa uma vez, não importa qual dos dois dispara primeiro.
  */
-export async function releasePaymentGroupCommission(
-  order: OrderDoc,
-  group: OrderDoc['paymentGroups'][number],
-  deps?: ReleaseGroupDeps,
-) {
+export async function releasePaymentGroupCommission(order: OrderDoc, group: OrderDoc['paymentGroups'][number]) {
   if (group.method !== 'mercadopago' || group.status !== 'pago' || group.released) return;
-
-  const claimGroupRelease =
-    deps?.claimGroupRelease ??
-    (async (orderId: unknown, sellerId: unknown) => {
-      const updated = await Order.findOneAndUpdate(
-        {
-          _id: orderId,
-          paymentGroups: { $elemMatch: { seller: sellerId, status: 'pago', released: false } },
-        },
-        { $set: { 'paymentGroups.$.released': true } },
-        { returnDocument: 'after' },
-      );
-      return Boolean(updated);
-    });
-
-  const claimed = await claimGroupRelease(order._id, group.seller);
-  if (!claimed) {
-    group.released = true;
-    return;
-  }
-
-  const findSeller = deps?.findSeller ?? ((id: unknown) => Seller.findById(id));
-  const createLedgerEntry = deps?.createLedgerEntry ?? ((entry) => CommissionLedgerEntry.create(entry as any));
-  const creditSellerBalance =
-    deps?.creditSellerBalance ??
-    ((sellerId: unknown, gross: number, net: number, units: number) =>
-      Seller.updateOne(
-        { _id: sellerId },
-        { $inc: { balancePending: -gross, balanceAvailable: net, feeUnitsSold: units } },
-      ));
-
-  const seller = await findSeller(group.seller);
+  const seller = await Seller.findById(group.seller);
   if (!seller || seller.isOfficial) {
-    group.released = true;
+    group.released = true; // loja oficial: dinheiro já é da própria plataforma, nada a liberar.
     return;
   }
 
@@ -143,7 +84,7 @@ export async function releasePaymentGroupCommission(
     const grossAmount = round2(it.price * it.qty);
     const commissionAmount = round2(grossAmount * rate);
     totalCommission = round2(totalCommission + commissionAmount);
-    await createLedgerEntry({
+    await CommissionLedgerEntry.create({
       seller: group.seller,
       order: order._id,
       product: it.product,
@@ -158,7 +99,10 @@ export async function releasePaymentGroupCommission(
 
   const feeUnits = feeItems.reduce((n, it) => n + it.qty, 0);
   const netReleased = round2(group.amount - totalCommission);
-  await creditSellerBalance(group.seller, group.amount, netReleased, feeUnits);
+  await Seller.updateOne(
+    { _id: group.seller },
+    { $inc: { balancePending: -group.amount, balanceAvailable: netReleased, feeUnitsSold: feeUnits } },
+  );
   group.released = true;
 }
 
@@ -190,81 +134,10 @@ export async function releaseDeliveredOrderGroups(order: OrderDoc) {
   await order.save();
 }
 
-export interface AutoReleaseDeps {
-  findCandidateOrders?: (cutoff: Date) => Promise<OrderDoc[]>;
-  releaseGroup?: (order: OrderDoc, group: OrderDoc['paymentGroups'][number]) => Promise<void>;
-  notifyAutoReleased?: (order: OrderDoc, group: OrderDoc['paymentGroups'][number]) => Promise<void>;
-}
-
-/**
- * Sentinela de Escrow (5 dias): quando o vendedor marcou a entrega (`sellerDeliveredAt`), se o
- * comprador não confirmou nem abriu disputa em 5 dias, libera o saldo daquele vendedor
- * automaticamente. Se todos os grupos do pedido foram liberados, avança o pedido para `entregue`.
- */
-export async function autoReleaseDeliveredGroups(
-  deps?: AutoReleaseDeps,
-): Promise<{ ordersChecked: number; groupsReleased: number }> {
-  const cutoff = new Date(Date.now() - SELLER_DELIVERY_RELEASE_DAYS * 24 * 60 * 60 * 1000);
-  const findCandidateOrders =
-    deps?.findCandidateOrders ??
-    ((cut: Date) =>
-      Order.find({
-        status: { $nin: ['cancelado'] },
-        paymentGroups: {
-          $elemMatch: {
-            method: 'mercadopago',
-            status: 'pago',
-            released: false,
-            sellerDeliveredAt: { $lte: cut },
-          },
-        },
-      }));
-  const releaseGroup = deps?.releaseGroup ?? ((o, g) => releasePaymentGroupCommission(o, g));
-
-  const orders = await findCandidateOrders(cutoff);
-  let groupsReleased = 0;
-
-  for (const order of orders) {
-    let touched = false;
-    for (const group of order.paymentGroups) {
-      if (group.method !== 'mercadopago' || group.status !== 'pago' || group.released) continue;
-      if (!group.sellerDeliveredAt || new Date(group.sellerDeliveredAt).getTime() > cutoff.getTime()) continue;
-      if (isGroupDisputed(group)) continue;
-
-      await releaseGroup(order, group);
-      groupsReleased += 1;
-      touched = true;
-
-      if (deps?.notifyAutoReleased) {
-        await deps.notifyAutoReleased(order, group);
-      } else {
-        const seller = await Seller.findById(group.seller, 'userId name').lean();
-        if (seller?.userId) {
-          await Notification.create({
-            user: seller.userId,
-            icon: '💸',
-            title: 'Saldo liberado para saque!',
-            body: `O prazo de ${SELLER_DELIVERY_RELEASE_DAYS} dias após a entrega do pedido #${String(order._id).slice(-6).toUpperCase()} venceu sem contestação. Seu saldo já está disponível para saque.`,
-            link: '/painel',
-          }).catch(() => undefined);
-        }
-      }
-    }
-
-    if (touched) {
-      if (order.status !== 'entregue' && order.paymentGroups.every((g) => g.released || g.method === 'pix_direto')) {
-        order.status = 'entregue';
-      }
-      await order.save();
-    }
-  }
-
-  return { ordersChecked: orders.length, groupsReleased };
-}
-
 // Rede de segurança: se o comprador nunca confirmar/o admin esquecer de marcar como entregue, o
 // vendedor não fica refém disso pra sempre — mesmo modelo da LigaSegura (libera sozinho depois de
-// um prazo). Só libera grupos cujo pagamento já foi confirmado e sem disputa aberta.
+// um prazo). Só libera grupos cujo pagamento já foi confirmado (nunca libera dinheiro que nunca
+// chegou) e nunca muda o status do pedido — só o saldo.
 const SAFETY_NET_DAYS = 15;
 
 export async function releaseOverdueOrders(): Promise<{ ordersChecked: number; groupsReleased: number }> {
@@ -278,7 +151,6 @@ export async function releaseOverdueOrders(): Promise<{ ordersChecked: number; g
   for (const order of orders) {
     for (const group of order.paymentGroups) {
       if (group.method !== 'mercadopago' || group.status !== 'pago' || group.released) continue;
-      if (isGroupDisputed(group)) continue;
       await releasePaymentGroupCommission(order, group);
       groupsReleased += 1;
     }
@@ -287,12 +159,18 @@ export async function releaseOverdueOrders(): Promise<{ ordersChecked: number; g
   return { ordersChecked: orders.length, groupsReleased };
 }
 
+// Rede de segurança da ENTREGA (diferente da de cima, que só cobre o saldo): se o comprador nunca
+// confirmar "recebi, sem problemas" depois que o vendedor postou, o pedido ficaria preso em
+// "a caminho" pra sempre — aqui ele vira "entregue" sozinho depois do mesmo prazo de
+// SAFETY_NET_DAYS contado da data de postagem real (`postedAt`, não da criação do pedido nem da
+// compra da etiqueta). Usa o `postedAt` mais recente entre os grupos; sem nenhum `postedAt`
+// (pedido que foi pra "a caminho" manualmente, ex. entrega local sem Correios), cai pra
+// `updatedAt` como aproximação.
 export async function autoConfirmOverdueDeliveries(): Promise<{ ordersConfirmed: number }> {
   const cutoff = Date.now() - SAFETY_NET_DAYS * 24 * 60 * 60 * 1000;
   const orders = await Order.find({ status: 'a_caminho' });
   let ordersConfirmed = 0;
   for (const order of orders) {
-    if (order.paymentGroups.some((g) => isGroupDisputed(g))) continue;
     const postedDates = order.paymentGroups.map((g) => g.postedAt?.getTime()).filter((t): t is number => !!t);
     const postedAt = postedDates.length ? Math.max(...postedDates) : order.updatedAt.getTime();
     if (postedAt > cutoff) continue;

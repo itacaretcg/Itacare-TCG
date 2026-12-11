@@ -310,32 +310,6 @@ function SalesPanel({
     }
   };
 
-  const cancelSellerOrder = async (orderId: string) => {
-    setBusyId(orderId);
-    setError('');
-    try {
-      await api.cancelOrder(orderId);
-      onChanged();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível cancelar o pedido.');
-    } finally {
-      setBusyId('');
-    }
-  };
-
-  const hideSellerOrder = async (orderId: string) => {
-    setBusyId(orderId);
-    setError('');
-    try {
-      await api.deleteOrder(orderId);
-      onChanged();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível remover o pedido da lista.');
-    } finally {
-      setBusyId('');
-    }
-  };
-
   const downloadLabel = async (orderId: string) => {
     setBusyId(orderId);
     setError('');
@@ -485,10 +459,7 @@ function SalesPanel({
                     const isDelivered = o.status === 'entregue' || Boolean(o.group.deliveredAt);
                     const canMarkPosted = isPaid && !o.group.postedAt && !isDelivered;
                     const canMarkDelivered = isPaid && !isDelivered;
-                    const canCancelPending = o.status === 'pendente' && o.group.status !== 'pago';
-                    const canHideCancelled = o.status === 'cancelado' && o.group.status !== 'pago';
-                    const hasOpenDispute = Boolean(o.group.disputedAt && !o.group.disputeResolvedAt);
-                    if (!canConfirmPix && !o.group.trackingCode && !o.group.melhorEnvioId && !isPaid && !canCancelPending && !canHideCancelled) return null;
+                    if (!canConfirmPix && !o.group.trackingCode && !o.group.melhorEnvioId && !isPaid) return null;
                     return (
                       <div className="seller-order-actions">
                         {canConfirmPix && (
@@ -506,29 +477,6 @@ function SalesPanel({
                                   : 'Marcar Pix como recebido'}
                             </button>
                           </>
-                        )}
-                        {canCancelPending && (
-                          <button type="button" className="table-btn danger" disabled={busyId === o.id} onClick={() => cancelSellerOrder(o.id)}>
-                            {busyId === o.id ? 'Cancelando...' : 'Cancelar pedido'}
-                          </button>
-                        )}
-                        {canHideCancelled && (
-                          <button type="button" className="table-btn" disabled={busyId === o.id} onClick={() => hideSellerOrder(o.id)}>
-                            {busyId === o.id ? 'Removendo...' : 'Excluir da lista'}
-                          </button>
-                        )}
-                        {isPaid && (
-                          hasOpenDispute ? (
-                            <span className="pill order-cancelado" title={o.group.disputeReason || 'Disputa aberta'}>
-                              Disputa aberta (suporte)
-                            </span>
-                          ) : o.group.released ? (
-                            <span className="pill order-entregue">Saldo liberado</span>
-                          ) : (
-                            <span className="pill pendente">
-                              {o.group.sellerDeliveredAt ? 'Em custódia · libera em até 5 dias' : 'Em custódia'}
-                            </span>
-                          )
                         )}
                         {o.group.trackingCode ? (
                           <>
