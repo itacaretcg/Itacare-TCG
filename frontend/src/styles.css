@@ -1687,8 +1687,49 @@ td:first-child { display: flex; align-items: center; gap: 10px; }
 .seller-order-label { display: block; font-size: 0.74rem; font-weight: 700; color: var(--muted); }
 .seller-order-notes { margin: 14px 0 0; padding: 10px 12px; background: #fbfdff; border-radius: 10px; font-size: 0.85rem; }
 .seller-order-actions {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  text-align: center;
   margin-top: 14px; padding-top: 14px; border-top: 1px solid #f0f2f4;
+}
+.btn-outline-danger {
+  background: #ffffff;
+  color: #b91c1c;
+  border: 1.5px solid rgba(185, 28, 28, 0.32);
+  border-radius: 9999px;
+  font-weight: 700;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.btn-outline-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(185, 28, 28, 0.16);
+}
+.btn-outline-danger:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: 2px;
+}
+.btn-outline-danger:active:not(:disabled) {
+  transform: translateY(0);
+}
+.cdm-danger .cdm-hero {
+  background: linear-gradient(150deg, #fff5f5 0%, #fee2e2 100%);
+}
+.cdm-danger .cdm-hero-icon {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #ffffff;
+}
+.cdm-danger .cdm-kicker {
+  color: #b91c1c;
+}
+.cdm-btn-danger {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.28);
+}
+.cdm-btn-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  box-shadow: 0 8px 22px rgba(185, 28, 28, 0.36);
 }
 .commission-progress { margin: 4px 0 16px; }
 .commission-progress-bar { height: 8px; border-radius: 999px; background: #eef1f4; overflow: hidden; margin-bottom: 6px; }

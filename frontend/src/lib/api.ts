@@ -1106,6 +1106,7 @@ export interface SellerOrder {
     melhorEnvioId: string | null;
     postedAt: string | null;
     deliveredAt: string | null;
+    cancelConfirmedAt?: string | null;
   };
 }
 
@@ -1352,6 +1353,8 @@ export const api = {
   },
   confirmPixReceived: (orderId: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
+  confirmSellerCancel: (orderId: string) =>
+    request<{ ok: true }>(`/orders/${orderId}/payment-groups/confirm-cancel`, { method: 'PATCH' }),
   confirmPosted: (orderId: string, trackingCode?: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/posted`, {
       method: 'PATCH',

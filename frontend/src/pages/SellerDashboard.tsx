@@ -264,6 +264,8 @@ function SalesPanel({
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
   const [deliverTarget, setDeliverTarget] = useState<SellerOrder | null>(null);
   const [deliverError, setDeliverError] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<SellerOrder | null>(null);
+  const [cancelError, setCancelError] = useState('');
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
@@ -319,6 +321,33 @@ function SalesPanel({
       onChanged();
     } catch (err) {
       setDeliverError(err instanceof ApiError ? err.message : 'Não foi possível marcar como entregue.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const openCancelModal = (order: SellerOrder) => {
+    setCancelError('');
+    setCancelTarget(order);
+  };
+
+  const closeCancelModal = () => {
+    if (cancelTarget && busyId === cancelTarget.id) return;
+    setCancelTarget(null);
+    setCancelError('');
+  };
+
+  const confirmCancel = async () => {
+    if (!cancelTarget) return;
+    const orderId = cancelTarget.id;
+    setBusyId(orderId);
+    setCancelError('');
+    try {
+      await api.confirmSellerCancel(orderId);
+      setCancelTarget(null);
+      onChanged();
+    } catch (err) {
+      setCancelError(err instanceof ApiError ? err.message : 'Não foi possível confirmar o cancelamento.');
     } finally {
       setBusyId('');
     }
@@ -430,7 +459,8 @@ function SalesPanel({
               const action = needsSellerAction(o);
               const isExpanded = Boolean(expandedIds[o.id]);
               const totalQty = o.items.reduce((s, it) => s + it.qty, 0);
-              const canConfirmPix = o.group.method === 'pix_direto' && o.group.status !== 'pago';
+              const isCancelConfirmed = o.status === 'cancelado' && Boolean(o.group.cancelConfirmedAt);
+              const canConfirmPix = o.group.method === 'pix_direto' && o.group.status !== 'pago' && !isCancelConfirmed;
               return (
                 <div key={o.id} className={`card seller-order-card${action ? ' needs-action' : ''}`}>
                   <div className="seller-order-head">
@@ -523,6 +553,8 @@ function SalesPanel({
                           <>
                             {o.group.buyerMarkedPaidAt ? (
                               <span className="pill order-entregue">Comprador avisou que pagou</span>
+                            ) : o.status === 'cancelado' ? (
+                              <span className="pill inativo">Cancelado · Pix não confirmado</span>
                             ) : (
                               <span className="pill pendente">Aguardando Pix · reservado (30 min)</span>
                             )}
@@ -533,6 +565,16 @@ function SalesPanel({
                                   ? 'Confirmar Pix e reativar pedido'
                                   : 'Marcar Pix como recebido'}
                             </button>
+                            {o.status === 'cancelado' && (
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger btn-sm"
+                                disabled={busyId === o.id}
+                                onClick={() => openCancelModal(o)}
+                              >
+                                Confirmar cancelamento
+                              </button>
+                            )}
                           </>
                         )}
                         {o.group.trackingCode ? (
@@ -680,6 +722,75 @@ function SalesPanel({
                     >
                       <CheckIcon />
                       <span>{submitting ? 'Confirmando...' : 'Confirmar entrega'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
+
+      {cancelTarget && (
+        <Modal
+          labelledBy="confirm-cancel-sale-title"
+          onClose={closeCancelModal}
+          overlayClassName="review-modal-overlay"
+          panelClassName="confirm-delivery-modal-panel"
+        >
+          {(() => {
+            const submitting = busyId === cancelTarget.id;
+            return (
+              <div className="cdm-wrap cdm-danger">
+                <header className="cdm-hero">
+                  <span className="cdm-hero-glow" aria-hidden="true" />
+                  <div className="cdm-hero-icon-wrap" aria-hidden="true">
+                    <span className="cdm-hero-icon"><CloseIcon /></span>
+                  </div>
+                  <span className="cdm-kicker">Pedido #{cancelTarget.orderNumber}</span>
+                  <h2 id="confirm-cancel-sale-title" className="cdm-title">Confirmar cancelamento definitivo?</h2>
+                  <p className="cdm-lead">
+                    Confirme que o Pix não foi recebido e que este pedido está encerrado.
+                  </p>
+                </header>
+
+                <div className="cdm-body">
+                  <div className="cdm-summary">
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Comprador</span>
+                      <strong className="cdm-summary-value">{cancelTarget.buyer?.name ?? '—'}</strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Valor</span>
+                      <strong className="cdm-summary-value">{brl(cancelTarget.group.amount)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="cdm-notice">
+                    <p>
+                      Após confirmar, o botão <strong>Confirmar Pix e reativar pedido</strong> será removido definitivamente deste pedido.
+                    </p>
+                  </div>
+
+                  {cancelError && <p className="error small center cdm-error">{cancelError}</p>}
+
+                  <div className="cdm-actions">
+                    <button
+                      type="button"
+                      className="cdm-btn-cancel"
+                      disabled={submitting}
+                      onClick={closeCancelModal}
+                    >
+                      Voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="cdm-btn-confirm cdm-btn-danger"
+                      disabled={submitting}
+                      onClick={confirmCancel}
+                    >
+                      <CloseIcon />
+                      <span>{submitting ? 'Confirmando...' : 'Confirmar cancelamento'}</span>
                     </button>
                   </div>
                 </div>

@@ -254,6 +254,9 @@ const orderPaymentGroupSchema = new Schema(
     // vendedor pode, ver PATCH .../payment-groups/paid), só avisa e dá ao comprador um estado de
     // "aguardando" em vez de ficar travado sem nada pra fazer na tela do pedido.
     buyerMarkedPaidAt: { type: Date },
+    // Quando um pedido Pix direto é cancelado, o lojista pode confirmar que o cancelamento é definitivo
+    // (sem Pix recebido), ocultando de vez o botão "Confirmar Pix e reativar pedido".
+    cancelConfirmedAt: { type: Date },
     // Marca se a comissão/saldo desse grupo já foi processada (ver commission.ts) — evita creditar
     // duas vezes quando a confirmação do Mercado Pago e o "marcar como entregue" chegam em ordens
     // diferentes (qualquer um dos dois pode acontecer primeiro).

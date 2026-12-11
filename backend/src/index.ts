@@ -2069,6 +2069,7 @@ app.get(
             melhorEnvioId: group.melhorEnvioId || null,
             postedAt: group.postedAt ?? null,
             deliveredAt: group.deliveredAt ?? null,
+            cancelConfirmedAt: group.cancelConfirmedAt ?? null,
           },
         };
       }),
@@ -2106,6 +2107,9 @@ app.patch(
     if (group.status === 'pago') return res.status(400).json({ message: 'Esse pagamento já foi confirmado' });
 
     const wasCancelled = order.status === 'cancelado';
+    if (wasCancelled && group.cancelConfirmedAt) {
+      return res.status(400).json({ message: 'O cancelamento deste pedido já foi confirmado e não pode mais ser reativado' });
+    }
     if (!wasCancelled && group.status !== 'pendente') {
       return res.status(400).json({ message: 'Esse pagamento já não está mais pendente' });
     }
@@ -2142,6 +2146,35 @@ app.patch(
         body: `${seller.name} confirmou o recebimento do Pix — pedido #${String(order._id).slice(-6).toUpperCase()}`,
         link: `/pedido/${order._id}`,
       });
+    }
+    res.json({ ok: true });
+  }),
+);
+
+// Vendedor confirma que o pedido cancelado realmente não teve Pix recebido — oculta definitivamente
+// a opção de "Confirmar Pix e reativar pedido" na aba Vendas.
+app.patch(
+  '/api/orders/:id/payment-groups/confirm-cancel',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+    if (group.method !== 'pix_direto') {
+      return res.status(400).json({ message: 'Ação disponível apenas para pedidos via Pix direto' });
+    }
+    if (order.status !== 'cancelado' || group.status === 'pago') {
+      return res.status(400).json({ message: 'Apenas pedidos cancelados sem pagamento podem ter o cancelamento confirmado' });
+    }
+    if (!group.cancelConfirmedAt) {
+      group.cancelConfirmedAt = new Date();
+      if (group.status !== 'falhou') group.status = 'falhou';
+      await order.save();
     }
     res.json({ ok: true });
   }),
