@@ -1466,6 +1466,14 @@ const DIRECT_PIX_ABANDON_DEADLINE_MS = 30 * 60 * 1000;
 
 /** Cancela um pedido não pago: devolve estoque (somente se já havia sido baixado) e avisa o comprador. */
 async function cancelUnpaidOrder(order: OrderDoc, deadlineLabel: string) {
+  // Guarda de integridade: nunca cancelar automaticamente pedido que já saiu de pendente
+  // ou que possua qualquer grupo pago, enviado ou entregue.
+  if (
+    order.status !== 'pendente' ||
+    order.paymentGroups.some((g) => g.status === 'pago' || Boolean(g.postedAt) || Boolean(g.deliveredAt))
+  ) {
+    return;
+  }
   await restoreOrderStockIfDeducted(order);
   order.status = 'cancelado';
   for (const g of order.paymentGroups) if (g.status === 'pendente') g.status = 'falhou';
@@ -2180,6 +2188,86 @@ app.patch(
   }),
 );
 
+// Correção manual de status pelo lojista — permite corrigir pedidos marcados como entregue antes
+// da hora ou reativar/concluir pedidos cancelados por timeout que foram pagos e entregues.
+app.patch(
+  '/api/orders/:id/seller-status',
+  requireAuth,
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const seller = await ownSeller(req);
+    if (!seller) return res.status(400).json({ message: 'Cadastre sua loja antes' });
+
+    const ALLOWED_SELLER_STATUSES = ['confirmado', 'a_caminho', 'entregue', 'cancelado'] as const;
+    type TargetSellerStatus = (typeof ALLOWED_SELLER_STATUSES)[number];
+    const nextStatus = typeof req.body?.status === 'string' ? req.body.status.trim() : '';
+    if (!(ALLOWED_SELLER_STATUSES as readonly string[]).includes(nextStatus)) {
+      return res.status(400).json({ message: 'Status inválido' });
+    }
+    const target = nextStatus as TargetSellerStatus;
+
+    const order = await Order.findById(id);
+    if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
+    const group = order.paymentGroups.find((g) => String(g.seller) === String(seller._id));
+    if (!group) return res.status(404).json({ message: 'Pedido não encontrado' });
+
+    if (group.method === 'mercadopago' && group.released && target !== 'entregue') {
+      return res.status(400).json({
+        message: 'O saldo Mercado Pago deste pedido já foi liberado. Peça ao administrador para ajustar.',
+      });
+    }
+
+    const now = new Date();
+    const wasCancelled = order.status === 'cancelado';
+
+    if (target === 'cancelado') {
+      if (order.status !== 'cancelado') {
+        await restoreOrderStockIfDeducted(order);
+      }
+      group.status = 'falhou';
+      group.postedAt = undefined;
+      group.deliveredAt = undefined;
+      group.cancelConfirmedAt = now;
+      if (order.paymentGroups.length === 1 || order.paymentGroups.every((g) => g.status === 'falhou')) {
+        order.status = 'cancelado';
+      }
+    } else {
+      if (wasCancelled) {
+        order.stockDeducted = false;
+        await deductOrderStockIfNeeded(order).catch(() => undefined);
+      }
+      group.status = 'pago';
+      if (!group.paidAt) group.paidAt = now;
+      group.cancelConfirmedAt = undefined;
+
+      if (target === 'confirmado') {
+        group.postedAt = undefined;
+        group.deliveredAt = undefined;
+        order.status = 'confirmado';
+      } else if (target === 'a_caminho') {
+        if (!group.postedAt) group.postedAt = now;
+        group.deliveredAt = undefined;
+        order.status = 'a_caminho';
+      } else if (target === 'entregue') {
+        if (!group.postedAt) group.postedAt = now;
+        if (!group.deliveredAt) group.deliveredAt = now;
+        if (
+          order.paymentGroups.length === 1 ||
+          order.paymentGroups.every((g) => Boolean(g.deliveredAt) && g.method === 'pix_direto')
+        ) {
+          order.status = 'entregue';
+        } else {
+          maybeShipOrder(order);
+        }
+      }
+    }
+
+    await order.save();
+    res.json({ ok: true, status: order.status });
+  }),
+);
+
 // Vendedor marca seu envio como postado/a caminho — funciona tanto com etiqueta do Melhor Envio
 // quanto em envios próprios (carta registrada, entrega local, retirada etc., com rastreio opcional).
 app.patch(
@@ -2356,8 +2444,9 @@ app.patch(
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: 'Pedido não encontrado' });
     if (String(order.buyer) !== String(req.currentUser!._id)) return res.status(404).json({ message: 'Pedido não encontrado' });
-    if (order.status !== 'confirmado' && order.status !== 'a_caminho') {
-      return res.status(400).json({ message: 'Esse pedido ainda não está pronto para ser confirmado como entregue' });
+    const hasShippedOrDelivered = order.status === 'a_caminho' || order.paymentGroups.some((g) => Boolean(g.postedAt || g.deliveredAt));
+    if (!hasShippedOrDelivered || order.status === 'cancelado' || order.status === 'entregue' || order.status === 'pendente') {
+      return res.status(400).json({ message: 'Aguarde o vendedor marcar o pedido como enviado para confirmar o recebimento' });
     }
     order.status = 'entregue';
     await releaseDeliveredOrderGroups(order);

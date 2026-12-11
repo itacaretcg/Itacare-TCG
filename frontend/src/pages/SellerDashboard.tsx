@@ -266,6 +266,9 @@ function SalesPanel({
   const [deliverError, setDeliverError] = useState('');
   const [cancelTarget, setCancelTarget] = useState<SellerOrder | null>(null);
   const [cancelError, setCancelError] = useState('');
+  const [statusTarget, setStatusTarget] = useState<SellerOrder | null>(null);
+  const [statusChoice, setStatusChoice] = useState<'confirmado' | 'a_caminho' | 'entregue' | 'cancelado'>('confirmado');
+  const [statusError, setStatusError] = useState('');
 
   const confirm = async (orderId: string) => {
     setBusyId(orderId);
@@ -348,6 +351,36 @@ function SalesPanel({
       onChanged();
     } catch (err) {
       setCancelError(err instanceof ApiError ? err.message : 'Não foi possível confirmar o cancelamento.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const openStatusModal = (order: SellerOrder) => {
+    setStatusError('');
+    setStatusTarget(order);
+    const initial: 'confirmado' | 'a_caminho' | 'entregue' | 'cancelado' =
+      order.status === 'pendente' ? 'confirmado' : order.status;
+    setStatusChoice(initial);
+  };
+
+  const closeStatusModal = () => {
+    if (statusTarget && busyId === statusTarget.id) return;
+    setStatusTarget(null);
+    setStatusError('');
+  };
+
+  const saveSellerStatus = async () => {
+    if (!statusTarget) return;
+    const orderId = statusTarget.id;
+    setBusyId(orderId);
+    setStatusError('');
+    try {
+      await api.updateSellerOrderStatus(orderId, statusChoice);
+      setStatusTarget(null);
+      onChanged();
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.message : 'Não foi possível alterar o status do pedido.');
     } finally {
       setBusyId('');
     }
@@ -546,7 +579,6 @@ function SalesPanel({
                     const isDelivered = o.status === 'entregue' || Boolean(o.group.deliveredAt);
                     const canMarkPosted = isPaid && !o.group.postedAt && !isDelivered;
                     const canMarkDelivered = isPaid && !isDelivered;
-                    if (!canConfirmPix && !o.group.trackingCode && !o.group.melhorEnvioId && !isPaid) return null;
                     return (
                       <div className="seller-order-actions">
                         {canConfirmPix && (
@@ -619,6 +651,14 @@ function SalesPanel({
                             ✓ Entregue{o.group.deliveredAt ? ` em ${new Date(o.group.deliveredAt).toLocaleDateString('pt-BR')}` : ''}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm seller-status-edit-btn"
+                          disabled={busyId === o.id}
+                          onClick={() => openStatusModal(o)}
+                        >
+                          <EditIcon /> Alterar status
+                        </button>
                       </div>
                     );
                   })()}
@@ -798,6 +838,105 @@ function SalesPanel({
                     >
                       <CloseIcon />
                       <span>{submitting ? 'Confirmando...' : 'Confirmar cancelamento'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
+
+      {statusTarget && (
+        <Modal
+          labelledBy="seller-status-modal-title"
+          onClose={closeStatusModal}
+          overlayClassName="review-modal-overlay"
+          panelClassName="confirm-delivery-modal-panel"
+        >
+          {(() => {
+            const targetQty = statusTarget.items.reduce((s, it) => s + it.qty, 0);
+            const submitting = busyId === statusTarget.id;
+            const statusOptions: {
+              id: 'confirmado' | 'a_caminho' | 'entregue' | 'cancelado';
+              title: string;
+              desc: string;
+            }[] = [
+              { id: 'confirmado', title: 'Confirmado', desc: 'Pago e aguardando envio' },
+              { id: 'a_caminho', title: 'A caminho', desc: 'Enviado ou em trânsito' },
+              { id: 'entregue', title: 'Entregue', desc: 'Pago e entregue ao comprador' },
+              { id: 'cancelado', title: 'Cancelado', desc: 'Cancelado e encerrado' },
+            ];
+            return (
+              <div className="cdm-wrap cdm-danger">
+                <header className="cdm-hero">
+                  <span className="cdm-hero-glow" aria-hidden="true" />
+                  <div className="cdm-hero-icon-wrap" aria-hidden="true">
+                    <span className="cdm-hero-icon"><EditIcon /></span>
+                  </div>
+                  <span className="cdm-kicker">Pedido #{statusTarget.orderNumber}</span>
+                  <h2 id="seller-status-modal-title" className="cdm-title">Alterar status da venda</h2>
+                  <p className="cdm-lead">
+                    Corrija o andamento real deste pedido. Status atual: <strong>{ORDER_STATUS_LABEL[statusTarget.status]}</strong>.
+                  </p>
+                </header>
+
+                <div className="cdm-body">
+                  <div className="cdm-summary">
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Comprador</span>
+                      <strong className="cdm-summary-value">{statusTarget.buyer?.name ?? '—'}</strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Itens</span>
+                      <strong className="cdm-summary-value">
+                        {targetQty} {targetQty === 1 ? 'unidade' : 'unidades'}
+                      </strong>
+                    </div>
+                    <div className="cdm-summary-item">
+                      <span className="cdm-summary-label">Valor</span>
+                      <strong className="cdm-summary-value">{brl(statusTarget.group.amount)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="cdm-status-grid" role="radiogroup" aria-label="Novo status do pedido">
+                    {statusOptions.map((opt) => {
+                      const selected = statusChoice === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className={`cdm-status-option${selected ? ' is-selected' : ''}`}
+                          onClick={() => setStatusChoice(opt.id)}
+                        >
+                          <strong>{opt.title}</strong>
+                          <span>{opt.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {statusError && <p className="error small center cdm-error">{statusError}</p>}
+
+                  <div className="cdm-actions">
+                    <button
+                      type="button"
+                      className="cdm-btn-cancel"
+                      disabled={submitting}
+                      onClick={closeStatusModal}
+                    >
+                      Voltar
+                    </button>
+                    <button
+                      type="button"
+                      className="cdm-btn-confirm"
+                      disabled={submitting}
+                      onClick={saveSellerStatus}
+                    >
+                      <CheckIcon />
+                      <span>{submitting ? 'Salvando...' : 'Salvar status'}</span>
                     </button>
                   </div>
                 </div>

@@ -1355,6 +1355,11 @@ export const api = {
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/paid`, { method: 'PATCH' }),
   confirmSellerCancel: (orderId: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/confirm-cancel`, { method: 'PATCH' }),
+  updateSellerOrderStatus: (orderId: string, status: 'confirmado' | 'a_caminho' | 'entregue' | 'cancelado') =>
+    request<{ ok: true; status: OrderStatus }>(`/orders/${orderId}/seller-status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   confirmPosted: (orderId: string, trackingCode?: string) =>
     request<{ ok: true }>(`/orders/${orderId}/payment-groups/posted`, {
       method: 'PATCH',

@@ -852,7 +852,7 @@ export default function OrderDetail() {
           </div>
         )}
 
-        {(order.status === 'confirmado' || order.status === 'a_caminho') && (
+        {(order.status === 'a_caminho' || (order.status === 'confirmado' && hasSellerMarkedDelivered)) && (
           <div className="confirm-delivery-box">
             <p className="muted small">
               {hasSellerMarkedDelivered
