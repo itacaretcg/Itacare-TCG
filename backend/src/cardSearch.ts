@@ -99,6 +99,7 @@ const localJpCards: LocalJpCard[] = [
   ...loadLocalCards('jpCards.json').filter((c) => c.set !== 'ME: 30th Celebration'),
   ...loadLocalCards('manualPromoCards.json'),
   ...loadLocalCards('me30thCards.json'),
+  ...loadLocalCards('gemPackCards.json'),
 ];
 
 const NUMBER_RX = /^([A-Za-z]*\d+[A-Za-z]*)(?:\s*\/\s*[A-Za-z]*\d+[A-Za-z]*)?$/;

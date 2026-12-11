@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const files = ['jpCards.json', 'manualPromoCards.json', 'me30thCards.json'];
+const files = ['jpCards.json', 'manualPromoCards.json', 'me30thCards.json', 'gemPackCards.json'];
 
 for (const name of files) {
   const src = path.resolve(`src/${name}`);
