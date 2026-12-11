@@ -2528,6 +2528,8 @@ function AdminPanel() {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('todos');
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('todos');
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
+  const [bulkCommissionConfirm, setBulkCommissionConfirm] = useState<{ customRate: number | null; label: string } | null>(null);
+  const [applyingBulkCommission, setApplyingBulkCommission] = useState(false);
   const [bulkCommissionInput, setBulkCommissionInput] = useState('5');
   const [uploadingSellerLogoId, setUploadingSellerLogoId] = useState<string | null>(null);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
@@ -2921,17 +2923,28 @@ function AdminPanel() {
       customRate === null
         ? 'restaurar a tabela automática por volume em TODAS as lojas comuns'
         : `definir ${Number((customRate * 100).toFixed(2))}% de comissão em TODAS as lojas comuns (não-oficiais)`;
-    if (!confirm(`Tem certeza que deseja ${label}?`)) return;
-    void run(async () => {
-      const res = await api.bulkSetSellerCommission(customRate);
-      setCommissionDrafts({});
-      setSellers(await api.adminSellers());
-      setNotice(
-        customRate === null
-          ? `Tabela automática restaurada (${res.updatedCount} loja(s) atualizada(s)).`
-          : `Promoção aplicada: ${Number((customRate * 100).toFixed(2))}% em ${res.updatedCount} loja(s) comum(ns).`,
-      );
-    });
+    setBulkCommissionConfirm({ customRate, label });
+  };
+
+  const confirmBulkCommission = async () => {
+    if (!bulkCommissionConfirm) return;
+    const { customRate } = bulkCommissionConfirm;
+    setApplyingBulkCommission(true);
+    try {
+      await run(async () => {
+        const res = await api.bulkSetSellerCommission(customRate);
+        setCommissionDrafts({});
+        setSellers(await api.adminSellers());
+        setNotice(
+          customRate === null
+            ? `Tabela automática restaurada (${res.updatedCount} loja(s) atualizada(s)).`
+            : `Promoção aplicada: ${Number((customRate * 100).toFixed(2))}% em ${res.updatedCount} loja(s) comum(ns).`,
+        );
+      });
+      setBulkCommissionConfirm(null);
+    } finally {
+      setApplyingBulkCommission(false);
+    }
   };
 
   const performDeleteSeller = async (force = false) => {
@@ -3854,6 +3867,41 @@ function AdminPanel() {
               <button type="button" className="btn btn-outline" onClick={closeDeleteConfirm}>Manter arquivado</button>
               <button type="button" className="btn btn-danger" disabled={deletingProduct} onClick={() => performDeleteProduct(true)}>
                 {deletingProduct ? 'Excluindo…' : 'Forçar exclusão'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {bulkCommissionConfirm && (
+        <Modal
+          labelledBy="confirm-bulk-commission-title"
+          onClose={() => !applyingBulkCommission && setBulkCommissionConfirm(null)}
+          panelClassName="modal-tone-blue"
+        >
+          <div className="admin-form">
+            <ModalHero
+              titleId="confirm-bulk-commission-title"
+              tone="blue"
+              title={bulkCommissionConfirm.customRate === null ? 'Restaurar comissão automática?' : 'Aplicar comissão global?'}
+              subtitle={`Tem certeza que deseja ${bulkCommissionConfirm.label}?`}
+              icon={<TagIcon />}
+            />
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={applyingBulkCommission}
+                onClick={() => setBulkCommissionConfirm(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={applyingBulkCommission}
+                onClick={() => void confirmBulkCommission()}
+              >
+                {applyingBulkCommission ? 'Aplicando…' : 'Confirmar'}
               </button>
             </div>
           </div>
