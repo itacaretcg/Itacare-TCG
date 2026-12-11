@@ -2028,10 +2028,12 @@ app.get(
       ? await Order.find({ _id: { $in: pageIds } }).sort({ createdAt: -1 })
       : [];
     const allItems = orders.flatMap((o) => o.items);
-    await enrichOrderItems(allItems as any[]);
-    const settings = await getSettings();
     const buyerIds = [...new Set(orders.map((o) => String(o.buyer)))];
-    const buyers = buyerIds.length ? await User.find({ _id: { $in: buyerIds } }, 'name email phone city address') : [];
+    const [, settings, buyers] = await Promise.all([
+      enrichOrderItems(allItems as any[]),
+      getSettings(),
+      buyerIds.length ? User.find({ _id: { $in: buyerIds } }, 'name email phone city address').lean() : Promise.resolve([]),
+    ]);
     const buyerById = new Map(buyers.map((b) => [String(b._id), b]));
     res.json({
       orders: orders.map((o) => {

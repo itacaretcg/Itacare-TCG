@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   api,
@@ -1702,6 +1702,8 @@ export default function SellerDashboard() {
   const [salesPage, setSalesPage] = useState(1);
   const [salesStatusFilter, setSalesStatusFilter] = useState<'all' | OrderStatus>('all');
   const [salesLoading, setSalesLoading] = useState(false);
+  const salesCacheRef = useRef<Map<string, SellerOrdersResponse>>(new Map());
+  const salesReqSeqRef = useRef(0);
   const [mypSummary, setMypSummary] = useState<MypArchiveSummary | null>(null);
   const [notice, setNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -1741,36 +1743,74 @@ export default function SellerDashboard() {
     return filteredProducts.slice(start, start + PRODUCTS_PER_PAGE);
   }, [filteredProducts, safeProductsPage]);
 
-  const loadSales = (page = salesPage, status = salesStatusFilter) => {
-    setSalesLoading(true);
+  const loadSales = (page = salesPage, status = salesStatusFilter, opts?: { force?: boolean }) => {
+    const cacheKey = `${status}:${page}`;
+    const seq = ++salesReqSeqRef.current;
+
+    if (!opts?.force) {
+      const cached = salesCacheRef.current.get(cacheKey);
+      if (cached) {
+        setSalesData(cached);
+        setSalesPage(cached.pagination.page);
+        setSalesLoading(false);
+      } else if (status !== 'all' && page === 1) {
+        const allCached = salesCacheRef.current.get('all:1');
+        if (allCached && allCached.pagination.totalPages === 1) {
+          const filtered = allCached.orders.filter((o) => o.status === status);
+          const optimistic: SellerOrdersResponse = {
+            orders: filtered,
+            pagination: { page: 1, limit: allCached.pagination.limit, total: filtered.length, totalPages: 1 },
+            stats: allCached.stats,
+          };
+          setSalesData(optimistic);
+          setSalesPage(1);
+          setSalesLoading(false);
+        } else {
+          setSalesLoading(true);
+        }
+      } else {
+        setSalesLoading(true);
+      }
+    } else {
+      salesCacheRef.current.clear();
+      setSalesLoading(salesData === null);
+    }
+
     api
       .mySales(page, 10, status)
       .then((res) => {
+        salesCacheRef.current.set(`${status}:${res.pagination.page}`, res);
+        if (seq !== salesReqSeqRef.current) return;
         setSalesData(res);
         setSalesPage(res.pagination.page);
       })
-      .catch(() =>
-        setSalesData({
-          orders: [],
-          pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
-          stats: {
-            validCount: 0,
-            totalSalesValue: 0,
-            paidSalesValue: 0,
-            pendingSalesValue: 0,
-            pendingActionCount: 0,
-            totalOrders: 0,
-            byStatus: { pendente: 0, confirmado: 0, a_caminho: 0, entregue: 0, cancelado: 0 },
-          },
-        }),
-      )
-      .finally(() => setSalesLoading(false));
+      .catch(() => {
+        if (seq !== salesReqSeqRef.current) return;
+        if (!salesCacheRef.current.has(cacheKey)) {
+          setSalesData({
+            orders: [],
+            pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
+            stats: {
+              validCount: 0,
+              totalSalesValue: 0,
+              paidSalesValue: 0,
+              pendingSalesValue: 0,
+              pendingActionCount: 0,
+              totalOrders: 0,
+              byStatus: { pendente: 0, confirmado: 0, a_caminho: 0, entregue: 0, cancelado: 0 },
+            },
+          });
+        }
+      })
+      .finally(() => {
+        if (seq === salesReqSeqRef.current) setSalesLoading(false);
+      });
   };
 
-  const load = () => {
+  const load = (forceSales = false) => {
     api.mySeller().then(setSeller).catch(() => setSeller('none'));
     api.myProducts().then(setProducts).catch(() => undefined);
-    loadSales(salesPage, salesStatusFilter);
+    loadSales(salesPage, salesStatusFilter, { force: forceSales });
     api.mypImportArchive({ limit: 1 }).then((r) => setMypSummary(r.summary)).catch(() => undefined);
   };
 
@@ -2160,7 +2200,7 @@ export default function SellerDashboard() {
               loadSales(nextPage, salesStatusFilter);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onChanged={load}
+            onChanged={() => load(true)}
             onClose={() => setActiveTab('dashboard')}
           />
         </div>
