@@ -128,8 +128,10 @@ productSchema.pre('validate', function () {
 });
 productSchema.index({ seller: 1, status: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
-productSchema.index({ status: 1, category: 1 });
-productSchema.index({ status: 1, game: 1 });
+productSchema.index({ status: 1, category: 1, createdAt: -1 });
+productSchema.index({ status: 1, game: 1, createdAt: -1 });
+productSchema.index({ status: 1, game: 1, price: 1 });
+productSchema.index({ status: 1, game: 1, category: 1, createdAt: -1 });
 productSchema.index({ status: 1, price: 1 });
 productSchema.index({ status: 1, catalogRef: 1 });
 productSchema.index({ seller: 1, mypStockKey: 1 }, { unique: true, sparse: true });

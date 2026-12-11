@@ -406,10 +406,21 @@ const SORTS: Record<string, Record<string, 1 | -1>> = {
   price_desc: { price: -1 },
 };
 
+const PRODUCTS_LIST_CACHE_TTL_MS = 20_000;
+const productsListCache = new Map<string, { expiresAt: number; payload: unknown }>();
+
 app.get(
   '/api/products',
   productLimiter,
   wrap(async (req, res) => {
+    const cacheKey = req.originalUrl;
+    const nowMs = Date.now();
+    const cachedHit = productsListCache.get(cacheKey);
+    if (cachedHit && cachedHit.expiresAt > nowMs) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
+      return res.json(cachedHit.payload);
+    }
+
     const q = req.query as Record<string, string | undefined>;
     const andClauses: Record<string, unknown>[] = [{ status: 'ativo' }];
 
@@ -475,47 +486,63 @@ app.get(
       return Object.fromEntries(rows.map((r) => [r._id, r.n]));
     };
 
-    const [items, total, categoryFacet, conditionFacet] = await Promise.all([
+    const accCountPromise = q.game
+      ? (() => {
+          const g = String(q.game);
+          const accFilterClauses = andClauses.filter((c) => {
+            if (Object.prototype.hasOwnProperty.call(c, 'category')) return false;
+            if (Object.prototype.hasOwnProperty.call(c, 'game')) return false;
+            if (c.$or && Array.isArray(c.$or)) {
+              const hasGameCondition = c.$or.some((item) => item && typeof item === 'object' && 'game' in item);
+              if (hasGameCondition) return false;
+            }
+            return true;
+          });
+          return Product.countDocuments({
+            $and: [
+              ...accFilterClauses,
+              { category: 'acessorio' },
+              { $or: [{ game: g }, { game: 'universal' }] },
+            ],
+          });
+        })()
+      : Promise.resolve(null);
+
+    const [items, total, categoryFacet, conditionFacet, accCount] = await Promise.all([
       Product.find(filter)
+        .select('-setItems -description')
         .sort(sort)
         .skip((page - 1) * pageSize)
         .limit(pageSize)
-        .populate('seller', 'name isOfficial'),
+        .populate('seller', 'name isOfficial')
+        .lean(),
       Product.countDocuments(filter),
       countBy('category'),
       countBy('condition'),
+      accCountPromise,
     ]);
 
-    // Se houver filtro de jogo ativo, ajusta a contagem de acessórios para também contabilizar os universais
-    if (q.game) {
-      const g = String(q.game);
-      const accFilterClauses = andClauses.filter((c) => {
-        if (Object.prototype.hasOwnProperty.call(c, 'category')) return false;
-        if (Object.prototype.hasOwnProperty.call(c, 'game')) return false;
-        if (c.$or && Array.isArray(c.$or)) {
-          const hasGameCondition = c.$or.some((item) => item && typeof item === 'object' && 'game' in item);
-          if (hasGameCondition) return false;
-        }
-        return true;
-      });
-      const accCount = await Product.countDocuments({
-        $and: [
-          ...accFilterClauses,
-          { category: 'acessorio' },
-          { $or: [{ game: g }, { game: 'universal' }] },
-        ],
-      });
+    if (accCount !== null) {
       categoryFacet.acessorio = accCount;
     }
 
-    res.json({
+    const payload = {
       items: await attachOffers(items.map(presentProduct)),
       total,
       page,
       pageSize,
       pages: Math.max(1, Math.ceil(total / pageSize)),
       facets: { category: categoryFacet, condition: conditionFacet },
-    });
+    };
+
+    if (productsListCache.size >= 120) {
+      const oldestKey = productsListCache.keys().next().value;
+      if (oldestKey) productsListCache.delete(oldestKey);
+    }
+    productsListCache.set(cacheKey, { expiresAt: Date.now() + PRODUCTS_LIST_CACHE_TTL_MS, payload });
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
+    res.json(payload);
   }),
 );
 

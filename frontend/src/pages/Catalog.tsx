@@ -7,6 +7,8 @@ import PageTitle from '../components/PageTitle';
 import { TypeStrip } from './Home';
 
 const EMPTY_FACETS: ProductPage['facets'] = { category: {}, condition: {} };
+const CATALOG_CACHE_TTL_MS = 45_000;
+const catalogPageCache = new Map<string, { expiresAt: number; data: ProductPage }>();
 type View = 'grid' | 'list';
 
 const CATEGORIES = [
@@ -41,6 +43,7 @@ export default function Catalog() {
   const [view, setView] = useState<View>('grid');
   const [openMenu, setOpenMenu] = useState<'tcg' | 'category' | null>(null);
   const menusRef = useRef<HTMLDivElement>(null);
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -91,18 +94,45 @@ export default function Catalog() {
   }, []);
 
   useEffect(() => {
-    setLoading(true);
+    const cacheKey = JSON.stringify({ q, game, category, type, condition, seller, sort, minPrice, maxPrice, page });
+    const seq = ++reqSeqRef.current;
+    const cached = catalogPageCache.get(cacheKey);
+    const hasFreshCache = Boolean(cached && cached.expiresAt > Date.now());
+
+    if (cached) {
+      setProducts(cached.data.items);
+      setTotal(cached.data.total);
+      setPages(cached.data.pages);
+      setFacets(cached.data.facets);
+      setError('');
+      setLoading(false);
+      if (hasFreshCache) return;
+    } else {
+      setLoading(true);
+    }
+
     api
       .products({ q, game, category, type, condition, sellerId: seller, sort, minPrice, maxPrice, page, limit: 24 })
       .then((r) => {
+        if (catalogPageCache.size >= 80) {
+          const oldest = catalogPageCache.keys().next().value;
+          if (oldest) catalogPageCache.delete(oldest);
+        }
+        catalogPageCache.set(cacheKey, { expiresAt: Date.now() + CATALOG_CACHE_TTL_MS, data: r });
+        if (seq !== reqSeqRef.current) return;
         setProducts(r.items);
         setTotal(r.total);
         setPages(r.pages);
         setFacets(r.facets);
         setError('');
       })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e: Error) => {
+        if (seq !== reqSeqRef.current) return;
+        setError(e.message);
+      })
+      .finally(() => {
+        if (seq === reqSeqRef.current) setLoading(false);
+      });
   }, [q, game, category, type, condition, seller, sort, minPrice, maxPrice, page]);
 
   const setFilter = (patch: Record<string, string>) => {
