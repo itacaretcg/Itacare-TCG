@@ -10065,8 +10065,11 @@ tr.empty-row td,
 /* ---------- Modal Premium de Confirmação de Entrega (Vendedor) ---------- */
 .modal-panel.confirm-delivery-modal-panel {
   max-width: 460px;
+  max-height: calc(100dvh - 32px);
   padding: 0;
   border-radius: 24px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 28px 70px rgba(10, 25, 41, 0.34), 0 0 0 1px rgba(18, 40, 59, 0.06);
@@ -10088,9 +10091,23 @@ tr.empty-row td,
 .cdm-wrap {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(14, 74, 115, 0.28) transparent;
+}
+.cdm-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+.cdm-wrap::-webkit-scrollbar-thumb {
+  background: rgba(14, 74, 115, 0.26);
+  border-radius: 999px;
 }
 .cdm-hero {
   position: relative;
+  flex-shrink: 0;
   padding: 28px 26px 24px;
   text-align: center;
   color: #fff;
