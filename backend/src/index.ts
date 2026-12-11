@@ -1970,7 +1970,20 @@ app.get(
       ? (rawStatus as ValidOrderStatus)
       : null;
 
-    const allMeta = await Order.find({ 'paymentGroups.seller': seller._id }, 'status paymentGroups').lean();
+    const allMeta = await Order.find({ 'paymentGroups.seller': seller._id }, 'status paymentGroups createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const resolveSellerStatus = (
+      orderStatus: string,
+      g: { status: string; postedAt?: Date | string | null; deliveredAt?: Date | string | null },
+    ): ValidOrderStatus => {
+      if (orderStatus === 'cancelado' || g.status === 'falhou') return 'cancelado';
+      if (orderStatus === 'entregue' || Boolean(g.deliveredAt)) return 'entregue';
+      if (orderStatus === 'a_caminho' || Boolean(g.postedAt)) return 'a_caminho';
+      if (g.status === 'pago' || orderStatus === 'confirmado') return 'confirmado';
+      return 'pendente';
+    };
 
     let validCount = 0;
     let totalSalesValue = 0;
@@ -1984,15 +1997,18 @@ app.get(
       entregue: 0,
       cancelado: 0,
     };
+    const matchedIds: unknown[] = [];
 
     for (const o of allMeta) {
-      if (o.status in byStatus) {
-        byStatus[o.status as ValidOrderStatus] += 1;
-      }
       const g = o.paymentGroups.find((pg) => String(pg.seller) === String(seller._id));
       if (!g) continue;
-      const isCancelled = o.status === 'cancelado';
-      if (!isCancelled && g.status !== 'falhou') {
+      const effStatus = resolveSellerStatus(o.status, g);
+      byStatus[effStatus] += 1;
+      if (!statusFilter || effStatus === statusFilter) {
+        matchedIds.push(o._id);
+      }
+      const isCancelled = effStatus === 'cancelado';
+      if (!isCancelled) {
         validCount += 1;
         totalSalesValue = round2(totalSalesValue + g.amount);
         if (g.status === 'pago') paidSalesValue = round2(paidSalesValue + g.amount);
@@ -2003,17 +2019,14 @@ app.get(
       }
     }
 
-    const total = statusFilter ? byStatus[statusFilter] : allMeta.length;
+    const total = matchedIds.length;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(page, totalPages);
+    const pageIds = matchedIds.slice((safePage - 1) * limit, safePage * limit);
 
-    const orderQuery: Record<string, unknown> = { 'paymentGroups.seller': seller._id };
-    if (statusFilter) orderQuery.status = statusFilter;
-
-    const orders = await Order.find(orderQuery)
-      .sort({ createdAt: -1 })
-      .skip((safePage - 1) * limit)
-      .limit(limit);
+    const orders = pageIds.length
+      ? await Order.find({ _id: { $in: pageIds } }).sort({ createdAt: -1 })
+      : [];
     const allItems = orders.flatMap((o) => o.items);
     await enrichOrderItems(allItems as any[]);
     const settings = await getSettings();
@@ -2025,11 +2038,12 @@ app.get(
         const group = o.paymentGroups.find((g) => String(g.seller) === String(seller._id))!;
         const buyer = buyerById.get(String(o.buyer));
         const isLocal = !settings.deliveryOptions.find((d) => d.id === o.deliveryId)?.quotedByCep;
+        const effectiveStatus = resolveSellerStatus(o.status, group);
         return {
           id: String(o._id),
           orderNumber: String(o._id).slice(-6).toUpperCase(),
           createdAt: o.createdAt,
-          status: o.status,
+          status: effectiveStatus,
           notes: o.notes || '',
           deliveryRegion: o.deliveryRegion,
           buyer: buyer
@@ -2333,9 +2347,14 @@ app.patch(
     const now = new Date();
     if (!group.postedAt) group.postedAt = now;
     group.deliveredAt = now;
-    maybeShipOrder(order);
-    if (order.paymentGroups.every((g) => Boolean(g.deliveredAt) && g.method === 'pix_direto')) {
+    const activeGroups = order.paymentGroups.filter((g) => g.status !== 'falhou');
+    if (
+      order.paymentGroups.length === 1 ||
+      (activeGroups.length > 0 && activeGroups.every((g) => Boolean(g.deliveredAt)))
+    ) {
       order.status = 'entregue';
+    } else {
+      maybeShipOrder(order);
     }
     await order.save();
     if (order.buyer) {
