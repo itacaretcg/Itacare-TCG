@@ -10298,34 +10298,59 @@ tr.empty-row td,
   cursor: not-allowed;
 }
 
-/* Variante danger do Confirm Delivery Modal — alto contraste, rubi editorial e 100% centralizado */
+/* Variante editorial inspirada no modal de avaliação (.rm-hero): oceano profundo animado, sheen suave, kicker dourado e 100% centralizado */
 .cdm-danger .cdm-hero {
-  background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 52%, #dc2626 100%);
+  background: linear-gradient(125deg, #09243b 0%, #0e4a73 45%, #127894 75%, #0c3b5e 100%);
+  background-size: 220% 220%;
+  animation: rmHeroFlow 9s ease-in-out infinite;
   color: #ffffff;
+}
+.cdm-danger .cdm-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.14) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: rmHeroSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
 }
 .cdm-danger .cdm-hero-glow {
-  background: radial-gradient(circle, rgba(252, 165, 165, 0.34) 0%, rgba(220, 38, 38, 0) 70%);
+  top: -45%;
+  right: -15%;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.36) 0%, rgba(56, 189, 248, 0.18) 45%, rgba(251, 191, 36, 0) 72%);
+  animation: rmOrbFloat 6.5s ease-in-out infinite alternate;
 }
 .cdm-danger .cdm-hero-icon {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  color: #ffffff;
-  box-shadow: 0 12px 24px -8px rgba(69, 10, 10, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  color: #fde68a;
+  box-shadow: 0 12px 24px -8px rgba(9, 36, 59, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .cdm-danger .cdm-kicker {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  position: relative;
+  z-index: 1;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(253, 230, 138, 0.35);
+  color: #fde68a;
+  letter-spacing: 0.08em;
 }
 .cdm-danger .cdm-title {
+  position: relative;
+  z-index: 1;
   color: #ffffff;
 }
 .cdm-danger .cdm-lead {
-  color: rgba(255, 255, 255, 0.9);
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.88);
 }
 .cdm-danger .cdm-summary {
-  background: linear-gradient(180deg, #fffafa, #fef2f2);
-  border: 1px solid rgba(220, 38, 38, 0.16);
+  background: linear-gradient(180deg, #f6faff, #eef5fc);
+  border: 1px solid rgba(14, 74, 115, 0.14);
   text-align: center;
 }
 .cdm-danger .cdm-summary-item {
@@ -10337,8 +10362,12 @@ tr.empty-row td,
   align-items: center;
   justify-content: center;
   text-align: center;
-  background: linear-gradient(135deg, rgba(255, 250, 236, 0.98), rgba(255, 243, 212, 0.88));
-  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.98), rgba(241, 245, 249, 0.92));
+  border: 1px solid rgba(14, 74, 115, 0.14);
+  color: #334155;
+}
+.cdm-danger .cdm-notice strong {
+  color: #09243b;
 }
 .cdm-danger .cdm-actions {
   justify-content: center;
@@ -10348,12 +10377,12 @@ tr.empty-row td,
 }
 .cdm-danger .cdm-btn-confirm {
   border-radius: 9999px;
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  box-shadow: 0 10px 22px -8px rgba(185, 28, 28, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, #09243b 0%, #0e4a73 55%, #127894 100%);
+  box-shadow: 0 12px 24px -8px rgba(9, 36, 59, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .cdm-danger .cdm-btn-confirm:hover:not(:disabled) {
-  background: linear-gradient(135deg, #b91c1c, #991b1b);
-  box-shadow: 0 14px 26px -8px rgba(185, 28, 28, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #0b2d4a 0%, #115888 55%, #1589a8 100%);
+  box-shadow: 0 16px 28px -8px rgba(9, 36, 59, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.36);
 }
 
 @media (max-width: 480px) {
