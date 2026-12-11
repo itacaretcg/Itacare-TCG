@@ -28,7 +28,9 @@ Este documento mostra, de forma simples e direta, de que peças a **Itacaré TCG
 - [Domínio — o endereço do site](#-domínio--o-endereço-do-site)
 - [Repositório de código — seu, no GitHub](#-repositório-de-código--seu-no-github)
 - [Serviços integrados (pagamentos, frete, e-mails e mídia)](#-serviços-integrados-pagamentos-frete-e-mails-e-mídia)
+- [Planos gratuitos atuais, tetos e quando escalar](#-planos-gratuitos-atuais-tetos-e-quando-escalar)
 - [Configurações técnicas](#-configurações-técnicas)
+- [Condições de entrega, gratuidade e recorrência](#-condições-de-entrega-gratuidade-e-recorrência)
 - [Em caso de dúvida](#-em-caso-de-dúvida)
 
 ---
@@ -101,13 +103,37 @@ Todo o código-fonte da plataforma possui uma cópia automática e sempre atuali
 - **Cloudinary:** armazena e otimiza as imagens exibidas no marketplace para carregamento rápido no celular e no computador.
 - **MYP Cards / Catálogo TCG:** alimenta a busca oficial de cartas, preços de referência e a importação arquivada de vitrines de lojistas.
 
+## 📈 Planos gratuitos atuais, tetos e quando escalar
+
+Para manter o custo fixo inicial o mais baixo possível, a infraestrutura da **Itacaré TCG** foi estruturada aproveitando camadas gratuitas (*free tier*) de provedores consolidados. À medida que o número de acessos, lojistas, vendas e leilões simultâneos cresce, alguns serviços atingem o teto do plano gratuito e precisam migrar para planos pagos mensais.
+
+| Serviço | Plano atual | Teto do plano gratuito | Previsão de escala (quando migrar para pago) |
+|---|---|---|---|
+| 🖥️ **Render** *(principal ponto de atenção)* | **Gratuito (Free)** | 750 h/mês, 512 MB RAM, 0,1 CPU e **hibernação após 15 min sem acesso** (~30–50s para religar) | **Curto prazo (o primeiro a escalar).** Com o aumento de visitas, vendas e leilões ao vivo (SSE), a hibernação prejudica a experiência. O upgrade para o plano **Starter** (a partir de ~US$ 7/mês) mantém o servidor ativo 24/7 sem pausa. |
+| 🗄️ **MongoDB Atlas** | **Gratuito (M0)** | **512 MB** de armazenamento e até **500 conexões simultâneas** | **Longo prazo (demora para sair do free).** Como o banco guarda dados estruturados (usuários, cartas, pedidos e leilões em texto), 512 MB comporta dezenas de milhares de registros com folga. Só exige upgrade com volume alto ou para backups contínuos/maior performance. |
+| 📧 **Brevo** | **Gratuito (Free)** | **300 e-mails por dia** (~9.000/mês) | **Longo prazo (demora para sair do free).** O teto diário atende muito bem toda a operação inicial e intermediária de cadastros, pedidos e avisos. Só exige plano pago em picos acima de 300 envios/dia. |
+| 🖼️ **Cloudinary** | **Gratuito (Free)** | **25 créditos/mês** (~25 GB de armazenamento ou 25 GB de tráfego/transformações) | **Médio/longo prazo.** Com otimização automática de imagens, sustenta centenas a milhares de anúncios antes de precisar de upgrade. |
+| 💳 **Mercado Pago** | **Sob demanda** | Sem mensalidade fixa | **Sem mensalidade.** Cobra apenas taxa percentual sobre cada venda aprovada. |
+| 🚚 **Melhor Envio** | **Sob demanda** | Sem mensalidade fixa | **Sem mensalidade.** Cobra apenas o valor de cada etiqueta de frete efetivamente gerada. |
+| 🃏 **MYP Cards / Catálogo TCG** | **Gratuito (API)** | Até **60 requisições/minuto** | **Longo prazo.** A API oficial é gratuita; custos extras só surgem se houver uso intenso de proxy dedicado para importação em massa de lojas. |
+| 🌐 **Hostinger (Domínio)** | **Pago (anual)** | Renovação anual de `itacaretcg.com.br` | **Já é pago anualmente** para manter o endereço oficial no ar. |
+
+> 💡 **Resumo prático:** hoje o **Render** é o serviço mais próximo de precisar migrar para o plano pago mensal conforme o movimento da loja aumenta. Já **MongoDB Atlas** e **Brevo** possuem camadas gratuitas bastante generosas e tendem a atender a operação por um longo período sem custo mensal.
+
 ## ⚙️ Configurações técnicas
 
 A pasta **"Configurações técnicas"** guarda o conjunto completo de variáveis de ambiente usadas pela plataforma em produção — as chaves reais que conectam a hospedagem, o banco de dados e os serviços acima entre si. O importante para você é saber que esse mapa existe e está guardado em segurança no seu cofre; a operação e manutenção técnica no dia a dia continuam sob responsabilidade da equipe técnica.
 
+## 📜 Condições de entrega, gratuidade e recorrência
+
+- **Liberação desta documentação e dos acessos:** este dossiê, o acesso ao cofre de senhas (Bitwarden) e o espelhamento do repositório no GitHub são entregues formalmente ao cliente **somente após a quitação integral do valor acordado pelo desenvolvimento** junto à **AlphaLabs (software house responsável)**.
+- **Data de entrega em produção:** **29/10/2026** *(data da publicação oficial da aplicação em produção)*.
+- **1 mês de acompanhamento gratuito:** a partir da data de entrega em produção, a **AlphaLabs** oferece **30 (trinta) dias corridos de gratuidade** em suporte técnico, monitoramento e ajustes corretivos de estabilização.
+- **Início da recorrência mensal:** encerrado o período gratuito de 1 (um) mês após a data de entrega em produção, entra em vigor a **recorrência mensal** contratada junto à software house para manutenção contínua, monitoramento de segurança, backups, suporte técnico e evolução da plataforma (custos de serviços de terceiros/infraestrutura, quando migrados para planos pagos, são de responsabilidade do cliente).
+
 ## 💬 Em caso de dúvida
 
-Qualquer dúvida sobre o cofre, sobre o espelho no GitHub ou sobre o papel de cada serviço pode ser tratada diretamente com a equipe técnica responsável pelo desenvolvimento e manutenção da plataforma (**AlphaLabs**).
+Qualquer dúvida sobre o cofre, sobre o espelho no GitHub, sobre o momento ideal para escalar algum serviço ou sobre o papel de cada acesso pode ser tratada diretamente com a **AlphaLabs** (software house responsável pelo desenvolvimento e manutenção da plataforma).
 
 ---
 
