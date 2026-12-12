@@ -42,18 +42,20 @@ export function TypeStrip({ active, onPick }: { active?: string; onPick?: (t: Ca
 }
 
 export default function Home() {
-  const [featured, setFeatured] = useState<Product[]>([]);
-  const [latest, setLatest] = useState<Product[]>([]);
+  const [featured, setFeatured] = useState<Product[] | null>(null);
+  const [latest, setLatest] = useState<Product[] | null>(null);
   const delivery = useDelivery();
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api.featured(), api.latest()])
-      .then(([f, l]) => {
-        setFeatured(f);
-        setLatest(l);
-      })
-      .catch((e: Error) => setError(e.message));
+    let alive = true;
+    api.featured()
+      .then((f) => { if (alive) setFeatured(f); })
+      .catch((e: Error) => { if (alive) { setFeatured([]); setError(e.message); } });
+    api.latest()
+      .then((l) => { if (alive) setLatest(l); })
+      .catch((e: Error) => { if (alive) { setLatest([]); setError(e.message); } });
+    return () => { alive = false; };
   }, []);
 
   return (
@@ -81,7 +83,9 @@ export default function Home() {
       <section className="section">
         <h2 className="section-title">Produtos em destaque</h2>
         <div className="grid-4">
-          {featured.map((p) => <ProductCard key={p.id} product={p} />)}
+          {featured === null
+            ? [0, 1, 2, 3].map((i) => <div key={i} className="home-card-skeleton" aria-hidden="true" />)
+            : featured.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
       </section>
 
@@ -97,8 +101,7 @@ export default function Home() {
           <Link to="/vender" className="btn btn-gold btn-lg">Abrir minha loja</Link>
         </div>
         <div className="sell-art" aria-hidden>
-          <img src="/logo.png" alt="Lugia segurando carta de Pokémon TCG" className="sell-lugia-art" />
-
+          <img src="/logo.webp" alt="Lugia segurando carta de Pokémon TCG" className="sell-lugia-art" loading="lazy" decoding="async" />
         </div>
       </section>
 
@@ -111,17 +114,19 @@ export default function Home() {
       <section className="section">
         <h2 className="section-title">Últimas ofertas locais</h2>
         <div className="rows">
-          {latest.map((p) => (
-            <article key={p.id} className="card row-card">
-              <Thumb product={p} />
-              <div className="row-info">
-                <strong>{p.seller}</strong>
-                <span className="muted">{p.name}</span>
-                <span className="price">{brl(p.price)}</span>
-              </div>
-              <Link to={`/produtos/${p.id}`} className="btn btn-blue">Ver Produto</Link>
-            </article>
-          ))}
+          {latest === null
+            ? [0, 1, 2].map((i) => <div key={i} className="home-row-skeleton" aria-hidden="true" />)
+            : latest.map((p) => (
+                <article key={p.id} className="card row-card">
+                  <Thumb product={p} />
+                  <div className="row-info">
+                    <strong>{p.seller}</strong>
+                    <span className="muted">{p.name}</span>
+                    <span className="price">{brl(p.price)}</span>
+                  </div>
+                  <Link to={`/produtos/${p.id}`} className="btn btn-blue">Ver Produto</Link>
+                </article>
+              ))}
         </div>
       </section>
 

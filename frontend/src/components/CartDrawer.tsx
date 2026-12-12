@@ -27,6 +27,10 @@ export default function CartDrawer() {
     navigate('/carrinho');
   };
 
+  const uniqueSellersCount = new Set(
+    items.map(({ product }) => product.sellerId || product.seller || 'loja'),
+  ).size;
+
   return (
     <Modal onClose={closeDrawer} labelledBy="cart-drawer-title" panelClassName="cart-drawer" overlayClassName="cart-drawer-overlay">
       <h3 id="cart-drawer-title">Seu carrinho{count > 0 ? ` (${count})` : ''}</h3>
@@ -40,6 +44,12 @@ export default function CartDrawer() {
         </div>
       ) : (
         <>
+          {uniqueSellersCount >= 2 && (
+            <div className="cart-multi-seller-alert is-compact" role="note">
+              <strong>Compra em {uniqueSellersCount} lojas diferentes</strong>
+              <p>O pagamento será feito separadamente em cada loja específica e você combinará a entrega direto com cada vendedor.</p>
+            </div>
+          )}
           <div className="cart-drawer-rows">
             {items.map(({ product, qty }) => (
               <CartRow key={product.id} product={product} qty={qty} onQtyChange={(q) => setQty(product.id, q)} onRemove={() => remove(product.id)} />

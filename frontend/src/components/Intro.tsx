@@ -57,7 +57,7 @@ function CountUp({ value }: { value: number }) {
       io.disconnect();
       const start = performance.now();
       const tick = (now: number) => {
-        const t = Math.min(1, (now - start) / 1100);
+        const t = Math.min(1, (now - start) / 480);
         setShown(Math.round(value * (1 - Math.pow(1 - t, 3))));
         if (t < 1) raf = requestAnimationFrame(tick);
       };
@@ -107,9 +107,9 @@ export default function Intro() {
 
         <div className="intro-art" aria-hidden>
           <span className="art-glow" />
-          <div className="art-card a1 art-photo"><img src={HERO_BOX_IMG} alt="" loading="lazy" /></div>
-          <div className="art-card a2"><img src={HERO_CARD_IMG} alt="" loading="lazy" /></div>
-          <div className="art-card a3 art-photo"><img src={HERO_BOOSTER_IMG} alt="" loading="lazy" /></div>
+          <div className="art-card a1 art-photo"><img src={HERO_BOX_IMG} alt="" decoding="async" fetchPriority="high" /></div>
+          <div className="art-card a2"><img src={HERO_CARD_IMG} alt="" decoding="async" fetchPriority="high" /></div>
+          <div className="art-card a3 art-photo"><img src={HERO_BOOSTER_IMG} alt="" decoding="async" fetchPriority="high" /></div>
           <i className="star s1" /><i className="star s2" /><i className="star s3" />
         </div>
       </section>

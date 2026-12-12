@@ -12096,3 +12096,78 @@ tr.empty-row td,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Home skeletons (evita pulo de layout enquanto carrega) ---------- */
+.home-card-skeleton {
+  height: 310px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #eef4fa 25%, #f7fbff 50%, #eef4fa 75%);
+  background-size: 200% 100%;
+  animation: sellerShimmer 1.3s ease-in-out infinite;
+  border: 1px solid rgba(14, 74, 115, 0.08);
+}
+
+.home-row-skeleton {
+  height: 86px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #eef4fa 25%, #f7fbff 50%, #eef4fa 75%);
+  background-size: 200% 100%;
+  animation: sellerShimmer 1.3s ease-in-out infinite;
+  border: 1px solid rgba(14, 74, 115, 0.08);
+}
+
+/* ---------- Aviso de compra em múltiplas lojas (Carrinho e Drawer) ---------- */
+.cart-multi-seller-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px 20px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid rgba(245, 158, 11, 0.42);
+  color: #78350f;
+  box-shadow: 0 12px 28px -20px rgba(180, 83, 9, 0.35);
+}
+
+.cart-multi-seller-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cart-multi-seller-alert p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 720px;
+}
+
+.cart-multi-seller-alert.is-compact {
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  border-radius: 14px;
+  gap: 4px;
+}
+
+.cart-multi-seller-alert.is-compact strong {
+  font-size: 0.84rem;
+  color: #92400e;
+}
+
+.cart-multi-seller-alert.is-compact p {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}

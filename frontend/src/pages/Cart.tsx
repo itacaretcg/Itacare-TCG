@@ -96,6 +96,16 @@ export default function Cart() {
 
   const discount = coupon?.discount ?? 0;
 
+  const uniqueSellers = Array.from(
+    new Map(
+      items.map(({ product }) => [
+        product.sellerId || product.seller || 'loja',
+        product.seller || 'Loja',
+      ]),
+    ).values(),
+  );
+  const isMultiSeller = uniqueSellers.length >= 2;
+
   const runQuote = async () => {
     const digits = zip.replace(/\D/g, '');
     if (digits.length !== 8) return setQuoteError('Informe um CEP válido (8 dígitos).');
@@ -134,6 +144,20 @@ export default function Cart() {
   return (
     <section className="section">
       <PageTitle icon={<CartIcon />} title="Seu carrinho" subtitle={`${count} ${count === 1 ? 'item' : 'itens'} prontos para virar pedido.`} />
+
+      {isMultiSeller && (
+        <div className="cart-multi-seller-alert" role="note" aria-label="Aviso de compra em múltiplas lojas">
+          <div className="cart-multi-seller-badge">
+            <ShopIcon />
+            <span>{uniqueSellers.length} lojas diferentes no carrinho</span>
+          </div>
+          <p>
+            Você está comprando itens de <strong>{uniqueSellers.length} lojas diferentes</strong> ({uniqueSellers.join(', ')}).
+            Ao finalizar, será necessário <strong>realizar o pagamento separadamente em cada loja específica</strong> e{' '}
+            <strong>entrar em contato com cada vendedor</strong> para combinar o envio ou retirada.
+          </p>
+        </div>
+      )}
 
       <div className="cart-layout">
         <div className="rows">
