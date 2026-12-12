@@ -16,33 +16,32 @@ import AuthModal from './components/AuthModal';
 import { MENU } from './lib/nav';
 import Home from './pages/Home';
 import Catalog from './pages/Catalog';
-import GlobalSearch from './pages/GlobalSearch';
-import GlobalCatalogProducts from './pages/GlobalCatalogProducts';
-import GameSets from './pages/GameSets';
-import SetDetail from './pages/SetDetail';
-import ProductPage from './pages/ProductPage';
-import ProductOffers from './pages/ProductOffers';
-import SellerSignup from './pages/SellerSignup';
-import SellerStorefront from './pages/SellerStorefront';
-import SellersDirectory from './pages/SellersDirectory';
-import Delivery from './pages/Delivery';
-import Cart from './pages/Cart';
-import Orders from './pages/Orders';
-import OrderDetail from './pages/OrderDetail';
-import Wishlist from './pages/Wishlist';
-import Profile from './pages/Profile';
-import Notifications from './pages/Notifications';
-import About from './pages/About';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-import TermsOfUse from './pages/TermsOfUse';
-import CookiePolicy from './pages/CookiePolicy';
-import Roadmap from './pages/Roadmap';
-import AuctionsPage from './pages/AuctionsPage';
-import AuctionDetailPage from './pages/AuctionDetailPage';
 
-// Admin e o painel do vendedor são as duas telas mais pesadas do app (maior fonte do bundle
-// único hoje) e só interessam a quem realmente abre essas rotas — carregar isso no mesmo
-// bundle de qualquer visitante anônimo atrasa a primeira tela de todo mundo à toa.
+// Code-splitting: só Home e Catalog ficam no bundle inicial; todas as rotas secundárias
+// carregam sob demanda em chunks leves para manter o primeiro carregamento rápido.
+const GlobalSearch = lazy(() => import('./pages/GlobalSearch'));
+const GlobalCatalogProducts = lazy(() => import('./pages/GlobalCatalogProducts'));
+const GameSets = lazy(() => import('./pages/GameSets'));
+const SetDetail = lazy(() => import('./pages/SetDetail'));
+const ProductPage = lazy(() => import('./pages/ProductPage'));
+const ProductOffers = lazy(() => import('./pages/ProductOffers'));
+const SellerSignup = lazy(() => import('./pages/SellerSignup'));
+const SellerStorefront = lazy(() => import('./pages/SellerStorefront'));
+const SellersDirectory = lazy(() => import('./pages/SellersDirectory'));
+const Delivery = lazy(() => import('./pages/Delivery'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Orders = lazy(() => import('./pages/Orders'));
+const OrderDetail = lazy(() => import('./pages/OrderDetail'));
+const Wishlist = lazy(() => import('./pages/Wishlist'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const About = lazy(() => import('./pages/About'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const TermsOfUse = lazy(() => import('./pages/TermsOfUse'));
+const CookiePolicy = lazy(() => import('./pages/CookiePolicy'));
+const Roadmap = lazy(() => import('./pages/Roadmap'));
+const AuctionsPage = lazy(() => import('./pages/AuctionsPage'));
+const AuctionDetailPage = lazy(() => import('./pages/AuctionDetailPage'));
 const Admin = lazy(() => import('./pages/Admin'));
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 const AuctionManagerPage = lazy(() => import('./pages/AuctionManagerPage'));
@@ -117,72 +116,43 @@ export default function App() {
       )}
       <main className="container page">
         {/* Com um modal aberto, esta árvore renderiza a página de onde ele foi aberto (o "fundo"). */}
-        <Routes location={effectiveLocation}>
-          <Route path="/" element={<Home />} />
-          <Route path="/leiloes" element={<AuctionsPage />} />
-          <Route path="/leiloes/:id" element={<AuctionDetailPage />} />
-          <Route path="/produtos" element={<Catalog />} />
-          <Route path="/busca" element={<GlobalSearch />} />
-          <Route path="/busca/produtos" element={<GlobalCatalogProducts />} />
-          <Route path="/colecoes" element={<GameSets />} />
-          <Route path="/colecoes/:game" element={<GameSets />} />
-          <Route path="/busca/colecao/:setRef" element={<SetDetail />} />
-          <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
-          <Route path="/produtos/:id" element={<ProductPage />} />
-          <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />
-          <Route
-            path="/vender/painel"
-            element={
-              <RequireAuth next="/vender/painel">
-                <ChunkErrorBoundary>
-                  <Suspense fallback={<p className="empty">Carregando...</p>}>
-                    <SellerDashboard />
-                  </Suspense>
-                </ChunkErrorBoundary>
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/painel/leiloes"
-            element={
-              <RequireAuth next="/painel/leiloes">
-                <ChunkErrorBoundary>
-                  <Suspense fallback={<p className="empty">Carregando painel de leilões...</p>}>
-                    <AuctionManagerPage />
-                  </Suspense>
-                </ChunkErrorBoundary>
-              </RequireAuth>
-            }
-          />
-          <Route path="/lojas" element={<SellersDirectory />} />
-          <Route path="/vendedores" element={<SellersDirectory />} />
-          <Route path="/loja/:id" element={<SellerStorefront />} />
-          <Route path="/entrega" element={<Delivery />} />
-          <Route path="/carrinho" element={<Cart />} />
-          <Route path="/pedidos" element={<RequireAuth next="/pedidos"><Orders /></RequireAuth>} />
-          <Route path="/pedido/:id" element={<OrderDetailRoute />} />
-          <Route path="/favoritos" element={<RequireAuth next="/favoritos"><Wishlist /></RequireAuth>} />
-          <Route path="/perfil" element={<RequireAuth next="/perfil"><Profile /></RequireAuth>} />
-          <Route path="/notificacoes" element={<RequireAuth next="/notificacoes"><Notifications /></RequireAuth>} />
-          <Route
-            path="/admin"
-            element={
-              <RequireAuth next="/admin">
-                <ChunkErrorBoundary>
-                  <Suspense fallback={<p className="empty">Carregando...</p>}>
-                    <Admin />
-                  </Suspense>
-                </ChunkErrorBoundary>
-              </RequireAuth>
-            }
-          />
-          <Route path="/sobre" element={<About />} />
-          <Route path="/privacidade" element={<PrivacyPolicy />} />
-          <Route path="/termos" element={<TermsOfUse />} />
-          <Route path="/cookies" element={<CookiePolicy />} />
-          <Route path="/roadmap" element={<Roadmap />} />
-          <Route path="*" element={<p className="empty">Página não encontrada.</p>} />
-        </Routes>
+        <ChunkErrorBoundary>
+          <Suspense fallback={<p className="empty">Carregando...</p>}>
+            <Routes location={effectiveLocation}>
+              <Route path="/" element={<Home />} />
+              <Route path="/leiloes" element={<AuctionsPage />} />
+              <Route path="/leiloes/:id" element={<AuctionDetailPage />} />
+              <Route path="/produtos" element={<Catalog />} />
+              <Route path="/busca" element={<GlobalSearch />} />
+              <Route path="/busca/produtos" element={<GlobalCatalogProducts />} />
+              <Route path="/colecoes" element={<GameSets />} />
+              <Route path="/colecoes/:game" element={<GameSets />} />
+              <Route path="/busca/colecao/:setRef" element={<SetDetail />} />
+              <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
+              <Route path="/produtos/:id" element={<ProductPage />} />
+              <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />
+              <Route path="/vender/painel" element={<RequireAuth next="/vender/painel"><SellerDashboard /></RequireAuth>} />
+              <Route path="/painel/leiloes" element={<RequireAuth next="/painel/leiloes"><AuctionManagerPage /></RequireAuth>} />
+              <Route path="/lojas" element={<SellersDirectory />} />
+              <Route path="/vendedores" element={<SellersDirectory />} />
+              <Route path="/loja/:id" element={<SellerStorefront />} />
+              <Route path="/entrega" element={<Delivery />} />
+              <Route path="/carrinho" element={<Cart />} />
+              <Route path="/pedidos" element={<RequireAuth next="/pedidos"><Orders /></RequireAuth>} />
+              <Route path="/pedido/:id" element={<OrderDetailRoute />} />
+              <Route path="/favoritos" element={<RequireAuth next="/favoritos"><Wishlist /></RequireAuth>} />
+              <Route path="/perfil" element={<RequireAuth next="/perfil"><Profile /></RequireAuth>} />
+              <Route path="/notificacoes" element={<RequireAuth next="/notificacoes"><Notifications /></RequireAuth>} />
+              <Route path="/admin" element={<RequireAuth next="/admin"><Admin /></RequireAuth>} />
+              <Route path="/sobre" element={<About />} />
+              <Route path="/privacidade" element={<PrivacyPolicy />} />
+              <Route path="/termos" element={<TermsOfUse />} />
+              <Route path="/cookies" element={<CookiePolicy />} />
+              <Route path="/roadmap" element={<Roadmap />} />
+              <Route path="*" element={<p className="empty">Página não encontrada.</p>} />
+            </Routes>
+          </Suspense>
+        </ChunkErrorBoundary>
       </main>
       <Footer />
       <CartDrawer />

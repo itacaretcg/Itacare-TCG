@@ -1188,14 +1188,42 @@ export function thumbUrl(url: string): string {
   return url.replace(marker, `${marker}w_800,c_limit,q_auto,f_auto/`);
 }
 
-async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
+const PUBLIC_GET_CACHE_LONG = [
+  '/site',
+  '/delivery',
+  '/partners',
+  '/stats',
+  '/meta',
+  '/sellers',
+  '/cards/games',
+];
+const PUBLIC_GET_CACHE_SHORT = [
+  '/products/featured',
+  '/products/latest',
+  '/products?',
+  '/sets',
+  '/auctions',
+];
+const getResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+function getCacheTtlMs(path: string): number {
+  if (path.startsWith('/sellers/me') || path.startsWith('/orders') || path.startsWith('/admin') || path.startsWith('/auth')) {
+    return 0;
+  }
+  if (PUBLIC_GET_CACHE_LONG.some((p) => path === p || path.startsWith(`${p}?`))) return 180_000;
+  if (PUBLIC_GET_CACHE_SHORT.some((p) => path === p || path.startsWith(p))) return 30_000;
+  return 0;
+}
+
+async function fetchWithRetry<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
   const isGet = !init?.method || init.method === 'GET';
   const retryOrFail = async (): Promise<T> => {
     // ~12s de fôlego no total (500ms, 1s, 1.5s ... até 3s por tentativa) — cobre o tempo comum
     // de a API conectar no MongoDB Atlas ao subir.
     if (isGet && attempt < 6) {
       await sleep(Math.min(3000, 500 * (attempt + 1)));
-      return request<T>(path, init, attempt + 1);
+      return fetchWithRetry<T>(path, init, attempt + 1);
     }
     throw new ApiError('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.', 0);
   };
@@ -1218,6 +1246,44 @@ async function request<T>(path: string, init?: RequestInit, attempt = 0): Promis
     throw new ApiError(body.message ?? 'Erro ao comunicar com o servidor', res.status, body);
   }
   return res.json() as Promise<T>;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isGet = !init?.method || init.method === 'GET';
+  if (!isGet) {
+    // Qualquer mutação invalida o cache público de leitura pra refletir alterações na hora
+    getResponseCache.clear();
+    return fetchWithRetry<T>(path, init);
+  }
+
+  const ttl = getCacheTtlMs(path);
+  if (ttl > 0) {
+    const hit = getResponseCache.get(path);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.data as T;
+    }
+  }
+
+  const existing = inFlightGets.get(path);
+  if (existing) return existing as Promise<T>;
+
+  const p = fetchWithRetry<T>(path, init)
+    .then((data) => {
+      if (ttl > 0) {
+        if (getResponseCache.size >= 150) {
+          const oldest = getResponseCache.keys().next().value;
+          if (oldest) getResponseCache.delete(oldest);
+        }
+        getResponseCache.set(path, { expiresAt: Date.now() + ttl, data });
+      }
+      return data;
+    })
+    .finally(() => {
+      inFlightGets.delete(path);
+    });
+
+  inFlightGets.set(path, p);
+  return p;
 }
 
 const qs = (params: Record<string, string | number | (string | number)[] | undefined>) => {

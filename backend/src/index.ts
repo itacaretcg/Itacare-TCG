@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import cors from 'cors';
@@ -92,6 +93,42 @@ const app = express();
 // Atrás de um proxy reverso (Render, nginx etc.), sem isso o Express vê o IP do proxy em vez do
 // cliente, e o rate-limiter por IP de auth.ts passaria a tratar todo mundo como o mesmo IP.
 if (config.isProd) app.set('trust proxy', 1);
+
+// Compressão gzip nativa (zero-deps via node:zlib) para respostas JSON/HTML/XML >= 1KB.
+// Nunca toca em SSE (text/event-stream) nem em binários já comprimidos.
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!accept.includes('gzip')) return next();
+  const origSend = res.send.bind(res);
+  res.send = ((body?: any) => {
+    if (res.headersSent || res.getHeader('Content-Encoding')) return origSend(body);
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (ct.includes('text/event-stream')) return origSend(body);
+    const isCompressible =
+      !ct ||
+      ct.includes('application/json') ||
+      ct.includes('text/') ||
+      ct.includes('javascript') ||
+      ct.includes('xml') ||
+      ct.includes('svg');
+    if (!isCompressible || body == null) return origSend(body);
+    const buf = Buffer.isBuffer(body)
+      ? body
+      : typeof body === 'string'
+        ? Buffer.from(body)
+        : Buffer.from(JSON.stringify(body));
+    if (buf.length < 1024) return origSend(body);
+    if (!ct && !Buffer.isBuffer(body) && typeof body !== 'string') {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+    const gz = zlib.gzipSync(buf, { level: 6 });
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Content-Length', String(gz.length));
+    return origSend(gz);
+  }) as typeof res.send;
+  next();
+});
 
 // Redirecionamento canônico de itacaretcg.com para itacaretcg.com.br
 app.use((req, res, next) => {
@@ -547,12 +584,24 @@ app.get(
 );
 
 app.get('/api/products/featured', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: 1 }).limit(4).populate('seller', 'name isOfficial').lean();
+  const docs = await Product.find({ status: 'ativo' })
+    .select('-setItems -description')
+    .sort({ createdAt: 1 })
+    .limit(4)
+    .populate('seller', 'name isOfficial')
+    .lean();
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
   res.json(await attachOffers(docs.map(presentProduct)));
 }));
 
 app.get('/api/products/latest', wrap(async (_req, res) => {
-  const docs = await Product.find({ status: 'ativo' }).sort({ createdAt: -1 }).limit(3).populate('seller', 'name isOfficial').lean();
+  const docs = await Product.find({ status: 'ativo' })
+    .select('-setItems -description')
+    .sort({ createdAt: -1 })
+    .limit(3)
+    .populate('seller', 'name isOfficial')
+    .lean();
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
   res.json(await attachOffers(docs.map(presentProduct)));
 }));
 
@@ -660,8 +709,14 @@ app.get(
 );
 
 const DEFAULT_CONTACT_EMAIL = 'itacaretcg@gmail.com';
+const SETTINGS_CACHE_TTL_MS = 60_000;
+type SettingsDoc = NonNullable<Awaited<ReturnType<typeof Settings.findOne>>>;
+let settingsCache: { expiresAt: number; doc: SettingsDoc } | null = null;
 
-async function getSettings() {
+async function getSettings(opts?: { fresh?: boolean }): Promise<SettingsDoc> {
+  if (!opts?.fresh && settingsCache && settingsCache.expiresAt > Date.now()) {
+    return settingsCache.doc;
+  }
   const existing = await Settings.findOne({ key: 'platform' });
   if (existing) {
     let changed = false;
@@ -683,9 +738,10 @@ async function getSettings() {
     if (changed) {
       await existing.save();
     }
+    settingsCache = { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, doc: existing };
     return existing;
   }
-  return Settings.create({
+  const created = await Settings.create({
     key: 'platform',
     deliveryOptions,
     contactEmail: DEFAULT_CONTACT_EMAIL,
@@ -693,6 +749,8 @@ async function getSettings() {
     pickupAddress: 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
     pickupInstructions: 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
   });
+  settingsCache = { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, doc: created };
+  return created;
 }
 
 function publicSettings(s: Awaited<ReturnType<typeof getSettings>>) {
@@ -710,6 +768,7 @@ function publicSettings(s: Awaited<ReturnType<typeof getSettings>>) {
 app.get(
   '/api/site',
   wrap(async (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.json(publicSettings(await getSettings()));
   }),
 );
@@ -718,6 +777,7 @@ app.get(
   '/api/delivery',
   wrap(async (_req, res) => {
     const settings = await getSettings();
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.json(settings.deliveryOptions.map((d) => d.toJSON()));
   }),
 );
@@ -726,6 +786,7 @@ app.get(
   '/api/partners',
   wrap(async (_req, res) => {
     const settings = await getSettings();
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.json(settings.partners.map((p) => p.toJSON()));
   }),
 );
@@ -737,11 +798,13 @@ app.get(
       Product.countDocuments({ status: 'ativo' }),
       Seller.countDocuments(),
     ]);
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.json({ products, sellers, games: 24 });
   }),
 );
 
 app.get('/api/meta', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   res.json({ categories: CATEGORIES, types: CARD_TYPES, conditions: CONDITIONS, rarities: RARITIES });
 });
 
@@ -3493,12 +3556,13 @@ app.patch(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
     const ids = parsed.data.deliveryOptions.map((d) => d.id);
     if (new Set(ids).size !== ids.length) return res.status(400).json({ message: 'Cada região precisa de um identificador único' });
-    const settings = await getSettings();
+    const settings = await getSettings({ fresh: true });
     settings.set({
       ...parsed.data,
       deliveryOptions: parsed.data.deliveryOptions.map((d) => ({ ...d, freeAbove: d.freeAbove ?? undefined })),
     });
     await settings.save();
+    settingsCache = { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, doc: settings };
     res.json(settings.toJSON());
   }),
 );
@@ -4112,6 +4176,8 @@ if (fs.existsSync(frontendDist)) {
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.html')) {
           res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
       },
     }),
