@@ -42,6 +42,7 @@ import {
 import { BarChartIcon, BellIcon, CheckIcon, CloseIcon, GearIcon, GridIcon, PackageIcon, PackagePlusIcon, PlusIcon, SearchIcon, ShopIcon, TagIcon, TicketIcon, TrashIcon, TruckIcon, UsersIcon } from '../components/Icons';
 import ProductArt from '../components/Art';
 import Modal from '../components/Modal';
+import SaveSuccessModal from '../components/SaveSuccessModal';
 import Avatar from '../components/Avatar';
 import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
@@ -1249,9 +1250,15 @@ function UserModal({ userId, onClose, onChanged }: { userId: string; onClose: ()
               </label>
               <div className="modal-actions wide">
                 {error && <p className="error">{error}</p>}
-                {saved && <p className="success">{saved}</p>}
                 <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button>
               </div>
+              <SaveSuccessModal
+                open={Boolean(saved)}
+                onClose={() => setSaved('')}
+                kicker="USUÁRIO ATUALIZADO"
+                title="Alterações salvas!"
+                subtitle="Os dados da conta já foram atualizados no sistema."
+              />
             </form>
 
             <h3 className="user-orders-title">Pedidos recentes</h3>
@@ -1784,16 +1791,13 @@ function ConfigPanel({
           {busy ? 'Salvando…' : uploadingPartner !== null ? 'Aguarde o envio da logo…' : 'Salvar configurações'}
         </button>
       </div>
-      {savedOpen && (
-        <Modal labelledBy="config-saved-title" onClose={() => setSavedOpen(false)} panelClassName="modal-tone-blue">
-          <div className="admin-form">
-            <ModalHero titleId="config-saved-title" tone="blue" title="Configurações salvas" subtitle="As entregas e os contatos já estão valendo no site." icon={<CheckIcon />} />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-blue" onClick={() => setSavedOpen(false)}>Ok, entendi</button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      <SaveSuccessModal
+        open={savedOpen}
+        onClose={() => setSavedOpen(false)}
+        kicker="CONFIGURAÇÕES"
+        title="Configurações salvas!"
+        subtitle="As entregas, limites e contatos já estão valendo no site."
+      />
     </form>
   );
 }
@@ -3204,7 +3208,13 @@ function AdminPanel() {
 
           <div className="admin-content">
             {error && <p className="error admin-error">{error}</p>}
-            {notice && <p className="success admin-error">{notice}</p>}
+            <SaveSuccessModal
+              open={Boolean(notice)}
+              onClose={() => setNotice('')}
+              kicker="AÇÃO CONCLUÍDA"
+              title="Salvo com sucesso!"
+              subtitle={notice}
+            />
             {!loaded && <p className="empty">Carregando…</p>}
 
             {loaded && tab === 'dashboard' && stats && (

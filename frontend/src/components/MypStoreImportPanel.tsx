@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import SaveSuccessModal from './SaveSuccessModal';
 import {
   api,
   brl,
@@ -771,7 +772,13 @@ export default function MypStoreImportPanel({
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="success" role="status">{notice}</p>}
+      <SaveSuccessModal
+        open={Boolean(notice)}
+        onClose={() => setNotice('')}
+        kicker="MYP CARDS"
+        title="Operação concluída!"
+        subtitle={notice}
+      />
 
       {/* Estado de progresso SSE ao vivo */}
       {syncing && (

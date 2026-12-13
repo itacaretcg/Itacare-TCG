@@ -45,6 +45,7 @@ import ImageZoom from '../components/ImageZoom';
 import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
 import ModalHero from '../components/ModalHero';
+import SaveSuccessModal from '../components/SaveSuccessModal';
 import MypStoreImportPanel, { MypStoreConfigCard } from '../components/MypStoreImportPanel';
 import { BarChartIcon, CardsIcon, CheckIcon, CloseIcon, EditIcon, HomeIcon, InfoIcon, PackageIcon, PlusIcon, ShopIcon, StarIcon, TagIcon, TrashIcon } from '../components/Icons';
 import PageTitle from '../components/PageTitle';
@@ -187,7 +188,6 @@ function CommissionPanel({ seller }: { seller: Seller }) {
             </label>
           </div>
           {error && <p className="error">{error}</p>}
-          {notice && <p className="success">{notice}</p>}
           <button className="btn btn-blue" disabled={busy || info.balanceAvailable <= 0}>{busy ? 'Enviando...' : 'Solicitar saque'}</button>
         </form>
       ) : (
@@ -196,6 +196,13 @@ function CommissionPanel({ seller }: { seller: Seller }) {
           <p className="muted small">Cadastre sua chave no painel "Recebimento via Pix" logo abaixo para liberar o botão de saque.</p>
         </div>
       )}
+      <SaveSuccessModal
+        open={Boolean(notice)}
+        onClose={() => setNotice('')}
+        kicker="SOLICITAÇÃO ENVIADA"
+        title="Saque solicitado!"
+        subtitle={notice}
+      />
       {withdrawals.length > 0 && (
         <div className="table-wrap">
           <table>
@@ -1153,22 +1160,6 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
   const [error, setError] = useState('');
   const [savedModalOpen, setSavedModalOpen] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState<{ name: string; whatsapp: string } | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(5);
-
-  useEffect(() => {
-    if (!savedModalOpen) return;
-    setSecondsLeft(5);
-    const tick = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
-    }, 1000);
-    const closeTimer = window.setTimeout(() => {
-      setSavedModalOpen(false);
-    }, 5000);
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(closeTimer);
-    };
-  }, [savedModalOpen]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1207,50 +1198,23 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
         <button className="btn btn-blue" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar dados da loja'}</button>
       </form>
 
-      {savedModalOpen && (
-        <Modal
-          onClose={() => setSavedModalOpen(false)}
-          labelledBy="store-saved-modal-title"
-          panelClassName="confirm-delivery-modal-panel"
-        >
-          <div className="cdm-wrap">
-            <div className="cdm-hero">
-              <div className="cdm-hero-glow" aria-hidden="true" />
-              <div className="cdm-hero-icon-wrap">
-                <span className="cdm-hero-icon" aria-hidden="true">
-                  <CheckIcon />
-                </span>
-              </div>
-              <span className="ssm-kicker">ATUALIZADO</span>
-              <h2 id="store-saved-modal-title" className="ssm-title">Dados da loja salvos!</h2>
-              <p className="ssm-sub">
-                As informações da sua vitrine e o WhatsApp de atendimento já estão ativos.
-              </p>
-            </div>
-            <div className="ssm-body">
-              {savedSnapshot && (
-                <div className="ssm-summary">
-                  <strong>{savedSnapshot.name}</strong>
-                  {savedSnapshot.whatsapp && (
-                    <span className="muted small">WhatsApp: {savedSnapshot.whatsapp}</span>
-                  )}
-                </div>
+      <SaveSuccessModal
+        open={savedModalOpen}
+        onClose={() => setSavedModalOpen(false)}
+        kicker="DADOS ATUALIZADOS"
+        title="Dados da loja salvos!"
+        subtitle="As informações da sua vitrine e o WhatsApp de atendimento já estão ativos."
+        detail={
+          savedSnapshot ? (
+            <>
+              <strong>{savedSnapshot.name}</strong>
+              {savedSnapshot.whatsapp && (
+                <span className="muted small">WhatsApp: {savedSnapshot.whatsapp}</span>
               )}
-              <div className="ssm-timer-wrap" aria-live="polite">
-                <div className="ssm-timer-track" aria-hidden="true">
-                  <span className="ssm-timer-fill" />
-                </div>
-                <span className="muted small">
-                  Fechando automaticamente em <strong>{secondsLeft}s</strong>…
-                </span>
-              </div>
-              <button type="button" className="btn btn-mint ssm-close-btn" onClick={() => setSavedModalOpen(false)}>
-                Entendi
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
+            </>
+          ) : undefined
+        }
+      />
     </div>
   );
 }
@@ -1333,9 +1297,23 @@ function PixSettingsPanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Se
           </label>
         </div>
         {error && <p className="error">{error}</p>}
-        {notice && <p className="success">{notice}</p>}
         <button className="btn btn-blue" disabled={busy}>{busy ? 'Salvando...' : 'Salvar chave Pix'}</button>
       </form>
+      <SaveSuccessModal
+        open={Boolean(notice)}
+        onClose={() => setNotice('')}
+        kicker="PIX ATUALIZADO"
+        title="Chave Pix salva!"
+        subtitle="Sua chave Pix já está ativa para os próximos pagamentos e saques."
+        detail={
+          pixKey ? (
+            <>
+              <strong>{PIX_KEY_TYPE_LABEL[pixKeyType]}</strong>
+              <span className="muted small">{pixKey}</span>
+            </>
+          ) : undefined
+        }
+      />
     </div>
   );
 }
@@ -2281,7 +2259,13 @@ export default function SellerDashboard() {
                 ✕ Fechar
               </button>
             </div>
-            {notice && <p className="success center">{notice}</p>}
+            <SaveSuccessModal
+              open={Boolean(notice)}
+              onClose={() => setNotice('')}
+              kicker="ALTERAÇÃO SALVA"
+              title="Tudo certo!"
+              subtitle={notice}
+            />
 
             <div
               className="myp-toolbar-filters"

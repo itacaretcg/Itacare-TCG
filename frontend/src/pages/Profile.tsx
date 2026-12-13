@@ -4,6 +4,7 @@ import { api, ApiError, brl, type AccountType, type Address, type Order } from '
 import { useAuth } from '../lib/auth';
 import { formatCep, formatCnpj, formatCpf, isValidCnpj, isValidCpf } from '../lib/cpf';
 import OrderList from '../components/OrderList';
+import SaveSuccessModal from '../components/SaveSuccessModal';
 import { EditIcon, HeartIcon, LogoutIcon, PackageIcon, ShieldIcon, ShopIcon, TrashIcon } from '../components/Icons';
 
 type Feedback = { ok: boolean; msg: string } | null;
@@ -322,10 +323,25 @@ export default function Profile() {
             </div>
           </div>
 
-          {info && <p className={info.ok ? 'success' : 'error'} role="status">{info.msg}</p>}
+          {info && !info.ok && <p className="error" role="status">{info.msg}</p>}
           <button className="btn btn-blue" disabled={busy}>{busy ? 'Salvando...' : 'Salvar alterações'}</button>
         </form>
       )}
+
+      <SaveSuccessModal
+        open={Boolean(info?.ok)}
+        onClose={() => setInfo(null)}
+        kicker="PERFIL ATUALIZADO"
+        title="Dados atualizados!"
+        subtitle="Suas informações pessoais e endereço de entrega já foram salvos."
+      />
+      <SaveSuccessModal
+        open={Boolean(pwInfo?.ok)}
+        onClose={() => setPwInfo(null)}
+        kicker="SEGURANÇA"
+        title="Senha alterada!"
+        subtitle="Sua nova senha já está ativa para os próximos acessos."
+      />
 
       {tab === 'seguranca' && (
         <div className="grid-2">
@@ -343,7 +359,7 @@ export default function Profile() {
               Confirmar nova senha
               <input type="password" autoComplete="new-password" required value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
             </label>
-            {pwInfo && <p className={pwInfo.ok ? 'success' : 'error'} role="status">{pwInfo.msg}</p>}
+            {pwInfo && !pwInfo.ok && <p className="error" role="status">{pwInfo.msg}</p>}
             <button className="btn btn-blue" disabled={pwBusy}>{pwBusy ? 'Salvando...' : 'Alterar senha'}</button>
           </form>
 

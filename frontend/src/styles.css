@@ -12988,7 +12988,42 @@ tr.empty-row td,
   }
 }
 
-/* ---------- Modal de Confirmação "Dados da loja salvos" (auto-close 5s) ---------- */
+/* ---------- Modal de Confirmação "Salvo com sucesso" (Itacaré Ocean + Gold, auto-close 5s) ---------- */
+.ssm-hero {
+  position: relative;
+  flex-shrink: 0;
+  padding: 28px 26px 24px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(135deg, #072a42 0%, #0e4f7a 52%, #1479b8 100%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ssm-hero-glow {
+  position: absolute;
+  top: -64px;
+  right: -36px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 211, 105, 0.34) 0%, rgba(56, 189, 248, 0.14) 45%, rgba(14, 79, 122, 0) 72%);
+  pointer-events: none;
+}
+.ssm-hero-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  color: #ffe58f;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 229, 143, 0.42);
+  box-shadow: 0 12px 26px -8px rgba(4, 24, 42, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(6px);
+}
 .ssm-kicker {
   display: inline-block;
   padding: 4px 12px;
@@ -12996,9 +13031,9 @@ tr.empty-row td,
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: #ecfdf5;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffe58f;
+  background: rgba(255, 211, 105, 0.14);
+  border: 1px solid rgba(255, 211, 105, 0.36);
   margin-bottom: 10px;
 }
 .ssm-title {
@@ -13011,10 +13046,10 @@ tr.empty-row td,
 }
 .ssm-sub {
   margin: 0;
-  max-width: 34ch;
+  max-width: 36ch;
   font-size: 0.9rem;
   line-height: 1.45;
-  color: rgba(236, 253, 245, 0.92);
+  color: rgba(224, 242, 254, 0.92);
 }
 .ssm-body {
   padding: 24px 26px 26px;
@@ -13046,7 +13081,7 @@ tr.empty-row td,
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: rgba(16, 163, 127, 0.14);
+  background: rgba(14, 79, 122, 0.12);
   overflow: hidden;
 }
 .ssm-timer-fill {
@@ -13054,7 +13089,7 @@ tr.empty-row td,
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0c7a5c 0%, #10b981 100%);
+  background: linear-gradient(90deg, #0e4f7a 0%, #0ea5e9 62%, #f5b935 100%);
   transform-origin: left center;
   animation: ssmShrink 5s linear forwards;
 }
