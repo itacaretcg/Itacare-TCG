@@ -124,6 +124,8 @@ export async function createOfficialPreference(order: {
   // oficial + produto lacrado ou lojista com MP conectado no mesmo carrinho).
   externalReference: string;
   items: { name: string; price: number; qty: number }[];
+  payerEmail?: string;
+  payerName?: string;
   accessToken?: string;
   webhookSellerId?: string;
 }): Promise<{ preferenceId: string; initPoint: string }> {
@@ -138,6 +140,7 @@ export async function createOfficialPreference(order: {
         unit_price: item.price,
         currency_id: 'BRL',
       })),
+      ...(order.payerEmail ? { payer: { email: order.payerEmail, ...(order.payerName ? { name: order.payerName } : {}) } } : {}),
       external_reference: order.externalReference,
       back_urls: {
         success: `${config.siteUrl}/pedido/${order.id}`,

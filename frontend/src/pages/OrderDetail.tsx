@@ -603,14 +603,19 @@ function PaymentGroupCard({
               </div>
             </div>
           ) : (
-            <div className="payment-method-row">
-              <button type="button" className="btn btn-blue" onClick={pay} disabled={busy || busyPix}>
-                <CardPayIcon /> {busy ? 'Abrindo...' : 'Pagar com Mercado Pago'}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={payPix} disabled={busy || busyPix}>
-                {busyPix ? 'Gerando...' : 'Pagar com Pix'}
-              </button>
-            </div>
+            <>
+              <div className="payment-method-row">
+                <button type="button" className="btn btn-mint" onClick={payPix} disabled={busy || busyPix}>
+                  {busyPix ? 'Gerando Pix...' : 'Pagar com Pix (na hora)'}
+                </button>
+                <button type="button" className="btn btn-blue" onClick={pay} disabled={busy || busyPix}>
+                  <CardPayIcon /> {busy ? 'Abrindo...' : 'Cartão / Mercado Pago'}
+                </button>
+              </div>
+              <p className="muted small" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+                No Pix o QR Code abre direto aqui com confirmação automática. Se o Mercado Pago avisar sobre o navegador (comum ao abrir pelo WhatsApp/Instagram), use o Pix acima ou abra no Chrome/Safari.
+              </p>
+            </>
           )}
           {error && <p className="error small">{error}</p>}
         </>

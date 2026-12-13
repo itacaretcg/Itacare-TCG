@@ -194,6 +194,8 @@ paymentsRouter.post(
       id: String(order._id),
       externalReference: `${order._id}:${group.seller}`,
       items,
+      payerEmail: req.currentUser?.email,
+      payerName: req.currentUser?.name,
       accessToken: sellerCred?.accessToken,
       webhookSellerId: sellerCred ? String(group.seller) : undefined,
     });
