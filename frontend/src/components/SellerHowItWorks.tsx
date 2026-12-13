@@ -1,21 +1,46 @@
 import { CardPayIcon, ShopIcon, TagIcon, TruckIcon } from './Icons';
 
 const steps = [
-  { icon: <ShopIcon />, label: 'Abra sua loja', text: 'Cadastro rápido, vinculado à sua própria conta.' },
-  { icon: <TagIcon />, label: 'Anuncie seus produtos', text: 'Carta avulsa, booster, box, deck ou acessório — aprovado pela nossa equipe antes de ir ao ar.' },
-  { icon: <CardPayIcon />, label: 'Receba pedidos', text: 'Carta avulsa: Pix direto, cai na sua conta. Produto lacrado: Mercado Pago, com comissão por volume.' },
-  { icon: <TruckIcon />, label: 'Envie e receba', text: 'Entrega local ou Correios — o saldo é liberado quando o comprador confirma que recebeu.' },
+  {
+    num: '01',
+    icon: <ShopIcon />,
+    label: 'Abra sua loja',
+    text: 'Cadastro rápido vinculado à sua conta, sem mensalidade para começar.',
+  },
+  {
+    num: '02',
+    icon: <TagIcon />,
+    label: 'Anuncie ou importe do MYP',
+    text: 'Cadastre avulsas, sets ou lacrados — ou puxe seu estoque direto da sua loja no MYP Cards.',
+  },
+  {
+    num: '03',
+    icon: <CardPayIcon />,
+    label: 'Receba na sua conta',
+    text: 'Conecte seu Mercado Pago em 1 clique (dinheiro direto + baixa automática) ou use Pix direto com 0% de taxa.',
+  },
+  {
+    num: '04',
+    icon: <TruckIcon />,
+    label: 'Envie com segurança',
+    text: 'Retirada/entrega em Itacaré ou etiqueta dos Correios pelo Melhor Envio, com reputação real.',
+  },
 ];
 
 export default function SellerHowItWorks() {
   return (
-    <section className="section center">
-      <h2 className="section-title">Como funciona pra vender</h2>
-      <ol className="how">
+    <section className="section center sell-maison-how">
+      <div className="sell-maison-section-head">
+        <span className="sell-guest-kicker">Jornada do lojista</span>
+        <h2 className="section-title">Como funciona pra vender</h2>
+        <p className="muted sell-maison-sub">Do cadastro à primeira venda em poucos minutos, com controle total do seu estoque.</p>
+      </div>
+      <ol className="sell-maison-steps">
         {steps.map((s, i) => (
-          <li key={s.label} className={`how-step hs-${i + 1}`}>
-            <span className="how-num">{i + 1}</span>
-            <span className="how-icon">{s.icon}</span>
+          <li key={s.label} className="sell-maison-step" style={{ animationDelay: `${0.06 * (i + 1)}s` }}>
+            <span className="sell-step-ghost" aria-hidden="true">{s.num}</span>
+            <span className="sell-step-icon">{s.icon}</span>
+            <span className="sell-step-num">Passo {s.num}</span>
             <strong>{s.label}</strong>
             <p>{s.text}</p>
           </li>

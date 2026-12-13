@@ -73,7 +73,7 @@ export default function SellerSignup() {
   };
 
   return (
-    <>
+    <div className="sell-maison-page">
       <div className="lugia-mp-callout is-public" role="region" aria-label="Novidade: Mercado Pago na sua conta">
         <div className="lugia-mp-avatar-wrap" aria-hidden="true">
           <span className="lugia-mp-ring" />
@@ -236,6 +236,6 @@ export default function SellerSignup() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

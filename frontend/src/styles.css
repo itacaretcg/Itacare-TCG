@@ -12753,8 +12753,203 @@ tr.empty-row td,
   transform: translateX(2px);
 }
 
+.sell-maison-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 12px;
+}
+
+.sell-maison-page .section {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.sell-maison-page .lugia-mp-callout.is-public {
+  margin: 4px auto 0;
+}
+
+.sell-maison-section-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.sell-maison-section-head .section-title {
+  margin: 0;
+}
+
+.sell-maison-sub {
+  margin: 0;
+  max-width: 520px;
+  font-size: 0.92rem;
+}
+
+.sell-maison-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sell-maison-step {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 18px 20px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbff 100%);
+  border: 1px solid rgba(14, 74, 115, 0.13);
+  box-shadow: 0 14px 32px -24px rgba(9, 36, 59, 0.34);
+  animation: maisonReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.sell-maison-step::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #09243b, #127894);
+  opacity: 0.85;
+}
+
+.sell-maison-step:hover {
+  transform: translateY(-4px);
+  border-color: rgba(18, 120, 148, 0.4);
+  box-shadow: 0 24px 44px -24px rgba(9, 36, 59, 0.42);
+}
+
+.sell-maison-step:hover .sell-step-icon {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.sell-step-ghost {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(14, 74, 115, 0.07);
+  pointer-events: none;
+}
+
+.sell-step-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #09243b 0%, #0e4a73 60%, #127894 100%);
+  color: #fde68a;
+  box-shadow: 0 10px 20px -10px rgba(9, 36, 59, 0.55);
+  transition: transform 0.22s ease;
+}
+
+.sell-step-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sell-step-num {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #127894;
+}
+
+.sell-maison-step strong {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #09243b;
+  line-height: 1.2;
+}
+
+.sell-maison-step p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.sell-maison-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #09243b, #127894, #f59e0b);
+}
+
+.sell-maison-card .seller-info-icon {
+  background: linear-gradient(135deg, #09243b 0%, #0e4a73 60%, #127894 100%);
+  color: #fde68a;
+  border-radius: 16px;
+  box-shadow: 0 10px 20px -10px rgba(9, 36, 59, 0.5);
+}
+
+.sell-maison-card .tier-list li {
+  padding: 10px 14px;
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(14, 74, 115, 0.09);
+  transition: background-color 0.16s ease;
+}
+
+.sell-maison-card .tier-list li:last-child {
+  border-bottom: 0;
+}
+
+.sell-maison-card .tier-list li:last-child strong {
+  color: #b45309;
+}
+
+.sell-maison-card .tier-list li:hover {
+  background: rgba(18, 120, 148, 0.05);
+}
+
+.sell-maison-list li {
+  background: transparent;
+  border-radius: 0;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(14, 74, 115, 0.09);
+}
+
+.sell-maison-list li:last-child {
+  border-bottom: 0;
+}
+
+.sell-maison-list li:hover {
+  background: transparent;
+  transform: translateX(3px);
+}
+
+@media (max-width: 960px) {
+  .sell-maison-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 860px) {
   .sell-maison-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .sell-maison-steps {
     grid-template-columns: minmax(0, 1fr);
   }
 }
