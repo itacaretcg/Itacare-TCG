@@ -17,6 +17,8 @@ backend/bin/
 *.p12
 *.pfx
 secrets/
+docs/pass.txt
+docs/docs.rar
 
 # Logs
 *.log
