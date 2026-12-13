@@ -1690,6 +1690,123 @@ function ProductRow({ product, onEdit, onDelete }: { product: Product; onEdit: (
   );
 }
 
+function MercadoPagoConnectPanel() {
+  const [status, setStatus] = useState<{
+    oauthAvailable: boolean;
+    connected: boolean;
+    mpUserId: string;
+    connectedAt: string | null;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const loadStatus = () => {
+    api.mpOAuthStatus()
+      .then((res) => setStatus(res))
+      .catch(() => setStatus({ oauthAvailable: false, connected: false, mpUserId: '', connectedAt: null }));
+  };
+
+  useEffect(() => {
+    loadStatus();
+    const params = new URLSearchParams(window.location.search);
+    const mp = params.get('mp');
+    if (mp) {
+      if (mp === 'connected') {
+        setFeedback({ type: 'ok', text: 'Conta Mercado Pago conectada! Seus pedidos agora recebem pagamento automático direto na sua conta.' });
+      } else if (mp === 'cancelled') {
+        setFeedback({ type: 'err', text: 'Conexão com o Mercado Pago cancelada. Você pode tentar novamente quando quiser.' });
+      } else {
+        setFeedback({ type: 'err', text: 'Não foi possível concluir a conexão com o Mercado Pago. Tente novamente.' });
+      }
+      params.delete('mp');
+      const nextSearch = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);
+    }
+  }, []);
+
+  const connect = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const { url } = await api.mpOAuthStart();
+      window.location.href = url;
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof ApiError ? err.message : 'Não foi possível iniciar a conexão com o Mercado Pago.' });
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.mpOAuthDisconnect();
+      setFeedback({ type: 'ok', text: 'Conta Mercado Pago desconectada. Suas vendas avulsas voltam para Pix direto.' });
+      loadStatus();
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof ApiError ? err.message : 'Não foi possível desconectar.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel card seller-mp-panel" aria-label="Recebimento automático via Mercado Pago">
+      <div className="seller-mp-head">
+        <span className="seller-mp-kicker">Recebimento automático</span>
+        <h3>Mercado Pago na sua conta</h3>
+        <p className="muted small">
+          Conecte sua conta Mercado Pago em 1 clique. O dinheiro cai <strong>direto na sua conta</strong> (sem retenção na plataforma) e o estoque baixa automaticamente assim que o comprador paga.
+        </p>
+      </div>
+
+      {status === null ? (
+        <p className="muted small center">Verificando conexão...</p>
+      ) : status.connected ? (
+        <div className="seller-mp-connected">
+          <span className="pill ativo">✓ Mercado Pago conectado</span>
+          {status.connectedAt && (
+            <small className="muted">
+              Conectado em {new Date(status.connectedAt).toLocaleDateString('pt-BR')}
+              {status.mpUserId ? ` · Conta #${status.mpUserId}` : ''}
+            </small>
+          )}
+          <button
+            type="button"
+            className="btn btn-outline-danger btn-sm"
+            disabled={busy}
+            onClick={disconnect}
+          >
+            {busy ? 'Desconectando...' : 'Desconectar Mercado Pago'}
+          </button>
+        </div>
+      ) : (
+        <div className="seller-mp-actions">
+          <button
+            type="button"
+            className="btn btn-blue seller-mp-connect-btn"
+            disabled={busy || !status.oauthAvailable}
+            onClick={connect}
+          >
+            {busy ? 'Redirecionando...' : 'Conectar minha conta Mercado Pago'}
+          </button>
+          <small className="muted seller-mp-note">
+            {status.oauthAvailable
+              ? 'Taxas padrão do Mercado Pago aplicáveis na sua conta (Pix ~0,99% / Cartão). Prefere 0% com confirmação manual? Basta manter desconectado.'
+              : 'Conexão OAuth temporariamente indisponível no servidor.'}
+          </small>
+        </div>
+      )}
+
+      {feedback && (
+        <p className={feedback.type === 'ok' ? 'seller-mp-feedback is-ok' : 'error small center'}>
+          {feedback.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 // Protegida pelo <RequireAuth> em App.tsx: ao chegar aqui, já há sessão.
 export default function SellerDashboard() {
   const [seller, setSeller] = useState<Seller | null | 'none'>(null);
@@ -2009,6 +2126,7 @@ export default function SellerDashboard() {
               <div className="seller-dash-col">
                 <StoreNamePanel seller={seller} onSaved={setSeller} />
                 <PixSettingsPanel seller={seller} onSaved={setSeller} />
+                {!seller.isOfficial && <MercadoPagoConnectPanel />}
                 <MypStoreConfigCard
                   seller={seller}
                   summary={mypSummary}

@@ -1801,7 +1801,7 @@ app.post(
 
     const resolvedItems: {
       product: string; name: string; price: number; qty: number; category: Category; seller: string; sellerName: string;
-      sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerPixKey: string; sellerPixKeyType: PixKeyType;
+      sellerEmail: string; sellerUserId?: string; sellerCity: string; sellerIsOfficial: boolean; sellerMpConnected: boolean; sellerPixKey: string; sellerPixKeyType: PixKeyType;
       cardNumber: string; setName: string; imageUrl: string; imageZoomUrl: string; game: string; rarity: string; condition: string;
     }[] = [];
 
@@ -1818,14 +1818,14 @@ app.post(
         { _id: productId, status: 'ativo', stock: { $gte: qty } },
         stockSalePipeline(qty),
         { returnDocument: 'after', updatePipeline: true },
-      ).populate('seller', 'name email userId city isOfficial pixKey pixKeyType');
+      ).populate('seller', 'name email userId city isOfficial pixKey pixKeyType mpConnected');
       if (!prod) {
         await rollbackStock();
         const failed = await Product.findById(productId);
         return res.status(409).json({ message: `Estoque insuficiente para "${failed?.name ?? 'um dos itens'}"` });
       }
       decremented.push({ id: productId, qty });
-      const seller = prod.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType };
+      const seller = prod.seller as unknown as { _id: unknown; name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType?: PixKeyType; mpConnected?: boolean };
       // Preço vem sempre do servidor: o corpo da requisição nunca define o valor cobrado.
       resolvedItems.push({
         product: String(prod._id),
@@ -1839,6 +1839,7 @@ app.post(
         sellerUserId: seller.userId ? String(seller.userId) : undefined,
         sellerCity: seller.city,
         sellerIsOfficial: seller.isOfficial,
+        sellerMpConnected: Boolean(seller.mpConnected),
         sellerPixKey: seller.pixKey,
         sellerPixKeyType: seller.pixKeyType ?? 'random',
         cardNumber: prod.cardNumber || '',
@@ -1879,9 +1880,9 @@ app.post(
     // Um grupo de pagamento por vendedor: o dinheiro de cada um vai pra um lugar diferente
     // (Mercado Pago da plataforma, ou Pix direto do próprio vendedor), então cada grupo carrega
     // sua fatia proporcional do frete e, se for o caso, já sai com o BR Code Pix pronto.
-    const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; pixKey: string; pixKeyType: PixKeyType; items: typeof resolvedItems }>();
+    const bySeller = new Map<string, { name: string; email: string; userId?: string; city: string; isOfficial: boolean; mpConnected: boolean; pixKey: string; pixKeyType: PixKeyType; items: typeof resolvedItems }>();
     for (const i of resolvedItems) {
-      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, pixKey: i.sellerPixKey, pixKeyType: i.sellerPixKeyType, items: [] };
+      const entry = bySeller.get(i.seller) ?? { name: i.sellerName, email: i.sellerEmail, userId: i.sellerUserId, city: i.sellerCity, isOfficial: i.sellerIsOfficial, mpConnected: Boolean((i as { sellerMpConnected?: boolean }).sellerMpConnected), pixKey: i.sellerPixKey, pixKeyType: i.sellerPixKeyType, items: [] };
       entry.items.push(i);
       bySeller.set(i.seller, entry);
     }
@@ -1907,7 +1908,7 @@ app.post(
       const amount = round2(g.groupSubtotal + deliveryShare);
       const base = { seller: g.sellerId, sellerName: g.info.name, subtotal: g.groupSubtotal, deliveryShare, discount: 0, amount };
       const hasFeeItem = g.info.items.some((i) => isFeeCategory(i.category) || (i as any).isAuction);
-      if (g.info.isOfficial || hasFeeItem) return { ...base, method: 'mercadopago' as const };
+      if (g.info.isOfficial || hasFeeItem || g.info.mpConnected) return { ...base, method: 'mercadopago' as const };
       const normalizedPixKey = g.info.pixKey ? normalizePixKey(g.info.pixKey, g.info.pixKeyType) : '';
       const pixPayload = normalizedPixKey
         ? buildPixPayload({ pixKey: normalizedPixKey, pixKeyType: g.info.pixKeyType, merchantName: g.info.name, merchantCity: g.info.city, amount })

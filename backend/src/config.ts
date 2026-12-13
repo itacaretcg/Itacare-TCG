@@ -30,5 +30,11 @@ export const config = {
   apiUrl: process.env.API_URL ?? process.env.SITE_URL ?? 'http://localhost:3333',
   mercadoPago: {
     accessToken: process.env.MP_ACCESS_TOKEN ?? '',
+    clientId: process.env.MP_CLIENT_ID ?? '',
+    clientSecret: process.env.MP_CLIENT_SECRET ?? '',
+    oauthRedirectUri:
+      process.env.MP_OAUTH_REDIRECT_URI ??
+      `${(process.env.API_URL ?? process.env.SITE_URL ?? 'http://localhost:3333').replace(/\/+$/, '')}/api/payments/mp/oauth/callback`,
   },
+  encryptionKey: process.env.ENCRYPTION_KEY ?? '',
 };

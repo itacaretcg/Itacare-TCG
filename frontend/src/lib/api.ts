@@ -1588,6 +1588,10 @@ export const api = {
     request<{ initPoint: string }>('/payments/mp/preference', { method: 'POST', body: JSON.stringify({ orderId, sellerId }) }),
   createMpPix: (orderId: string, sellerId: string) =>
     request<{ ok: true }>('/payments/mp/pix', { method: 'POST', body: JSON.stringify({ orderId, sellerId }) }),
+  mpOAuthStatus: () =>
+    request<{ oauthAvailable: boolean; connected: boolean; mpUserId: string; connectedAt: string | null; isOfficial: boolean }>('/payments/mp/oauth/status'),
+  mpOAuthStart: () => request<{ url: string }>('/payments/mp/oauth/start'),
+  mpOAuthDisconnect: () => request<{ ok: true }>('/payments/mp/oauth/disconnect', { method: 'DELETE' }),
 
   // Notificações
   notifications: (status: NotificationStatus = 'ativa') => request<AppNotification[]>(`/notifications?status=${status}`),

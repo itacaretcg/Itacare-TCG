@@ -26,6 +26,17 @@ const toJSON = {
   },
 };
 
+const sellerToJSON = {
+  virtuals: true,
+  versionKey: false,
+  transform: (_doc: unknown, ret: Record<string, unknown>) => {
+    delete ret._id;
+    delete ret.mpAccessTokenEnc;
+    delete ret.mpRefreshTokenEnc;
+    return ret;
+  },
+};
+
 const sellerSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -68,8 +79,15 @@ const sellerSchema = new Schema(
     // funcionar com índice unique + sparse).
     mypUsername: { type: String, default: undefined, lowercase: true, trim: true },
     mypLastSyncedAt: { type: Date },
+    // Integração OAuth própria do lojista com o Mercado Pago (dinheiro cai direto na conta MP dele).
+    mpConnected: { type: Boolean, default: false },
+    mpUserId: { type: String, default: '' },
+    mpAccessTokenEnc: { type: String, default: '', select: false },
+    mpRefreshTokenEnc: { type: String, default: '', select: false },
+    mpTokenExpiresAt: { type: Date },
+    mpConnectedAt: { type: Date },
   },
-  { timestamps: true, toJSON },
+  { timestamps: true, toJSON: sellerToJSON },
 );
 sellerSchema.index({ mypUsername: 1 }, { unique: true, sparse: true });
 
