@@ -1997,7 +1997,7 @@ export default function SellerDashboard() {
       {!seller.isOfficial && !seller.mpConnected && (
         <button
           type="button"
-          className="lugia-mp-callout is-interactive"
+          className="lugia-mp-callout is-interactive is-in-header"
           onClick={() => {
             setActiveTab('dashboard');
             window.setTimeout(() => {
