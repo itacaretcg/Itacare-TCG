@@ -278,7 +278,7 @@ async function enrichOrderItems<T extends Record<string, any>>(items: T[]): Prom
   const products = await Product.find(
     { _id: { $in: missingProductIds } },
     'imageUrl imageZoomUrl cardNumber setName game rarity condition',
-  );
+  ).lean();
   const prodById = new Map(products.map((p) => [String(p._id), p]));
 
   return items.map((it) => {
@@ -2745,7 +2745,11 @@ app.get(
 );
 
 app.get('/api/admin/products', wrap(async (_req, res) => {
-  const docs = await Product.find().sort({ createdAt: -1 }).populate('seller', 'name isOfficial').lean();
+  const docs = await Product.find()
+    .select('-setItems -description')
+    .sort({ createdAt: -1 })
+    .populate('seller', 'name isOfficial')
+    .lean();
   res.json(docs.map(presentProduct));
 }));
 
@@ -2753,7 +2757,7 @@ app.get(
   '/api/admin/sellers',
   wrap(async (_req, res) => {
     const [sellers, counts] = await Promise.all([
-      Seller.find().sort({ createdAt: -1 }),
+      Seller.find().sort({ createdAt: -1 }).lean(),
       Product.aggregate<{ _id: unknown; active: number; total: number }>([
         {
           $group: {
@@ -2769,8 +2773,10 @@ app.get(
       sellers.map((s) => {
         const commission = resolveSellerCommission(s);
         const count = byId.get(String(s._id));
+        const { _id, __v, mpAccessTokenEnc, mpRefreshTokenEnc, ...rest } = s as Record<string, unknown>;
         return {
-          ...s.toJSON(),
+          ...rest,
+          id: String(_id),
           logoUrl: resolveSellerLogoUrl(s),
           hasCustomLogo: Boolean(s.logoUrl),
           products: count?.active ?? 0,
@@ -3067,10 +3073,17 @@ const adminUserUpdateSchema = z.object({
 app.get(
   '/api/admin/orders',
   wrap(async (_req, res) => {
-    const orders = await Order.find().sort({ createdAt: -1 }).limit(500).populate('buyer', 'name email');
+    const orders = await Order.find().sort({ createdAt: -1 }).limit(200).populate('buyer', 'name email').lean();
     const allItems = orders.flatMap((o) => o.items);
     await enrichOrderItems(allItems as any[]);
-    res.json(orders.map((o) => o.toJSON()));
+    res.json(
+      orders.map((o) => {
+        const { _id, __v, buyer, ...rest } = o as Record<string, any>;
+        const buyerObj = buyer && typeof buyer === 'object' ? { ...buyer, id: String(buyer._id ?? buyer.id) } : buyer;
+        if (buyerObj && '_id' in buyerObj) delete buyerObj._id;
+        return { ...rest, id: String(_id), buyer: buyerObj };
+      }),
+    );
   }),
 );
 

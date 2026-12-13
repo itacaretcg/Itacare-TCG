@@ -2645,19 +2645,30 @@ function AdminPanel() {
   const [notice, setNotice] = useState('');
 
   const reloadAll = async () => {
-    const [s, p, v, o, u, d] = await Promise.all([api.adminStats(), api.adminProducts(), api.adminSellers(), api.adminOrders(), api.adminUsers(), api.delivery()]);
-    setStats(s);
-    setProducts(p);
-    setSellers(v);
-    setOrders(o);
-    setUsers(u);
-    setDeliveryOptions(d);
+    // Carrega primeiro os stats leves pro Dashboard abrir imediatamente, sem travar esperando
+    // todas as tabelas pesadas (produtos/pedidos/usuários).
+    try {
+      const s = await api.adminStats();
+      setStats(s);
+    } finally {
+      setLoaded(true);
+    }
+
+    // Demais abas carregam de forma independente em segundo plano (uma falha/lentidão nunca trava as outras)
+    void Promise.allSettled([
+      api.adminSellers().then(setSellers),
+      api.adminOrders().then(setOrders),
+      api.adminUsers().then(setUsers),
+      api.delivery().then(setDeliveryOptions),
+      api.adminProducts().then(setProducts),
+    ]);
   };
 
   useEffect(() => {
-    reloadAll()
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoaded(true));
+    reloadAll().catch((e: Error) => {
+      setError(e.message);
+      setLoaded(true);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
