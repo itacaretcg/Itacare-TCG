@@ -443,7 +443,7 @@ const SORTS: Record<string, Record<string, 1 | -1>> = {
   price_desc: { price: -1 },
 };
 
-const PRODUCTS_LIST_CACHE_TTL_MS = 20_000;
+const PRODUCTS_LIST_CACHE_TTL_MS = 60_000;
 const productsListCache = new Map<string, { expiresAt: number; payload: unknown }>();
 
 app.get(
@@ -1450,8 +1450,18 @@ app.get(
   wrap(async (req, res) => {
     const seller = await ownSeller(req);
     if (!seller) return res.json([]);
-    const docs = await Product.find({ seller: seller._id }).sort({ createdAt: -1 }).populate('seller', 'name isOfficial');
-    res.json(docs.map(presentProduct));
+    const docs = await Product.find({ seller: seller._id })
+      .select('-setItems')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json(
+      docs.map((doc) =>
+        presentProduct({
+          ...doc,
+          seller: { _id: seller._id, name: seller.name, isOfficial: seller.isOfficial },
+        }),
+      ),
+    );
   }),
 );
 

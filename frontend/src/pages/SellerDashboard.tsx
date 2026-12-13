@@ -2122,11 +2122,15 @@ export default function SellerDashboard() {
 
           <div className="seller-dash">
             <div className="seller-dash-row">
-              {!seller.isOfficial && <CommissionPanel seller={seller} />}
+              {!seller.isOfficial && (
+                <div className="seller-dash-col">
+                  <CommissionPanel seller={seller} />
+                  <MercadoPagoConnectPanel />
+                </div>
+              )}
               <div className="seller-dash-col">
                 <StoreNamePanel seller={seller} onSaved={setSeller} />
                 <PixSettingsPanel seller={seller} onSaved={setSeller} />
-                {!seller.isOfficial && <MercadoPagoConnectPanel />}
                 <MypStoreConfigCard
                   seller={seller}
                   summary={mypSummary}
