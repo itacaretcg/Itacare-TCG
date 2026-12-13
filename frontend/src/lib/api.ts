@@ -549,6 +549,7 @@ export interface Seller {
   detailedRatingCount: number;
   mypUsername?: string | null;
   mypLastSyncedAt?: string | null;
+  mpConnected?: boolean;
 }
 
 export type MypSyncState = 'arquivado' | 'publicado' | 'alterado' | 'removido_myp';

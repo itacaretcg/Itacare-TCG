@@ -44,13 +44,15 @@ Itacaré TCG é o marketplace que concentra a comunidade de TCG (Pokémon, Yu-Gi
 | 🏪 **Multi-vendedor** | Lojistas oficiais e vendedores avulsos, cada um com loja, estoque e saldo isolados; limite mensal de cadastros por lojista |
 | 🔨 **Leilões** | Lances automáticos (proxy bidding), anti-sniping, sala ao vivo via SSE, spoilers de lote e conversão automática do arremate em pedido |
 | 🎟️ **Cupons** | Percentual, valor fixo ou frete grátis, com validade, limite de usos e pedido mínimo. O desconto vale só para produtos da loja oficial |
-| 💳 **Checkout** | Mercado Pago (cartão) + Pix EMV nativo; pedido de retirada sem pagamento é cancelado em 30 min e devolve o estoque |
+| 💳 **Checkout & MP OAuth** | Mercado Pago (cartão + Pix Transparente) com **OAuth por lojista** (recebimento direto na conta MP do vendedor sem retenção + baixa automática de estoque) e Pix EMV nativo; pedido de retirada sem pagamento é cancelado em 30 min e devolve o estoque |
 | 🚚 **Frete** | Cotação e etiqueta via Melhor Envio, ou retirada no local |
 | ⭐ **Confiança** | Avaliação de vendedor em 3 critérios (envio, embalagem, exatidão), vitrine do vendedor com abas, filtros de ofertas e notificações |
 | ❤️ **Comprador** | Lista de desejos, histórico de pedidos e notificações |
 | 🔍 **SEO técnico** | Sitemap dinâmico SSR, Schema.org, OpenGraph, `robots.txt` liberado para buscadores de IA |
 | 📊 **Analytics** | Métricas de acesso sem cookie (hash de sessão) |
-| 🛡️ **Operação** | Alertas de erro, deploy e segurança via Telegram e WhatsApp; CSP e CORS travados |
+| 📥 **Importação MYP Cards** | Varredura SSE da vitrine pública do lojista no MYP Cards com arquivamento prévio, edição em lote e publicação/pausa manuais |
+| ⚡ **Performance** | Compressão HTTP gzip nativa (`node:zlib`), code-splitting por rota (`React.lazy`), cache de leituras públicas com deduplicação in-flight e índices compostos no MongoDB |
+| 🛡️ **Operação** | Alertas de erro, deploy e segurança via Telegram e WhatsApp; CSP e CORS travados; espelhamento contínuo de repositório e pacote documental (dossiê, cofre e valuation) |
 | 🛠️ **Admin** | Exclusão em cascata controlada, cupons, leilões e auditoria, parceiros da home, opções de entrega |
 
 ## 🧱 Stack
@@ -110,7 +112,8 @@ Crie um `.env` em `backend/` (mesmas chaves usadas em produção — ver `render
 | `ADMIN_EMAIL` | E-mail do admin |
 | `BREVO_API_KEY` / `BREVO_SENDER_EMAIL` | Envio de e-mail transacional |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Upload de imagens |
-| `MP_ACCESS_TOKEN` | Mercado Pago |
+| `MP_ACCESS_TOKEN` / `MP_CLIENT_ID` / `MP_CLIENT_SECRET` | Mercado Pago (loja oficial + OAuth por lojista) |
+| `ENCRYPTION_KEY` | Criptografia AES-256-GCM dos tokens OAuth do Mercado Pago dos lojistas |
 | `POKEMONTCG_API_KEY` | Catálogo de cartas Pokémon |
 | `MYP_API_TOKEN` | Preço sugerido de mercado |
 | `LOGO_URL` / `BREVO_SENDER_NAME` | Identidade visual dos e-mails |

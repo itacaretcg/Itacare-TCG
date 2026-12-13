@@ -12263,3 +12263,270 @@ tr.empty-row td,
   font-size: 0.84rem;
   font-weight: 600;
 }
+
+.seller-mp-panel.is-highlighted {
+  animation: mpCardPulse 1.5s ease-out;
+}
+
+@keyframes mpCardPulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 158, 227, 0.55), 0 18px 36px -18px rgba(0, 119, 182, 0.5); border-color: #009ee3; }
+  50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0.28), 0 22px 44px -18px rgba(0, 119, 182, 0.55); border-color: #f59e0b; }
+  100% { box-shadow: 0 12px 28px -22px rgba(9, 36, 59, 0.32); }
+}
+
+/* ---------- Balão Holográfico TCG da Lugia — Novidade Mercado Pago ---------- */
+.lugia-mp-callout {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px 22px;
+  margin: 0 auto 18px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(125, 211, 252, 0.45);
+  background:
+    radial-gradient(95% 120% at 10% 0%, rgba(56, 189, 248, 0.28) 0%, transparent 55%),
+    radial-gradient(85% 120% at 92% 100%, rgba(251, 191, 36, 0.26) 0%, transparent 55%),
+    linear-gradient(125deg, #071e33 0%, #0b395c 48%, #0f6282 82%, #092c49 100%);
+  background-size: 200% 200%;
+  animation: rmHeroFlow 10s ease-in-out infinite;
+  color: #ffffff;
+  text-align: left;
+  box-shadow:
+    0 20px 44px -22px rgba(7, 30, 51, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.lugia-mp-callout::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.16) 46%,
+    rgba(253, 230, 138, 0.18) 52%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  animation: rmHeroSheen 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.lugia-mp-callout.is-interactive {
+  cursor: pointer;
+  font: inherit;
+}
+
+.lugia-mp-callout.is-interactive:hover {
+  transform: translateY(-3px);
+  border-color: rgba(253, 230, 138, 0.72);
+  box-shadow:
+    0 26px 50px -20px rgba(7, 30, 51, 0.75),
+    0 0 0 3px rgba(56, 189, 248, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+.lugia-mp-callout.is-public {
+  max-width: 1120px;
+  margin: 18px auto 22px;
+}
+
+.lugia-mp-avatar-wrap {
+  position: relative;
+  flex: none;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+
+.lugia-mp-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #38bdf8, #fde68a, #009ee3, #fbbf24, #38bdf8);
+  animation: lugiaOrbit 7s linear infinite;
+  opacity: 0.92;
+}
+
+.lugia-mp-ring::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #08233b;
+}
+
+.lugia-mp-avatar {
+  position: relative;
+  z-index: 1;
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  border-radius: 50%;
+  filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.45));
+  animation: lugiaFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes lugiaOrbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes lugiaFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.lugia-mp-bubble {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.lugia-mp-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #09243b;
+  background: linear-gradient(135deg, #fde68a 0%, #fbbf24 100%);
+  box-shadow: 0 4px 12px rgba(251, 191, 36, 0.35);
+}
+
+.lugia-mp-bubble strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.lugia-mp-bubble p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(226, 241, 251, 0.92);
+  line-height: 1.42;
+}
+
+.lugia-mp-cta {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 20px;
+  border-radius: 9999px;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  color: #071e33;
+  background: linear-gradient(135deg, #fde68a 0%, #fbbf24 100%);
+  box-shadow: 0 10px 24px -10px rgba(251, 191, 36, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+  white-space: nowrap;
+}
+
+.lugia-mp-cta:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
+/* Card de entrada para visitantes deslogados em /vender */
+.sell-guest-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5faff 100%);
+  border: 1.5px solid rgba(14, 74, 115, 0.14);
+  box-shadow: 0 18px 40px -26px rgba(9, 36, 59, 0.32);
+}
+
+.sell-guest-kicker {
+  display: inline-flex;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0e4a73;
+  background: rgba(18, 120, 148, 0.12);
+  border: 1px solid rgba(18, 120, 148, 0.22);
+}
+
+.sell-guest-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  color: #09243b;
+}
+
+.sell-guest-card p {
+  margin: 0;
+  max-width: 380px;
+}
+
+.sell-guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .lugia-mp-callout {
+    flex-direction: column;
+    text-align: center;
+    padding: 18px 16px;
+    gap: 12px;
+  }
+  .lugia-mp-bubble {
+    align-items: center;
+    text-align: center;
+  }
+  .lugia-mp-pill {
+    align-self: center;
+  }
+  .lugia-mp-cta {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lugia-mp-callout,
+  .lugia-mp-callout::after,
+  .lugia-mp-ring,
+  .lugia-mp-avatar {
+    animation: none;
+  }
+}

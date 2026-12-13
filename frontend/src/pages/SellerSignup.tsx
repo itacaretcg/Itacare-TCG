@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, type PixKeyType } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import SellerHowItWorks from '../components/SellerHowItWorks';
@@ -38,22 +38,28 @@ const PIX_KEY_PLACEHOLDER: Record<PixKeyType, string> = {
 export default function SellerSignup() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ city: 'Itacaré', state: '', bio: '', whatsapp: user?.phone ?? '', pixKey: '', pixKeyType: 'random' as PixKeyType });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [checkingSeller, setCheckingSeller] = useState(true);
+  const [checkingSeller, setCheckingSeller] = useState(Boolean(user));
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setCheckingSeller(false);
+      return;
+    }
+    setCheckingSeller(true);
     api.mySeller()
       .then(() => navigate('/vender/painel', { replace: true }))
       .catch(() => setCheckingSeller(false));
   }, [user, navigate]);
 
-  if (!user || checkingSeller) return null;
+  if (checkingSeller) return null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!user) return;
     setBusy(true);
     setError('');
     try {
@@ -68,52 +74,106 @@ export default function SellerSignup() {
 
   return (
     <>
+      <div className="lugia-mp-callout is-public" role="region" aria-label="Novidade: Mercado Pago na sua conta">
+        <div className="lugia-mp-avatar-wrap" aria-hidden="true">
+          <span className="lugia-mp-ring" />
+          <img src="/logo.webp" alt="" className="lugia-mp-avatar" decoding="async" />
+        </div>
+        <div className="lugia-mp-bubble">
+          <span className="lugia-mp-pill">✦ Novidade exclusiva</span>
+          <strong>Receba suas vendas direto no seu Mercado Pago!</strong>
+          <p>
+            Conecte sua conta MP em 1 clique no painel: o dinheiro cai <strong>direto na sua conta sem retenção</strong> e a carta sai automaticamente do estoque quando o comprador paga por Pix ou Cartão.
+          </p>
+        </div>
+        {!user && (
+          <Link
+            to="/entrar?next=/vender"
+            state={{ backgroundLocation: location }}
+            className="lugia-mp-cta"
+          >
+            Quero abrir minha loja →
+          </Link>
+        )}
+      </div>
+
       <section className="sell-page">
         <div className="sell-signup-hero">
           <span className="sell-signup-icon"><ShopIcon /></span>
           <h1>Venda Seus Cards</h1>
-          <p>Abra sua loja com a conta <strong>{user.name}</strong> e comece a anunciar para colecionadores de Itacaré e de toda a costa da Bahia.</p>
+          {user ? (
+            <p>Abra sua loja com a conta <strong>{user.name}</strong> e comece a anunciar para colecionadores de Itacaré e de toda a costa da Bahia.</p>
+          ) : (
+            <p>Crie sua loja no marketplace de TCG da Bahia, importe seu estoque do MYP Cards e receba suas vendas direto na sua conta.</p>
+          )}
           <ul className="benefits">
+            <li><DecorIcon icon={CardPayIcon} color="#009ee3" size={24} /> <strong>Novo:</strong> Mercado Pago direto na sua conta (1 clique) com baixa automática de estoque</li>
             <li><DecorIcon icon={ShieldIcon} color="#1e88d5" size={24} /> Anúncios aprovados pela nossa equipe</li>
-            <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={24} /> Entrega local rápida em Itacaré</li>
+            <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={24} /> Entrega local rápida em Itacaré e envio Correios</li>
             <li><DecorIcon icon={CheckIcon} color="#22c58b" size={24} /> Sem mensalidade para começar</li>
           </ul>
         </div>
-        <form onSubmit={submit} className="form card">
-          <label>
-            Cidade
-            <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-          </label>
-          <label>
-            Estado (UF)
-            <input required maxLength={2} style={{ textTransform: 'uppercase' }} value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })} placeholder="BA" />
-          </label>
-          <label>
-            Sobre a loja
-            <textarea rows={3} maxLength={400} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Conte o que você vende e desde quando." />
-            <small className="muted">(opcional)</small>
-          </label>
-          <label>
-            WhatsApp de atendimento
-            <input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="(73) 99999-8888" />
-            <small className="muted">Liberado ao comprador após o pagamento para combinar entrega e pedir fotos reais dos cards.</small>
-          </label>
-          <div className="form-grid">
+        {user ? (
+          <form onSubmit={submit} className="form card">
             <label>
-              Tipo de chave Pix
-              <select value={form.pixKeyType} onChange={(e) => setForm({ ...form, pixKeyType: e.target.value as PixKeyType })}>
-                {(Object.keys(PIX_KEY_TYPE_LABEL) as PixKeyType[]).map((t) => <option key={t} value={t}>{PIX_KEY_TYPE_LABEL[t]}</option>)}
-              </select>
+              Cidade
+              <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
             </label>
             <label>
-              Chave Pix
-              <input value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} placeholder={PIX_KEY_PLACEHOLDER[form.pixKeyType]} />
+              Estado (UF)
+              <input required maxLength={2} style={{ textTransform: 'uppercase' }} value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })} placeholder="BA" />
             </label>
+            <label>
+              Sobre a loja
+              <textarea rows={3} maxLength={400} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Conte o que você vende e desde quando." />
+              <small className="muted">(opcional)</small>
+            </label>
+            <label>
+              WhatsApp de atendimento
+              <input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="(73) 99999-8888" />
+              <small className="muted">Liberado ao comprador após o pagamento para combinar entrega e pedir fotos reais dos cards.</small>
+            </label>
+            <div className="form-grid">
+              <label>
+                Tipo de chave Pix
+                <select value={form.pixKeyType} onChange={(e) => setForm({ ...form, pixKeyType: e.target.value as PixKeyType })}>
+                  {(Object.keys(PIX_KEY_TYPE_LABEL) as PixKeyType[]).map((t) => <option key={t} value={t}>{PIX_KEY_TYPE_LABEL[t]}</option>)}
+                </select>
+              </label>
+              <label>
+                Chave Pix
+                <input value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} placeholder={PIX_KEY_PLACEHOLDER[form.pixKeyType]} />
+              </label>
+            </div>
+            <small className="muted">Pra receber o Pix de carta avulsa direto na sua conta — ou conecte seu Mercado Pago em 1 clique logo após abrir a loja.</small>
+            <button className="btn btn-gold" disabled={busy}>{busy ? 'Abrindo...' : 'Abrir minha loja'}</button>
+            {error && <p className="error">{error}</p>}
+          </form>
+        ) : (
+          <div className="card sell-guest-card">
+            <span className="sell-guest-kicker">Comece em 2 minutos</span>
+            <h3>Entre para abrir sua loja</h3>
+            <p className="muted">
+              Faça login ou crie sua conta gratuita para cadastrar sua loja, importar suas cartas do MYP e conectar seu Mercado Pago.
+            </p>
+            <div className="sell-guest-actions">
+              <Link
+                to="/entrar?next=/vender"
+                state={{ backgroundLocation: location }}
+                className="btn btn-gold btn-lg"
+              >
+                Entrar na minha conta
+              </Link>
+              <Link
+                to="/cadastro?next=/vender"
+                state={{ backgroundLocation: location }}
+                className="btn btn-outline btn-lg"
+              >
+                Criar conta grátis
+              </Link>
+            </div>
           </div>
-          <small className="muted">Pra receber o Pix de carta avulsa direto na sua conta — se preferir, configure depois no seu painel.</small>
-          <button className="btn btn-gold" disabled={busy}>{busy ? 'Abrindo...' : 'Abrir minha loja'}</button>
-          {error && <p className="error">{error}</p>}
-        </form>
+        )}
       </section>
 
       <SellerHowItWorks />
@@ -134,9 +194,10 @@ export default function SellerSignup() {
             <span className="seller-info-icon"><TruckIcon /></span>
             <h3>Envio e pagamento</h3>
             <ul className="benefits">
+              <li><DecorIcon icon={CardPayIcon} color="#009ee3" size={22} /> <strong>Novo · Mercado Pago próprio:</strong> conecte sua conta MP em 1 clique — dinheiro cai direto na sua conta sem retenção e o estoque baixa sozinho.</li>
               <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={22} /> Entrega local em Itacaré: combinada direto com o comprador.</li>
               <li><DecorIcon icon={PackageIcon} color="#0b6fd6" size={22} /> Região &amp; costa da Bahia: a etiqueta dos Correios é gerada depois do pagamento confirmado — você só precisa levar na agência.</li>
-              <li><DecorIcon icon={CardPayIcon} color="#22c58b" size={22} /> Carta avulsa: o Pix cai direto na sua própria conta, a plataforma não participa.</li>
+              <li><DecorIcon icon={CardPayIcon} color="#22c58b" size={22} /> Carta avulsa no Pix direto: cai na sua conta sem taxa e sem intermediação.</li>
               <li><DecorIcon icon={HandshakeIcon} color="#7b5cff" size={22} /> Produto lacrado: saldo liberado quando o pedido é confirmado como entregue — você solicita o saque via Pix quando quiser.</li>
             </ul>
           </div>

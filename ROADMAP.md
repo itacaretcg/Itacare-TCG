@@ -7,7 +7,10 @@ Este documento estabelece o plano de evolução estratégica e técnica do **Ita
 ## 📍 Status Atual (Concluído)
 
 - [x] **Marketplace Multi-Vendedor**: Lojistas oficiais e vendedores locais com painel de vendas e isolamento por loja.
-- [x] **Checkout Seguro**: Integração com Mercado Pago, Pix EMV nativo e frete Melhor Envio.
+- [x] **Checkout Seguro & Mercado Pago OAuth por Lojista**: Integração com Mercado Pago (Checkout Pro + Pix Transparente) com conexão OAuth em 1 clique direto na conta MP de cada lojista (zero retenção na plataforma + baixa automática de estoque via webhook), Pix EMV nativo, aviso de compra multi-loja e frete Melhor Envio.
+- [x] **Importação Arquivada de Loja MYP Cards**: Varredura em tempo real via SSE da vitrine pública do lojista no MYP Cards, arquivamento prévio, ajuste em lote e publicação/pausa 100% manuais.
+- [x] **Performance & UX Editorial**: Compressão gzip nativa, code-splitting de rotas (`-35%` no bundle inicial), índices compostos MongoDB, cache com deduplicação in-flight e aba de Vendas redesenhada em layout editorial masonry.
+- [x] **Continuidade & Governança**: Espelhamento contínuo automatizado para repositório do cliente (`itacaretcg/Itacare-TCG`), dossiê da plataforma, guia do cofre de senhas e valuation.
 - [x] **SEO Técnico & Indexação**: Sitemap dinâmico SSR, Schema.org (`WebSite` + `OnlineStore` + `Product`), OpenGraph, `robots.txt` e verificação no Google Search Console.
 - [x] **Favicon Multi-Plataforma**: Ícones oficiais em `.ico`, `.png` (48x48 e 192x192) e `apple-touch-icon`.
 - [x] **Sets e Coleções Completas**: Venda de set inteiro como produto único, editor de cartas com preço por carta e publicação "só avulsas".

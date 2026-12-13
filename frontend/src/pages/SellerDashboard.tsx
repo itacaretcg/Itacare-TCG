@@ -1751,7 +1751,7 @@ function MercadoPagoConnectPanel() {
   };
 
   return (
-    <section className="panel card seller-mp-panel" aria-label="Recebimento automático via Mercado Pago">
+    <section id="mp-connect-card" className="panel card seller-mp-panel" aria-label="Recebimento automático via Mercado Pago">
       <div className="seller-mp-head">
         <span className="seller-mp-kicker">Recebimento automático</span>
         <h3>Mercado Pago na sua conta</h3>
@@ -1993,6 +1993,38 @@ export default function SellerDashboard() {
         backTo="/perfil"
         right={<SellerLogo seller={seller} onSaved={setSeller} />}
       />
+
+      {!seller.isOfficial && !seller.mpConnected && (
+        <button
+          type="button"
+          className="lugia-mp-callout is-interactive"
+          onClick={() => {
+            setActiveTab('dashboard');
+            window.setTimeout(() => {
+              const el = document.getElementById('mp-connect-card');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.remove('is-highlighted');
+                void el.offsetWidth;
+                el.classList.add('is-highlighted');
+              }
+            }, 60);
+          }}
+        >
+          <div className="lugia-mp-avatar-wrap" aria-hidden="true">
+            <span className="lugia-mp-ring" />
+            <img src="/logo.webp" alt="" className="lugia-mp-avatar" decoding="async" />
+          </div>
+          <div className="lugia-mp-bubble">
+            <span className="lugia-mp-pill">✦ Novidade</span>
+            <strong>Conecte seu Mercado Pago e receba direto na sua conta!</strong>
+            <p>
+              Clique aqui para ativar em 1 passo — dinheiro direto na sua conta e baixa automática do estoque.
+            </p>
+          </div>
+          <span className="lugia-mp-cta" aria-hidden="true">Conectar MP →</span>
+        </button>
+      )}
 
       {/* Abas centralizadas do painel: Dashboard, páginas dedicadas e ações de criação */}
       <nav className="seller-dash-tabs" aria-label="Navegação do vendedor">

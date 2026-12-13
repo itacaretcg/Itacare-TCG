@@ -130,7 +130,7 @@ export default function App() {
               <Route path="/busca/colecao/:setRef" element={<SetDetail />} />
               <Route path="/produtos/ofertas/:catalogRef" element={<ProductOffers />} />
               <Route path="/produtos/:id" element={<ProductPage />} />
-              <Route path="/vender" element={<RequireAuth next="/vender"><SellerSignup /></RequireAuth>} />
+              <Route path="/vender" element={<SellerSignup />} />
               <Route path="/vender/painel" element={<RequireAuth next="/vender/painel"><SellerDashboard /></RequireAuth>} />
               <Route path="/painel/leiloes" element={<RequireAuth next="/painel/leiloes"><AuctionManagerPage /></RequireAuth>} />
               <Route path="/lojas" element={<SellersDirectory />} />
