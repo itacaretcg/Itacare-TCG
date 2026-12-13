@@ -1328,6 +1328,7 @@ type SettingsDraft = {
   originState: string;
   pickupAddress: string;
   pickupInstructions: string;
+  minOrderSubtotal: string;
 };
 
 function ConfigPanel({
@@ -1384,6 +1385,7 @@ function ConfigPanel({
           originState: s.originState,
           pickupAddress: s.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
           pickupInstructions: s.pickupInstructions || 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
+          minOrderSubtotal: String(typeof s.minOrderSubtotal === 'number' ? s.minOrderSubtotal : 10),
         }),
       )
       .catch((e: Error) => onError(e.message));
@@ -1447,7 +1449,8 @@ function ConfigPanel({
       | 'originCity'
       | 'originState'
       | 'pickupAddress'
-      | 'pickupInstructions',
+      | 'pickupInstructions'
+      | 'minOrderSubtotal',
   >(
     key: K,
     value: string,
@@ -1517,6 +1520,7 @@ function ConfigPanel({
         originState: draft.originState.trim().toUpperCase(),
         pickupAddress: draft.pickupAddress.trim(),
         pickupInstructions: draft.pickupInstructions.trim(),
+        minOrderSubtotal: Math.max(0, Number(draft.minOrderSubtotal.replace(',', '.')) || 0),
       });
       setSavedOpen(true);
     } catch (err) {
@@ -1630,8 +1634,20 @@ function ConfigPanel({
             <label className="admin-field">E-mail de contato
               <input type="email" required value={draft.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} />
             </label>
-            <label className="admin-field wide">Cidade-sede
+            <label className="admin-field">Cidade-sede
               <input value={draft.city} onChange={(e) => setField('city', e.target.value)} />
+            </label>
+            <label className="admin-field">Valor mínimo do pedido (R$)
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                step="0.50"
+                value={draft.minOrderSubtotal}
+                onChange={(e) => setField('minOrderSubtotal', e.target.value)}
+                placeholder="10"
+              />
+              <small className="muted">Use 0 para sem mínimo ou 1 para testes (padrão: R$ 10,00).</small>
             </label>
           </div>
         </section>

@@ -12397,12 +12397,8 @@ tr.empty-row td,
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 4px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px);
+  gap: 5px;
+  padding: 2px 8px;
 }
 
 .lugia-mp-pill {
@@ -12461,44 +12457,220 @@ tr.empty-row td,
   filter: brightness(1.05);
 }
 
-/* Card de entrada para visitantes deslogados em /vender */
+/* Card de entrada e vitrine Maison Editorial em /vender */
+@keyframes maisonReveal {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sell-maison-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 4px;
+}
+
+.sell-maison-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 26px 24px;
+  border-radius: 24px;
+  background:
+    radial-gradient(95% 90% at 88% 0%, rgba(18, 120, 148, 0.42) 0%, transparent 56%),
+    radial-gradient(85% 80% at 10% 100%, rgba(245, 158, 11, 0.2) 0%, transparent 56%),
+    linear-gradient(150deg, #061829 0%, #0a2d4c 52%, #0e4a73 100%) !important;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  box-shadow: 0 22px 48px -26px rgba(6, 24, 41, 0.65);
+  color: #ffffff;
+  animation: maisonReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sell-maison-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+  pointer-events: none;
+}
+
+.sell-maison-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.sell-maison-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(253, 230, 138, 0.32);
+}
+
+.sell-maison-hero h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.sell-maison-hero > p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 0.92rem;
+  color: rgba(226, 241, 251, 0.9);
+  line-height: 1.48;
+}
+
+.sell-maison-perks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.sell-perk-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 11px 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.sell-perk-item:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(253, 230, 138, 0.42);
+}
+
+.sell-perk-item strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.sell-perk-item span {
+  font-size: 0.74rem;
+  color: rgba(203, 227, 245, 0.85);
+  line-height: 1.3;
+}
+
 .sell-guest-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 12px;
-  padding: 28px 24px;
-  border-radius: 22px;
+  padding: 26px 24px;
+  border-radius: 24px;
   background: linear-gradient(180deg, #ffffff 0%, #f5faff 100%);
   border: 1.5px solid rgba(14, 74, 115, 0.14);
-  box-shadow: 0 18px 40px -26px rgba(9, 36, 59, 0.32);
+  box-shadow: 0 20px 44px -26px rgba(9, 36, 59, 0.34);
+  animation: maisonReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.sell-guest-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #09243b, #127894, #f59e0b);
+}
+
+.sell-guest-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(18, 120, 148, 0.34);
+  box-shadow: 0 26px 50px -26px rgba(9, 36, 59, 0.4);
 }
 
 .sell-guest-kicker {
   display: inline-flex;
-  padding: 4px 12px;
+  padding: 3px 12px;
   border-radius: 9999px;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #0e4a73;
-  background: rgba(18, 120, 148, 0.12);
+  background: rgba(18, 120, 148, 0.11);
   border: 1px solid rgba(18, 120, 148, 0.22);
 }
 
 .sell-guest-card h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.38rem;
+  font-size: 1.42rem;
   color: #09243b;
 }
 
 .sell-guest-card p {
   margin: 0;
-  max-width: 380px;
+  max-width: 360px;
+  font-size: 0.9rem;
+  line-height: 1.48;
+}
+
+.sell-guest-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-top: 1px solid rgba(14, 74, 115, 0.09);
+  border-bottom: 1px solid rgba(14, 74, 115, 0.09);
+}
+
+.sell-guest-highlights > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.sell-guest-highlights strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0e4a73;
+  line-height: 1.1;
+}
+
+.sell-guest-highlights span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
 
 .sell-guest-actions {
@@ -12506,8 +12678,91 @@ tr.empty-row td,
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 4px;
   width: 100%;
+}
+
+.sell-guest-actions .btn {
+  border-radius: 9999px;
+}
+
+.sell-maison-info-grid {
+  gap: 18px;
+}
+
+.sell-maison-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 22px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+  border: 1px solid rgba(14, 74, 115, 0.13);
+  box-shadow: 0 16px 36px -26px rgba(9, 36, 59, 0.34);
+  animation: maisonReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.sell-maison-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(18, 120, 148, 0.34);
+  box-shadow: 0 24px 44px -26px rgba(9, 36, 59, 0.38);
+}
+
+.sell-maison-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: #09243b;
+}
+
+.sell-maison-card .tier-list {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.sell-maison-list {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.sell-maison-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(14, 74, 115, 0.04);
+  font-size: 0.86rem;
+  line-height: 1.42;
+  color: var(--ink);
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.sell-maison-list li:hover {
+  background: rgba(18, 120, 148, 0.09);
+  transform: translateX(2px);
+}
+
+@media (max-width: 860px) {
+  .sell-maison-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .sell-maison-perks {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 760px) {

@@ -502,6 +502,11 @@ const settingsSchema = new Schema(
       default: 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
       trim: true,
     },
+    minOrderSubtotal: {
+      type: Number,
+      default: 10,
+      min: 0,
+    },
   },
   { timestamps: true },
 );

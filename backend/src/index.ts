@@ -762,6 +762,7 @@ function publicSettings(s: Awaited<ReturnType<typeof getSettings>>) {
     whatsappCommunityUrl: s.whatsappCommunityUrl,
     pickupAddress: s.pickupAddress || 'Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000',
     pickupInstructions: s.pickupInstructions || 'Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.',
+    minOrderSubtotal: typeof s.minOrderSubtotal === 'number' ? Math.max(0, s.minOrderSubtotal) : 10,
   };
 }
 
@@ -1705,7 +1706,7 @@ function schedulePickupPaymentDeadline() {
 // ---- Pedidos (checkout com pagamento combinado na entrega/Pix) ----
 const checkoutSchema = z.object({
   items: z
-    .array(z.object({ productId: z.string().refine((v) => mongoose.isValidObjectId(v)), qty: z.number().int().min(1).max(99) }))
+    .array(z.object({ productId: z.string().refine((v) => mongoose.isValidObjectId(v)), qty: z.number().int().min(1).max(999) }))
     .min(1, 'Carrinho vazio'),
   deliveryId: z.string().trim().min(1).max(40),
   notes: z.string().trim().max(300).default(''),
@@ -1863,10 +1864,10 @@ app.post(
     }
 
     const subtotal = resolvedItems.reduce((n, i) => n + i.price * i.qty, 0);
-    const MIN_ORDER_SUBTOTAL = 10;
-    if (round2(subtotal) < MIN_ORDER_SUBTOTAL) {
+    const minOrderSubtotal = typeof settings.minOrderSubtotal === 'number' ? Math.max(0, settings.minOrderSubtotal) : 10;
+    if (minOrderSubtotal > 0 && round2(subtotal) < minOrderSubtotal) {
       await rollbackStock();
-      return res.status(400).json({ message: `O pedido mínimo é de ${brl(MIN_ORDER_SUBTOTAL)} em produtos.` });
+      return res.status(400).json({ message: `O pedido mínimo é de ${brl(minOrderSubtotal)} em produtos.` });
     }
     // Regiões cotadas por CEP (ver docs/entrega-correios.md): com Melhor Envio configurado e um
     // CEP em mãos (o que veio da calculadora do carrinho, ou o do perfil como reserva), cota o
@@ -3551,6 +3552,7 @@ const settingsInput = z.object({
   originState: z.string().trim().max(2).default(''),
   pickupAddress: z.string().trim().max(300).default('Rua Athaide Setúbal, 51 - Centro, Itacaré - BA, CEP 45530-000'),
   pickupInstructions: z.string().trim().max(500).default('Retirada no balcão da loja. Apresente o comprovante ou número do pedido ao chegar.'),
+  minOrderSubtotal: z.number().min(0).max(10000).default(10),
 });
 
 app.get(

@@ -785,6 +785,7 @@ export interface AdminSettings {
   originState: string;
   pickupAddress?: string;
   pickupInstructions?: string;
+  minOrderSubtotal?: number;
 }
 
 export interface AdminSettingsInput {
@@ -810,6 +811,7 @@ export interface AdminSettingsInput {
   originState: string;
   pickupAddress?: string;
   pickupInstructions?: string;
+  minOrderSubtotal?: number;
 }
 
 export interface AdminStats {
@@ -1376,7 +1378,7 @@ export const api = {
     request<{ reference: ReferenceData | null; offers: Product[] }>(
       `/products/offers/${encodeURIComponent(catalogRef)}${filters ? `?${qs(filters)}` : ''}`,
     ),
-  site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string; pickupAddress?: string; pickupInstructions?: string }>('/site'),
+  site: () => request<{ contactEmail: string; contactWhatsapp: string; city: string; instagramUrl: string; whatsappCommunityUrl: string; pickupAddress?: string; pickupInstructions?: string; minOrderSubtotal?: number }>('/site'),
   partners: () => request<Partner[]>('/partners'),
   delivery: () => request<DeliveryOption[]>('/delivery'),
   deliveryQuote: (deliveryId: string, zip: string, items: { category: string; qty: number }[]) =>

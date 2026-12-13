@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { brl } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { useCartDrawer } from '../lib/cartDrawer';
+import { useSite } from '../lib/site';
 import CartRow from './CartRow';
 import { CartIcon } from './Icons';
 import Modal from './Modal';
@@ -12,6 +13,8 @@ import Modal from './Modal';
 export default function CartDrawer() {
   const { open, closeDrawer } = useCartDrawer();
   const { items, total, count, setQty, remove } = useCart();
+  const siteSettings = useSite();
+  const minOrder = typeof siteSettings.minOrderSubtotal === 'number' ? Math.max(0, siteSettings.minOrderSubtotal) : 10;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -57,9 +60,9 @@ export default function CartDrawer() {
           </div>
           <div className="cart-drawer-footer">
             <div className="cart-drawer-subtotal"><span>Subtotal</span><strong>{brl(total)}</strong></div>
-            {Math.round(total * 100) < 1000 && (
+            {minOrder > 0 && Math.round(total * 100) < Math.round(minOrder * 100) && (
               <p className="error small" style={{ textAlign: 'center', margin: '0 0 8px' }}>
-                Pedido mínimo de {brl(10)} em produtos (faltam {brl(Math.max(0, Math.round((10 - total) * 100) / 100))}).
+                Pedido mínimo de {brl(minOrder)} em produtos (faltam {brl(Math.max(0, Math.round((minOrder - total) * 100) / 100))}).
               </p>
             )}
             <button type="button" className="btn btn-gold btn-block" onClick={goToCheckout}>Ir para pagamento</button>

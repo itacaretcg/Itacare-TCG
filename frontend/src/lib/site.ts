@@ -9,9 +9,10 @@ export type SiteInfo = {
   whatsappCommunityUrl: string;
   pickupAddress?: string;
   pickupInstructions?: string;
+  minOrderSubtotal?: number;
 };
 
-const FALLBACK: SiteInfo = { contactEmail: 'itacaretcg@gmail.com', contactWhatsapp: '', city: 'Itacaré, Bahia', instagramUrl: '', whatsappCommunityUrl: '' };
+const FALLBACK: SiteInfo = { contactEmail: 'itacaretcg@gmail.com', contactWhatsapp: '', city: 'Itacaré, Bahia', instagramUrl: '', whatsappCommunityUrl: '', minOrderSubtotal: 10 };
 let cached: Promise<SiteInfo> | null = null;
 
 /** Contato e cidade configurados no admin. Enquanto carrega (ou se falhar), usa o valor padrão. */

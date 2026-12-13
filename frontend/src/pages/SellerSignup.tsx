@@ -97,24 +97,41 @@ export default function SellerSignup() {
         )}
       </div>
 
-      <section className="sell-page">
-        <div className="sell-signup-hero">
+      <section className="sell-page sell-maison-grid">
+        <div className="sell-signup-hero sell-maison-hero">
+          <span className="sell-maison-kicker">Marketplace de TCG · Bahia &amp; Brasil</span>
           <span className="sell-signup-icon"><ShopIcon /></span>
           <h1>Venda Seus Cards</h1>
           {user ? (
-            <p>Abra sua loja com a conta <strong>{user.name}</strong> e comece a anunciar para colecionadores de Itacaré e de toda a costa da Bahia.</p>
+            <p>Abra sua loja com a conta <strong>{user.name}</strong> e comece a anunciar para colecionadores de todo o Brasil.</p>
           ) : (
-            <p>Crie sua loja no marketplace de TCG da Bahia, importe seu estoque do MYP Cards e receba suas vendas direto na sua conta.</p>
+            <p>Crie sua loja, importe seu estoque do MYP Cards e receba suas vendas direto na sua conta.</p>
           )}
-          <ul className="benefits">
-            <li><DecorIcon icon={CardPayIcon} color="#009ee3" size={24} /> <strong>Novo:</strong> Mercado Pago direto na sua conta (1 clique) com baixa automática de estoque</li>
-            <li><DecorIcon icon={ShieldIcon} color="#1e88d5" size={24} /> Anúncios aprovados pela nossa equipe</li>
-            <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={24} /> Entrega local rápida em Itacaré e envio Correios</li>
-            <li><DecorIcon icon={CheckIcon} color="#22c58b" size={24} /> Sem mensalidade para começar</li>
-          </ul>
+          <div className="sell-maison-perks">
+            <div className="sell-perk-item">
+              <DecorIcon icon={CardPayIcon} color="#38bdf8" size={20} />
+              <strong>MP direto em 1 clique</strong>
+              <span>Sem retenção + baixa automática</span>
+            </div>
+            <div className="sell-perk-item">
+              <DecorIcon icon={CheckIcon} color="#34d399" size={20} />
+              <strong>0% em cartas avulsas</strong>
+              <span>Sem mensalidade pra começar</span>
+            </div>
+            <div className="sell-perk-item">
+              <DecorIcon icon={BoltIcon} color="#fbbf24" size={20} />
+              <strong>Entrega local &amp; Correios</strong>
+              <span>Retirada em Itacaré ou etiqueta</span>
+            </div>
+            <div className="sell-perk-item">
+              <DecorIcon icon={ShieldIcon} color="#60a5fa" size={20} />
+              <strong>Lojas verificadas</strong>
+              <span>Reputação em 3 critérios reais</span>
+            </div>
+          </div>
         </div>
         {user ? (
-          <form onSubmit={submit} className="form card">
+          <form onSubmit={submit} className="form card sell-maison-form">
             <label>
               Cidade
               <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
@@ -154,8 +171,22 @@ export default function SellerSignup() {
             <span className="sell-guest-kicker">Comece em 2 minutos</span>
             <h3>Entre para abrir sua loja</h3>
             <p className="muted">
-              Faça login ou crie sua conta gratuita para cadastrar sua loja, importar suas cartas do MYP e conectar seu Mercado Pago.
+              Acesse sua conta gratuita para cadastrar sua loja, importar suas cartas do MYP e conectar seu Mercado Pago.
             </p>
+            <div className="sell-guest-highlights">
+              <div>
+                <strong>0%</strong>
+                <span>Avulsas</span>
+              </div>
+              <div>
+                <strong>1 clique</strong>
+                <span>MP direto</span>
+              </div>
+              <div>
+                <strong>R$ 0</strong>
+                <span>Mensalidade</span>
+              </div>
+            </div>
             <div className="sell-guest-actions">
               <Link
                 to="/entrar?next=/vender"
@@ -178,27 +209,29 @@ export default function SellerSignup() {
 
       <SellerHowItWorks />
 
-      <section className="section">
-        <div className="grid-2">
-          <div className="card seller-info-card">
+      <section className="section sell-maison-bottom">
+        <div className="grid-2 sell-maison-info-grid">
+          <div className="card seller-info-card sell-maison-card">
+            <span className="sell-guest-kicker">Transparência</span>
             <span className="seller-info-icon"><ScaleIcon /></span>
             <h3>Comissão por volume</h3>
-            <p className="muted">Carta avulsa <strong>nunca paga comissão</strong> — é o nosso diferencial frente a outras plataformas. Produto lacrado e deck pagam uma taxa que cai conforme você vende mais (contagem vitalícia, nunca zera).</p>
+            <p className="muted">Carta avulsa <strong>nunca paga comissão</strong>. Produtos lacrados e decks têm taxa decrescente vitalícia conforme você vende mais.</p>
             <ul className="tier-list">
               {COMMISSION_TIERS.map((t) => (
                 <li key={t.range}><span>{t.range}</span><strong>{t.rate}</strong></li>
               ))}
             </ul>
           </div>
-          <div className="card seller-info-card">
+          <div className="card seller-info-card sell-maison-card">
+            <span className="sell-guest-kicker">Logística &amp; Fluxo</span>
             <span className="seller-info-icon"><TruckIcon /></span>
             <h3>Envio e pagamento</h3>
-            <ul className="benefits">
-              <li><DecorIcon icon={CardPayIcon} color="#009ee3" size={22} /> <strong>Novo · Mercado Pago próprio:</strong> conecte sua conta MP em 1 clique — dinheiro cai direto na sua conta sem retenção e o estoque baixa sozinho.</li>
-              <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={22} /> Entrega local em Itacaré: combinada direto com o comprador.</li>
-              <li><DecorIcon icon={PackageIcon} color="#0b6fd6" size={22} /> Região &amp; costa da Bahia: a etiqueta dos Correios é gerada depois do pagamento confirmado — você só precisa levar na agência.</li>
-              <li><DecorIcon icon={CardPayIcon} color="#22c58b" size={22} /> Carta avulsa no Pix direto: cai na sua conta sem taxa e sem intermediação.</li>
-              <li><DecorIcon icon={HandshakeIcon} color="#7b5cff" size={22} /> Produto lacrado: saldo liberado quando o pedido é confirmado como entregue — você solicita o saque via Pix quando quiser.</li>
+            <ul className="sell-maison-list">
+              <li><DecorIcon icon={CardPayIcon} color="#009ee3" size={20} /> <span><strong>Novo · Mercado Pago próprio:</strong> conecte em 1 clique — dinheiro direto na sua conta sem retenção e baixa automática de estoque.</span></li>
+              <li><DecorIcon icon={BoltIcon} color="#ff7a2f" size={20} /> <span><strong>Entrega local em Itacaré:</strong> retirada ou entrega combinada direto com o comprador.</span></li>
+              <li><DecorIcon icon={PackageIcon} color="#0b6fd6" size={20} /> <span><strong>Envio Correios:</strong> etiqueta gerada após pagamento confirmado — só levar na agência.</span></li>
+              <li><DecorIcon icon={CardPayIcon} color="#22c58b" size={20} /> <span><strong>Pix direto em avulsas:</strong> cai na sua conta com taxa zero e sem intermediação.</span></li>
+              <li><DecorIcon icon={HandshakeIcon} color="#7b5cff" size={20} /> <span><strong>Lacrados pela plataforma:</strong> saldo liberado na entrega com saque via Pix quando quiser.</span></li>
             </ul>
           </div>
         </div>
