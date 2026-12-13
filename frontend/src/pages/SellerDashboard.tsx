@@ -1151,19 +1151,36 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
   const [whatsapp, setWhatsapp] = useState(seller.whatsapp ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [savedModalOpen, setSavedModalOpen] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<{ name: string; whatsapp: string } | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(5);
+
+  useEffect(() => {
+    if (!savedModalOpen) return;
+    setSecondsLeft(5);
+    const tick = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    const closeTimer = window.setTimeout(() => {
+      setSavedModalOpen(false);
+    }, 5000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(closeTimer);
+    };
+  }, [savedModalOpen]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       const updated = await api.updateMySeller({ name: name.trim(), whatsapp: whatsapp.trim() });
       setName(updated.name);
       setWhatsapp(updated.whatsapp ?? '');
       onSaved(updated);
-      setNotice('Dados da loja salvos.');
+      setSavedSnapshot({ name: updated.name, whatsapp: updated.whatsapp ?? '' });
+      setSavedModalOpen(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível salvar os dados da loja.');
     } finally {
@@ -1187,9 +1204,53 @@ function StoreNamePanel({ seller, onSaved }: { seller: Seller; onSaved: (s: Sell
           </label>
         </div>
         {error && <p className="error">{error}</p>}
-        {notice && <p className="success">{notice}</p>}
         <button className="btn btn-blue" disabled={busy || !name.trim()}>{busy ? 'Salvando...' : 'Salvar dados da loja'}</button>
       </form>
+
+      {savedModalOpen && (
+        <Modal
+          onClose={() => setSavedModalOpen(false)}
+          labelledBy="store-saved-modal-title"
+          panelClassName="confirm-delivery-modal-panel"
+        >
+          <div className="cdm-wrap">
+            <div className="cdm-hero">
+              <div className="cdm-hero-glow" aria-hidden="true" />
+              <div className="cdm-hero-icon-wrap">
+                <span className="cdm-hero-icon" aria-hidden="true">
+                  <CheckIcon />
+                </span>
+              </div>
+              <span className="ssm-kicker">ATUALIZADO</span>
+              <h2 id="store-saved-modal-title" className="ssm-title">Dados da loja salvos!</h2>
+              <p className="ssm-sub">
+                As informações da sua vitrine e o WhatsApp de atendimento já estão ativos.
+              </p>
+            </div>
+            <div className="ssm-body">
+              {savedSnapshot && (
+                <div className="ssm-summary">
+                  <strong>{savedSnapshot.name}</strong>
+                  {savedSnapshot.whatsapp && (
+                    <span className="muted small">WhatsApp: {savedSnapshot.whatsapp}</span>
+                  )}
+                </div>
+              )}
+              <div className="ssm-timer-wrap" aria-live="polite">
+                <div className="ssm-timer-track" aria-hidden="true">
+                  <span className="ssm-timer-fill" />
+                </div>
+                <span className="muted small">
+                  Fechando automaticamente em <strong>{secondsLeft}s</strong>…
+                </span>
+              </div>
+              <button type="button" className="btn btn-mint ssm-close-btn" onClick={() => setSavedModalOpen(false)}>
+                Entendi
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
