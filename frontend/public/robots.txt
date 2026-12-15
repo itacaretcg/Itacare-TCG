@@ -8,13 +8,13 @@ Allow: /colecoes
 Allow: /loja/
 Allow: /sobre
 Allow: /entrega
+Allow: /vender
 Disallow: /admin
 Disallow: /perfil
 Disallow: /meu-perfil
 Disallow: /carrinho
 Disallow: /pedidos
 Disallow: /pedido/
-Disallow: /vender
 Disallow: /vender/painel
 Disallow: /painel-vendedor
 Disallow: /painel/

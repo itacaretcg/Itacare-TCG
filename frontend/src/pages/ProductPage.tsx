@@ -30,7 +30,21 @@ export default function ProductPage() {
 
   useEffect(() => {
     if (!product) return;
-    document.title = `${product.name} | Itacaré TCG`;
+    const metaParts = [
+      product.cardNumber ? `#${product.cardNumber}` : '',
+      product.setName ? `(${product.setName})` : '',
+      product.condition ? `- ${product.condition}` : '',
+    ].filter(Boolean);
+    document.title = `${product.name}${metaParts.length ? ` ${metaParts.join(' ')}` : ''} | Itacaré TCG`;
+
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical && typeof window !== 'undefined') {
+      const ref = product.catalogRef?.trim();
+      canonical.href = ref
+        ? `${window.location.origin}/produtos/ofertas/${encodeURIComponent(ref)}`
+        : `${window.location.origin}/produtos/${product.id}`;
+    }
+
     api
       .products({ category: product.category, limit: 5 })
       .then((r) => setRelated(r.items.filter((p) => p.id !== product.id).slice(0, 4)))
@@ -72,28 +86,6 @@ export default function ProductPage() {
         '@type': 'Brand',
         name: brandName,
       },
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: '5.0',
-        reviewCount: 1,
-        bestRating: '5',
-        worstRating: '1',
-      },
-      review: [
-        {
-          '@type': 'Review',
-          reviewRating: {
-            '@type': 'Rating',
-            ratingValue: '5',
-            bestRating: '5',
-          },
-          author: {
-            '@type': 'Person',
-            name: 'Colecionador Verificado',
-          },
-          reviewBody: 'Card autêntico, excelente estado de conservação e envio seguro com proteção adequada.',
-        },
-      ],
       offers: {
         '@type': 'Offer',
         url: pageUrl,

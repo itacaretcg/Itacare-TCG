@@ -99,6 +99,17 @@ export default function ProductOffers() {
   }, [condition, cardLanguage, variant, minStock, minRating]);
 
   useEffect(() => {
+    if (!effectiveRef?.name) return;
+    const setPart = effectiveRef.setName ? ` (${effectiveRef.setName}${effectiveRef.number ? ` ${effectiveRef.number}` : ''})` : '';
+    if (offers.length > 0) {
+      const minPrice = Math.min(...offers.map((o) => o.price)).toFixed(2).replace('.', ',');
+      document.title = `${effectiveRef.name}${setPart} — Ofertas a partir de R$ ${minPrice} | Itacaré TCG`;
+    } else {
+      document.title = `Ofertas de ${effectiveRef.name}${setPart} | Itacaré TCG`;
+    }
+  }, [effectiveRef?.name, effectiveRef?.setName, effectiveRef?.number, offers]);
+
+  useEffect(() => {
     if (!user) { setSellerCheck('none'); return; }
     setSellerCheck('checking');
     api.mySeller().then(() => setSellerCheck('has-seller')).catch(() => setSellerCheck('none'));

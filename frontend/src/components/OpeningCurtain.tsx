@@ -4,9 +4,15 @@ import { useEffect, useState } from 'react';
 // marcada como concluída apenas quando termina para ser segura com StrictMode.
 let curtainPlayedInTab = false;
 
+const CRAWLER_UA_RE = /bot|googlebot|bingbot|crawler|spider|lighthouse|pagespeed|slurp|duckduckbot|yandex|baiduspider|facebookexternalhit|twitterbot|whatsapp|applebot/i;
+
 export default function OpeningCurtain() {
   const [visible, setVisible] = useState<boolean>(() => {
     if (curtainPlayedInTab) return false;
+    if (typeof navigator !== 'undefined' && (navigator.webdriver || CRAWLER_UA_RE.test(navigator.userAgent))) {
+      curtainPlayedInTab = true;
+      return false;
+    }
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches

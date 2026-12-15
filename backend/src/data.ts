@@ -604,3 +604,113 @@ export function buildProductStructuredData(
     },
   };
 }
+
+export function buildOffersStructuredData(
+  catalogRef: string,
+  offers: Array<{
+    _id?: any;
+    id?: string;
+    name: string;
+    description?: string;
+    price: number;
+    stock: number;
+    category: string;
+    game?: string;
+    cardNumber?: string;
+    setName?: string;
+    condition?: string;
+    imageUrl?: string;
+  }>,
+  baseUrl = 'https://itacaretcg.com.br',
+) {
+  const first = offers[0]!;
+  const prices = offers.map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
+  const lowPrice = prices.length ? Math.min(...prices) : first.price;
+  const highPrice = prices.length ? Math.max(...prices) : first.price;
+
+  const brandByGame: Record<string, string> = {
+    pokemon: 'Pokémon',
+    onepiece: 'One Piece Card Game',
+    lorcana: 'Disney Lorcana',
+    yugioh: 'Yu-Gi-Oh!',
+    magic: 'Magic: The Gathering',
+    digimon: 'Digimon Card Game',
+    gundam: 'Gundam Card Game',
+    dbsfusion: 'Dragon Ball Super Card Game',
+    dbsmasters: 'Dragon Ball Super Card Game',
+    swunlimited: 'Star Wars: Unlimited',
+    swdestiny: 'Star Wars: Destiny',
+    fab: 'Flesh and Blood',
+    vanguard: 'Cardfight!! Vanguard',
+    unionarena: 'Union Arena',
+    weissschwarz: 'Weiß Schwarz',
+  };
+  const brandName = brandByGame[first.game || ''] || (first.category === 'acessorio' ? 'Itacaré TCG' : 'Pokémon');
+  const mpn = first.cardNumber
+    ? `${first.setName ? first.setName + ' ' : ''}${first.cardNumber}`.trim()
+    : catalogRef;
+  const pageUrl = `${baseUrl}/produtos/ofertas/${encodeURIComponent(catalogRef)}`;
+  const pageImg = first.imageUrl || `${baseUrl}/artes/og-banner.jpg`;
+  const minPriceBr = lowPrice.toFixed(2).replace('.', ',');
+  const setPart = first.setName ? ` (${first.setName}${first.cardNumber ? ` ${first.cardNumber}` : ''})` : '';
+  const pageDesc = `Compare ${offers.length} oferta${offers.length > 1 ? 's' : ''} de ${first.name}${setPart} a partir de R$ ${minPriceBr} no Itacaré TCG. Envio seguro para todo o Brasil.`;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: first.name,
+    image: [pageImg],
+    description: pageDesc,
+    category: first.category,
+    sku: catalogRef,
+    mpn,
+    brand: {
+      '@type': 'Brand',
+      name: brandName,
+    },
+    offers: {
+      '@type': 'AggregateOffer',
+      url: pageUrl,
+      priceCurrency: 'BRL',
+      lowPrice: lowPrice.toFixed(2),
+      highPrice: highPrice.toFixed(2),
+      offerCount: offers.length,
+      availability: 'https://schema.org/InStock',
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: {
+          '@type': 'MonetaryAmount',
+          value: '10.00',
+          currency: 'BRL',
+        },
+        shippingDestination: {
+          '@type': 'DefinedRegion',
+          addressCountry: 'BR',
+        },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 0,
+            maxValue: 1,
+            unitCode: 'DAY',
+          },
+          transitTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 1,
+            maxValue: 7,
+            unitCode: 'DAY',
+          },
+        },
+      },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'BR',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn',
+      },
+    },
+  };
+}

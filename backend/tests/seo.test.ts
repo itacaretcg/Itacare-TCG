@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildProductStructuredData } from '../src/data.js';
+import { buildOffersStructuredData, buildProductStructuredData } from '../src/data.js';
 
 test('Sitemap XML format conforms to sitemaps.org schema', () => {
   const baseUrl = 'https://itacaretcg.com.br';
@@ -90,4 +90,46 @@ test('buildProductStructuredData generates complete Google Merchant Listings and
 
   const lorcanaProduct = { ...sampleProduct, game: 'lorcana' };
   assert.equal(buildProductStructuredData(lorcanaProduct).brand?.name, 'Disney Lorcana');
+});
+
+test('buildOffersStructuredData generates valid AggregateOffer JSON-LD for /produtos/ofertas/:catalogRef', () => {
+  const ref = 'card:myp:pokemon__charizard__12345';
+  const schema = buildOffersStructuredData(ref, [
+    {
+      id: '1',
+      name: 'Charizard ex',
+      price: 120.0,
+      stock: 1,
+      category: 'single',
+      game: 'pokemon',
+      cardNumber: '199/165',
+      setName: '151',
+      condition: 'NM',
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/charizard.jpg',
+    },
+    {
+      id: '2',
+      name: 'Charizard ex',
+      price: 185.5,
+      stock: 2,
+      category: 'single',
+      game: 'pokemon',
+      cardNumber: '199/165',
+      setName: '151',
+      condition: 'NM',
+    },
+  ]);
+
+  assert.equal(schema['@type'], 'Product');
+  assert.equal(schema.sku, ref);
+  assert.equal(schema.brand?.name, 'Pokémon');
+  assert.equal((schema as any).review, undefined);
+  assert.equal((schema as any).aggregateRating, undefined);
+  assert.equal(schema.offers['@type'], 'AggregateOffer');
+  assert.equal(schema.offers.lowPrice, '120.00');
+  assert.equal(schema.offers.highPrice, '185.50');
+  assert.equal(schema.offers.offerCount, 2);
+  assert.equal(schema.offers.priceCurrency, 'BRL');
+  assert.equal(schema.offers.availability, 'https://schema.org/InStock');
+  assert.ok(schema.offers.url.endsWith(`/produtos/ofertas/${encodeURIComponent(ref)}`));
 });

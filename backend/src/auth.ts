@@ -168,7 +168,7 @@ export const limiter = (max: number, windowMs: number, message = 'Muitas tentati
 };
 
 export const searchLimiter = limiter(40, 60 * 1000, 'Muitas buscas consecutivas. Aguarde um momento.');
-export const productLimiter = limiter(60, 60 * 1000, 'Muitas requisições ao catálogo. Aguarde um momento.');
+export const productLimiter = limiter(240, 60 * 1000, 'Muitas requisições ao catálogo. Aguarde um momento.');
 export const quoteLimiter = limiter(25, 60 * 1000, 'Muitas cotações de frete. Aguarde um momento.');
 export const orderLimiter = limiter(15, 15 * 60 * 1000, 'Muitos pedidos iniciados em sequência. Aguarde alguns minutos.');
 export const bulkCreateLimiter = limiter(10, 10 * 60 * 1000, 'Muitos cadastros em lote em sequência. Aguarde alguns minutos.');

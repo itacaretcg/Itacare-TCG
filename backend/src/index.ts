@@ -65,6 +65,7 @@ import {
   PRODUCT_STATUSES,
   RARITIES,
   TOP_GAMES,
+  buildOffersStructuredData,
   buildProductStructuredData,
   deliveryOptions,
   inferGameFromProduct,
@@ -620,7 +621,7 @@ type OfferReference = {
 
 app.get(
   '/api/products/offers/:catalogRef',
-  limiter(30, 60_000),
+  limiter(240, 60_000),
   wrap(async (req, res) => {
     const ref = String(req.params.catalogRef);
     if (!ref) return res.json({ reference: null, offers: [] });
@@ -3924,9 +3925,19 @@ function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
+// Cache em memória do sitemap (15 min) para evitar 2s+ por hit e picos 5xx no Render Free Tier
+const SITEMAP_CACHE_TTL_MS = 15 * 60 * 1000;
+let sitemapCache: { xml: string; expiresAt: number } | null = null;
+
 // Endpoint dinâmico de sitemap.xml com produtos ativos, ofertas agrupadas, leilões e lojas
 app.get('/sitemap.xml', async (_req, res) => {
   try {
+    if (sitemapCache && sitemapCache.expiresAt > Date.now()) {
+      res.header('Content-Type', 'application/xml; charset=utf-8');
+      res.header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+      return res.send(sitemapCache.xml);
+    }
+
     const baseUrl = 'https://itacaretcg.com.br';
     const now = new Date().toISOString().split('T')[0];
 
@@ -3934,6 +3945,7 @@ app.get('/sitemap.xml', async (_req, res) => {
       { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily' },
       { loc: `${baseUrl}/produtos`, priority: '0.9', changefreq: 'daily' },
       { loc: `${baseUrl}/lojas`, priority: '0.8', changefreq: 'daily' },
+      { loc: `${baseUrl}/vender`, priority: '0.8', changefreq: 'weekly' },
       { loc: `${baseUrl}/busca`, priority: '0.8', changefreq: 'daily' },
       { loc: `${baseUrl}/leiloes`, priority: '0.8', changefreq: 'daily' },
       { loc: `${baseUrl}/colecoes`, priority: '0.8', changefreq: 'weekly' },
@@ -3953,17 +3965,13 @@ app.get('/sitemap.xml', async (_req, res) => {
       changefreq: 'weekly',
     }));
 
-    const [products, sellers, auctions] = await Promise.all([
+    const [products, activeSellerIds, auctions] = await Promise.all([
       Product.find({ status: 'ativo', stock: { $gt: 0 } })
-        .select('_id catalogRef updatedAt createdAt')
+        .select('_id catalogRef price updatedAt createdAt')
         .sort({ updatedAt: -1 })
-        .limit(1500)
+        .limit(2000)
         .lean(),
-      Seller.find()
-        .select('_id updatedAt createdAt')
-        .sort({ updatedAt: -1 })
-        .limit(500)
-        .lean(),
+      Product.distinct('seller', { status: 'ativo', stock: { $gt: 0 } }),
       Auction.find({ status: { $in: ['active', 'scheduled'] } })
         .select('_id updatedAt createdAt')
         .sort({ endTime: 1 })
@@ -3971,19 +3979,56 @@ app.get('/sitemap.xml', async (_req, res) => {
         .lean(),
     ]);
 
-    // Agrupa cartas com catalogRef em /produtos/ofertas/:catalogRef para concentrar autoridade
-    // de SEO e evitar milhares de páginas quase idênticas competindo pelo crawl budget.
-    const catalogRefDates = new Map<string, string>();
+    const sellers = activeSellerIds.length
+      ? await Seller.find({ _id: { $in: activeSellerIds } })
+          .select('_id updatedAt createdAt')
+          .sort({ updatedAt: -1 })
+          .limit(500)
+          .lean()
+      : [];
+
+    // Agrupa cartas com catalogRef em /produtos/ofertas/:catalogRef priorizando páginas de
+    // maior valor de SEO (múltiplas ofertas e itens >= R$ 10) para proteger o crawl budget.
+    const catalogRefMeta = new Map<string, { date: string; count: number; maxPrice: number }>();
     const standaloneProducts: typeof products = [];
     for (const prod of products) {
       const date = (prod.updatedAt || prod.createdAt || new Date()).toISOString().split('T')[0];
       const ref = typeof prod.catalogRef === 'string' ? prod.catalogRef.trim() : '';
+      const price = Number(prod.price) || 0;
       if (ref) {
-        if (!catalogRefDates.has(ref)) catalogRefDates.set(ref, date);
+        const cur = catalogRefMeta.get(ref);
+        if (!cur) {
+          catalogRefMeta.set(ref, { date, count: 1, maxPrice: price });
+        } else {
+          cur.count += 1;
+          if (price > cur.maxPrice) cur.maxPrice = price;
+          if (date > cur.date) cur.date = date;
+        }
       } else {
         standaloneProducts.push(prod);
       }
     }
+
+    const sortedCatalogRefs = [...catalogRefMeta.entries()]
+      .sort((a, b) => {
+        const multiDiff = Number(b[1].count > 1) - Number(a[1].count > 1);
+        if (multiDiff !== 0) return multiDiff;
+        const valDiff = Number(b[1].maxPrice >= 10) - Number(a[1].maxPrice >= 10);
+        if (valDiff !== 0) return valDiff;
+        if (b[1].date !== a[1].date) return b[1].date.localeCompare(a[1].date);
+        return b[1].maxPrice - a[1].maxPrice;
+      })
+      .slice(0, 400);
+
+    const sortedStandalone = [...standaloneProducts]
+      .sort((a, b) => {
+        const valDiff = Number((Number(b.price) || 0) >= 10) - Number((Number(a.price) || 0) >= 10);
+        if (valDiff !== 0) return valDiff;
+        const da = (a.updatedAt || a.createdAt || new Date(0)).getTime();
+        const db = (b.updatedAt || b.createdAt || new Date(0)).getTime();
+        return db - da;
+      })
+      .slice(0, 200);
 
     const lines: string[] = [
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -4013,26 +4058,29 @@ app.get('/sitemap.xml', async (_req, res) => {
       pushUrl(`${baseUrl}/leiloes/${a._id}`, date, 'daily', '0.8');
     }
 
-    let catalogCount = 0;
-    for (const [ref, date] of catalogRefDates.entries()) {
-      if (catalogCount >= 600) break;
-      pushUrl(`${baseUrl}/produtos/ofertas/${encodeURIComponent(ref)}`, date, 'weekly', '0.8');
-      catalogCount++;
+    for (const [ref, meta] of sortedCatalogRefs) {
+      pushUrl(`${baseUrl}/produtos/ofertas/${encodeURIComponent(ref)}`, meta.date, 'weekly', meta.count > 1 ? '0.8' : '0.7');
     }
 
-    for (const prod of standaloneProducts.slice(0, 400)) {
+    for (const prod of sortedStandalone) {
       const date = (prod.updatedAt || prod.createdAt || new Date()).toISOString().split('T')[0];
       pushUrl(`${baseUrl}/produtos/${prod._id}`, date, 'weekly', '0.7');
     }
 
     lines.push('</urlset>');
     const xml = lines.join('\n');
+    sitemapCache = { xml, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
 
     res.header('Content-Type', 'application/xml; charset=utf-8');
     res.header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
     res.send(xml);
   } catch (err) {
     console.error('[sitemap] Falha ao gerar sitemap dinâmico:', err);
+    if (sitemapCache?.xml) {
+      res.header('Content-Type', 'application/xml; charset=utf-8');
+      res.header('Cache-Control', 'public, max-age=300');
+      return res.send(sitemapCache.xml);
+    }
     res.status(500).send('Erro ao gerar sitemap');
   }
 });
@@ -4094,6 +4142,11 @@ const STATIC_ROUTES_SEO: Record<string, { title: string; desc: string; h1?: stri
     desc: 'Navegue por todas as coleções e expansões de Pokémon TCG, One Piece, Magic, Lorcana e outros card games.',
     h1: 'Coleções e Expansões de Card Games',
   },
+  '/vender': {
+    title: 'Venda Cartas Pokémon e TCG no Itacaré TCG | Abra sua Loja',
+    desc: 'Crie sua loja gratuita no Itacaré TCG e venda cartas avulsas, boosters e boxes de Pokémon, Magic e One Piece com recebimento direto via Mercado Pago e envio para todo o Brasil.',
+    h1: 'Venda no Itacaré TCG — Abra sua Loja de Card Games',
+  },
   '/entrega': {
     title: 'Prazos e Opções de Envio | Itacaré TCG',
     desc: 'Informações completas sobre prazos de entrega, frete e envio seguro para Itacaré, Bahia e todo o Brasil.',
@@ -4133,7 +4186,7 @@ const NOINDEX_PREFIXES = [
   '/carrinho',
   '/pedidos',
   '/pedido/',
-  '/vender',
+  '/vender/painel',
   '/painel-vendedor',
   '/painel/',
   '/notificacoes',
@@ -4200,6 +4253,7 @@ function sendNotFoundHtml(res: Response, html: string, title: string, message: s
 if (fs.existsSync(frontendDist)) {
   app.use(
     express.static(frontendDist, {
+      index: false,
       maxAge: '1d',
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.html')) {
@@ -4225,6 +4279,11 @@ if (fs.existsSync(frontendDist)) {
       if (cleanPath === '/vendedores') {
         const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
         return res.redirect(301, `https://itacaretcg.com.br/lojas${qs}`);
+      }
+
+      // Redireciona slug legado /colecoes/starwars -> /colecoes/swunlimited (estava no sitemap antigo)
+      if (cleanPath === '/colecoes/starwars') {
+        return res.redirect(301, 'https://itacaretcg.com.br/colecoes/swunlimited');
       }
 
       let html = await fs.promises.readFile(indexPath, 'utf-8');
@@ -4282,8 +4341,10 @@ if (fs.existsSync(frontendDist)) {
               return `<li><a href="https://itacaretcg.com.br/produtos/${o._id}">${escapeHtml(o.name)} (${escapeHtml(o.condition || 'NM')}) — R$ ${o.price.toFixed(2).replace('.', ',')} por ${escapeHtml(sName)}</a></li>`;
             })
             .join('');
-          const prerenderBody = `<div id="root"><article class="seo-prerender"><nav aria-label="breadcrumb"><a href="https://itacaretcg.com.br/">Início</a> &gt; <a href="https://itacaretcg.com.br/produtos">Produtos</a> &gt; <span>${escapeHtml(first.name)}</span></nav><h1>${escapeHtml(first.name)}${escapeHtml(setPart)}</h1><p>${escapeHtml(pageDesc)}</p><ul>${offerLinks}</ul></article></div>`;
+          const prerenderBody = `<div id="root"><article class="seo-prerender"><nav aria-label="breadcrumb"><a href="https://itacaretcg.com.br/">Início</a> &gt; <a href="https://itacaretcg.com.br/produtos">Produtos</a> &gt; <span>${escapeHtml(first.name)}</span></nav><h1>${escapeHtml(first.name)}${escapeHtml(setPart)}</h1><p>${escapeHtml(pageDesc)}</p>${first.imageUrl ? `<img src="${escapeHtml(first.imageUrl)}" alt="${escapeHtml(first.name)}" width="300" height="420" />` : ''}<ul>${offerLinks}</ul></article></div>`;
+          const schemaOffers = buildOffersStructuredData(catalogRef, offers, 'https://itacaretcg.com.br');
           html = applySeoMeta(html, { title: pageTitle, desc: pageDesc, url: canonicalUrl, image: pageImg, prerenderBody });
+          html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${safeJsonLd(schemaOffers)}</script>\n  </head>`);
         } else {
           // Página válida de busca global sem estoque no momento: HTTP 200 mas noindex para evitar thin content
           const label = catalogRef.replace(/[:_-]+/g, ' ').trim();
@@ -4311,7 +4372,14 @@ if (fs.existsSync(frontendDist)) {
         }
 
         const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
-        if (!prod || prod.status !== 'ativo') {
+        if (!prod) {
+          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.');
+        }
+        if (prod.status !== 'ativo') {
+          const fallbackRef = typeof prod.catalogRef === 'string' ? prod.catalogRef.trim() : '';
+          if (fallbackRef) {
+            return res.redirect(301, `https://itacaretcg.com.br/produtos/ofertas/${encodeURIComponent(fallbackRef)}`);
+          }
           return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.');
         }
 
@@ -4326,7 +4394,12 @@ if (fs.existsSync(frontendDist)) {
         const pageTitle = `${prod.name}${metaParts.length ? ` ${metaParts.join(' ')}` : ''} | Itacaré TCG`;
         const pageDesc = `Compre ${prod.name}${prod.setName ? ` (${prod.setName})` : ''} por R$ ${prod.price.toFixed(2).replace('.', ',')} no Itacaré TCG. Vendedor: ${sellerName}. Envio seguro para todo o Brasil.`;
         const pageImg = prod.imageUrl || 'https://itacaretcg.com.br/artes/og-banner.jpg';
-        const canonicalUrl = `https://itacaretcg.com.br/produtos/${prodId}`;
+        const prodCatalogRef = typeof prod.catalogRef === 'string' ? prod.catalogRef.trim() : '';
+        // Quando o anúncio pertence a uma carta/produto do catálogo, consolida a canônica na página
+        // agregada de ofertas (/produtos/ofertas/:catalogRef) — elimina duplicação 1-para-1 no Google.
+        const canonicalUrl = prodCatalogRef
+          ? `https://itacaretcg.com.br/produtos/ofertas/${encodeURIComponent(prodCatalogRef)}`
+          : `https://itacaretcg.com.br/produtos/${prodId}`;
 
         const schemaProduct = buildProductStructuredData(prod, 'https://itacaretcg.com.br');
         const gameLabel = prod.game ? ALL_GAMES_MAP.get(prod.game) || prod.game : '';
