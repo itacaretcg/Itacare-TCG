@@ -11387,9 +11387,22 @@ tr.empty-row td,
   min-height: 26px;
 }
 
+.catalog-toolbar + .type-strip {
+  margin: 14px 0 10px;
+}
+
 .catalog-results-meta {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  margin-bottom: 16px;
+  gap: 8px 10px;
+  margin: 10px auto 12px;
+}
+
+.catalog-results-meta .chip-row {
+  display: contents;
+  margin-top: 0;
 }
 
 @media (max-width: 820px) {

@@ -61,6 +61,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
     <meta name="theme-color" content="#0b6fd6" />
+    <style>
+      /* Oculta visualmente o HTML semântico pré-renderizado para crawlers até o React montar a cortina */
+      .seo-prerender {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
 
     <!-- Google Search Console / Motores de Busca -->
     <meta name="google-site-verification" content="" />
