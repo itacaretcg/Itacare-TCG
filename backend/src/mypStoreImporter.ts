@@ -172,14 +172,26 @@ async function curlMypFetcher(input: string | URL | Request, init?: RequestInit)
         maxBuffer: CURL_MAX_BUFFER,
         windowsHide: true,
       },
-      (err, out) => {
+      (err, out, stderr) => {
         if (settled) return;
         settled = true;
         clearTimeout(hardTimer);
         signal?.removeEventListener('abort', onAbort);
         if (err) {
           if (signal?.aborted) return reject(new Error('Sincronização cancelada.'));
-          return reject(new Error(`Falha ao conectar no MYP Cards (${err.message}).`));
+          const detail = String(stderr || err.message || '').replace(/(-U\s+)\S+/g, '$1[REDACTED]');
+          const isProxyQuotaOrAuth = /CONNECT tunnel failed,\s*response\s*(402|407)/i.test(detail);
+          console.error(
+            `[mypStoreImporter] Falha no curl ao acessar MYP (${isProxyQuotaOrAuth ? 'proxy 402/407' : 'rede/curl'}):`,
+            detail.slice(0, 240),
+          );
+          return reject(
+            new Error(
+              isProxyQuotaOrAuth
+                ? 'Serviço de importação do MYP Cards temporariamente indisponível. Tente novamente mais tarde ou acione o suporte.'
+                : 'Falha ao conectar no MYP Cards. Tente novamente em instantes.',
+            ),
+          );
         }
         resolve(out);
       },
