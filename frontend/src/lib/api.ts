@@ -169,6 +169,8 @@ export interface Product {
   seller: string;
   sellerId: string;
   sellerIsOfficial: boolean;
+  sellerRatingAvg?: number;
+  sellerRatingCount?: number;
   stock: number;
   soldCount: number;
   status: ProductStatus;

@@ -246,6 +246,9 @@ const presentProduct = (doc: any) => {
     seller: isPopulated ? seller.name : 'Vendedor',
     sellerId: isPopulated ? String(seller._id ?? seller.id) : String(seller),
     sellerIsOfficial: isPopulated ? Boolean(seller.isOfficial) : false,
+    ...(isPopulated && Number(seller.ratingAvg) > 0 && Number(seller.ratingCount) > 0
+      ? { sellerRatingAvg: Number(seller.ratingAvg), sellerRatingCount: Number(seller.ratingCount) }
+      : {}),
   };
 };
 
@@ -704,7 +707,7 @@ app.get(
   wrap(async (req, res) => {
     const id = String(req.params.id);
     if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
-    const doc = await Product.findById(id).populate('seller', 'name isOfficial');
+    const doc = await Product.findById(id).populate('seller', 'name isOfficial ratingAvg ratingCount');
     if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
     const [withOffers] = await attachOffers([presentProduct(doc)]);
     res.json(withOffers);

@@ -86,6 +86,17 @@ export default function ProductPage() {
         '@type': 'Brand',
         name: brandName,
       },
+      ...(product.sellerRatingAvg && product.sellerRatingAvg > 0 && product.sellerRatingCount && product.sellerRatingCount > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: product.sellerRatingAvg.toFixed(1),
+              reviewCount: product.sellerRatingCount,
+              bestRating: '5',
+              worstRating: '1',
+            },
+          }
+        : {}),
       offers: {
         '@type': 'Offer',
         url: pageUrl,
