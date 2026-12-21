@@ -132,4 +132,41 @@ test('buildOffersStructuredData generates valid AggregateOffer JSON-LD for /prod
   assert.equal(schema.offers.priceCurrency, 'BRL');
   assert.equal(schema.offers.availability, 'https://schema.org/InStock');
   assert.ok(schema.offers.url.endsWith(`/produtos/ofertas/${encodeURIComponent(ref)}`));
+
+  // Com vendedores avaliados: agrega média ponderada sem duplicar o mesmo vendedor
+  const ratedSchema = buildOffersStructuredData(ref, [
+    {
+      id: '1',
+      name: 'Charizard ex',
+      price: 120.0,
+      stock: 1,
+      category: 'single',
+      game: 'pokemon',
+      seller: { _id: 's1', name: 'Loja A', ratingAvg: 5.0, ratingCount: 10 },
+    },
+    {
+      id: '2',
+      name: 'Charizard ex',
+      price: 130.0,
+      stock: 1,
+      category: 'single',
+      game: 'pokemon',
+      seller: { _id: 's1', name: 'Loja A', ratingAvg: 5.0, ratingCount: 10 },
+    },
+    {
+      id: '3',
+      name: 'Charizard ex',
+      price: 150.0,
+      stock: 1,
+      category: 'single',
+      game: 'pokemon',
+      seller: { _id: 's2', name: 'Loja B', ratingAvg: 4.0, ratingCount: 10 },
+    },
+  ]);
+  const ratedAgg = (ratedSchema as any).aggregateRating;
+  assert.ok(ratedAgg, 'aggregateRating deve existir quando há vendedores avaliados');
+  assert.equal(ratedAgg['@type'], 'AggregateRating');
+  assert.equal(ratedAgg.ratingValue, '4.5');
+  assert.equal(ratedAgg.reviewCount, 20);
+  assert.equal((ratedSchema as any).review, undefined);
 });

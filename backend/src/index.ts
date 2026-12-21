@@ -4238,14 +4238,14 @@ function applySeoMeta(
   return out;
 }
 
-function sendNotFoundHtml(res: Response, html: string, title: string, message: string) {
+function sendNotFoundHtml(res: Response, html: string, title: string, message: string, statusCode: 404 | 410 = 404) {
   let out = applySeoMeta(html, {
     title,
     desc: message,
     prerenderBody: `<div id="root"><article class="seo-prerender"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="https://itacaretcg.com.br/produtos">Explorar catálogo de cartas</a></p></article></div>`,
   });
   out = stripCanonical(setMetaRobots(out, 'noindex, follow'));
-  res.status(404).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.status(statusCode).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
   res.setHeader('Content-Type', 'text/html; charset=UTF-8');
   return res.send(out);
 }
@@ -4321,7 +4321,7 @@ if (fs.existsSync(frontendDist)) {
         }
 
         const offers = await Product.find({ status: 'ativo', stock: { $gt: 0 }, catalogRef })
-          .populate('seller', 'name')
+          .populate('seller', 'name ratingAvg ratingCount')
           .sort({ price: 1 })
           .limit(30)
           .lean();
@@ -4373,14 +4373,14 @@ if (fs.existsSync(frontendDist)) {
 
         const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
         if (!prod) {
-          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.');
+          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410);
         }
         if (prod.status !== 'ativo') {
           const fallbackRef = typeof prod.catalogRef === 'string' ? prod.catalogRef.trim() : '';
           if (fallbackRef) {
             return res.redirect(301, `https://itacaretcg.com.br/produtos/ofertas/${encodeURIComponent(fallbackRef)}`);
           }
-          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.');
+          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410);
         }
 
         const seller = prod.seller as { _id?: unknown; name?: string; ratingAvg?: number; ratingCount?: number } | null;

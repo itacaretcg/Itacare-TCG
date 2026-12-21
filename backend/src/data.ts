@@ -620,6 +620,7 @@ export function buildOffersStructuredData(
     setName?: string;
     condition?: string;
     imageUrl?: string;
+    seller?: any;
   }>,
   baseUrl = 'https://itacaretcg.com.br',
 ) {
@@ -627,6 +628,24 @@ export function buildOffersStructuredData(
   const prices = offers.map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);
   const lowPrice = prices.length ? Math.min(...prices) : first.price;
   const highPrice = prices.length ? Math.max(...prices) : first.price;
+
+  // Agrega avaliações reais de vendedores únicos (sem duplicar quem tem 2+ ofertas na mesma carta)
+  const seenSellers = new Set<string>();
+  let weightedRatingSum = 0;
+  let totalReviewCount = 0;
+  for (const offer of offers) {
+    const s = typeof offer.seller === 'object' && offer.seller ? offer.seller : null;
+    if (!s) continue;
+    const avg = Number(s.ratingAvg) || 0;
+    const count = Number(s.ratingCount) || 0;
+    if (avg <= 0 || count <= 0) continue;
+    const sellerKey = String(s._id || s.id || s.name || '');
+    if (sellerKey && seenSellers.has(sellerKey)) continue;
+    if (sellerKey) seenSellers.add(sellerKey);
+    weightedRatingSum += avg * count;
+    totalReviewCount += count;
+  }
+  const combinedRatingAvg = totalReviewCount > 0 ? weightedRatingSum / totalReviewCount : 0;
 
   const brandByGame: Record<string, string> = {
     pokemon: 'Pokémon',
@@ -668,6 +687,17 @@ export function buildOffersStructuredData(
       '@type': 'Brand',
       name: brandName,
     },
+    ...(combinedRatingAvg > 0 && totalReviewCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: combinedRatingAvg.toFixed(1),
+            reviewCount: totalReviewCount,
+            bestRating: '5',
+            worstRating: '1',
+          },
+        }
+      : {}),
     offers: {
       '@type': 'AggregateOffer',
       url: pageUrl,
