@@ -4241,13 +4241,47 @@ function applySeoMeta(
   return out;
 }
 
-function sendNotFoundHtml(res: Response, html: string, title: string, message: string, statusCode: 404 | 410 = 404) {
+// Cache em memória do template index.html e do HTML SSR de produtos/ofertas/lojas (2 min)
+// para evitar I/O de disco e picos 5xx no Render Free Tier durante rajadas do Googlebot.
+const SSR_HTML_CACHE_TTL_MS = 120_000;
+const SSR_HTML_CACHE_MAX = 250;
+type SsrHtmlCacheEntry = { status: number; html?: string; redirect?: string; expiresAt: number };
+const ssrHtmlCache = new Map<string, SsrHtmlCacheEntry>();
+let cachedIndexHtml: string | null = null;
+
+function getSsrCache(key: string): SsrHtmlCacheEntry | null {
+  const hit = ssrHtmlCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    ssrHtmlCache.delete(key);
+    return null;
+  }
+  return hit;
+}
+
+function setSsrCache(key: string, entry: Omit<SsrHtmlCacheEntry, 'expiresAt'>) {
+  if (ssrHtmlCache.size >= SSR_HTML_CACHE_MAX) {
+    const oldestKey = ssrHtmlCache.keys().next().value;
+    if (oldestKey) ssrHtmlCache.delete(oldestKey);
+  }
+  ssrHtmlCache.set(key, { ...entry, expiresAt: Date.now() + SSR_HTML_CACHE_TTL_MS });
+}
+
+function sendNotFoundHtml(
+  res: Response,
+  html: string,
+  title: string,
+  message: string,
+  statusCode: 404 | 410 = 404,
+  cacheKey?: string,
+) {
   let out = applySeoMeta(html, {
     title,
     desc: message,
     prerenderBody: `<div id="root"><article class="seo-prerender"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><p><a href="https://itacaretcg.com.br/produtos">Explorar catálogo de cartas</a></p></article></div>`,
   });
   out = stripCanonical(setMetaRobots(out, 'noindex, follow'));
+  if (cacheKey) setSsrCache(cacheKey, { status: statusCode, html: out });
   res.status(statusCode).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
   res.setHeader('Content-Type', 'text/html; charset=UTF-8');
   return res.send(out);
@@ -4289,15 +4323,26 @@ if (fs.existsSync(frontendDist)) {
         return res.redirect(301, 'https://itacaretcg.com.br/colecoes/swunlimited');
       }
 
-      let html = await fs.promises.readFile(indexPath, 'utf-8');
+      if (!cachedIndexHtml) {
+        let baseHtml = await fs.promises.readFile(indexPath, 'utf-8');
+        // Se configurado no Render via GOOGLE_SITE_VERIFICATION, injeta na meta tag
+        const googleVerification = process.env.GOOGLE_SITE_VERIFICATION;
+        if (googleVerification) {
+          baseHtml = baseHtml.replace(
+            /<meta name="google-site-verification" content=".*?" \/>/,
+            `<meta name="google-site-verification" content="${escapeHtml(googleVerification)}" />`,
+          );
+        }
+        cachedIndexHtml = baseHtml;
+      }
+      let html = cachedIndexHtml;
 
-      // Se configurado no Render via GOOGLE_SITE_VERIFICATION, injeta na meta tag
-      const googleVerification = process.env.GOOGLE_SITE_VERIFICATION;
-      if (googleVerification) {
-        html = html.replace(
-          /<meta name="google-site-verification" content=".*?" \/>/,
-          `<meta name="google-site-verification" content="${escapeHtml(googleVerification)}" />`,
-        );
+      const ssrHit = getSsrCache(rawCleanPath);
+      if (ssrHit) {
+        if (ssrHit.redirect) return res.redirect(ssrHit.status, ssrHit.redirect);
+        res.status(ssrHit.status).setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+        return res.send(ssrHit.html);
       }
 
       const isNoIndex = NOINDEX_PREFIXES.some((p) => cleanPath === p || cleanPath.startsWith(p.endsWith('/') ? p : `${p}/`));
@@ -4362,6 +4407,7 @@ if (fs.existsSync(frontendDist)) {
           html = setMetaRobots(html, 'noindex, follow');
         }
 
+        setSsrCache(rawCleanPath, { status: 200, html });
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         res.setHeader('Content-Type', 'text/html; charset=UTF-8');
         return res.send(html);
@@ -4376,14 +4422,16 @@ if (fs.existsSync(frontendDist)) {
 
         const prod = await Product.findById(prodId).populate('seller', 'name ratingAvg ratingCount').lean();
         if (!prod) {
-          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410);
+          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410, rawCleanPath);
         }
         if (prod.status !== 'ativo') {
           const fallbackRef = typeof prod.catalogRef === 'string' ? prod.catalogRef.trim() : '';
           if (fallbackRef) {
-            return res.redirect(301, `https://itacaretcg.com.br/produtos/ofertas/${encodeURIComponent(fallbackRef)}`);
+            const redirectUrl = `https://itacaretcg.com.br/produtos/ofertas/${encodeURIComponent(fallbackRef)}`;
+            setSsrCache(rawCleanPath, { status: 301, redirect: redirectUrl });
+            return res.redirect(301, redirectUrl);
           }
-          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410);
+          return sendNotFoundHtml(res, html, 'Produto não encontrado | Itacaré TCG', 'Este anúncio não está mais disponível no Itacaré TCG.', 410, rawCleanPath);
         }
 
         const seller = prod.seller as { _id?: unknown; name?: string; ratingAvg?: number; ratingCount?: number } | null;
@@ -4429,6 +4477,7 @@ if (fs.existsSync(frontendDist)) {
         html = applySeoMeta(html, { title: pageTitle, desc: pageDesc, url: canonicalUrl, image: pageImg, prerenderBody });
         html = html.replace('</head>', `    <script type="application/ld+json" data-schema="product">${safeJsonLd(schemaProduct)}</script>\n  </head>`);
 
+        setSsrCache(rawCleanPath, { status: 200, html });
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         res.setHeader('Content-Type', 'text/html; charset=UTF-8');
         return res.send(html);
@@ -4473,6 +4522,7 @@ if (fs.existsSync(frontendDist)) {
         };
         html = html.replace('</head>', `    <script type="application/ld+json" data-schema="store">${safeJsonLd(schemaStore)}</script>\n  </head>`);
 
+        setSsrCache(rawCleanPath, { status: 200, html });
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         res.setHeader('Content-Type', 'text/html; charset=UTF-8');
         return res.send(html);
