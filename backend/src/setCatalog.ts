@@ -101,6 +101,7 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
   dlr: { logo: 'https://images.scrydex.com/pokemon/me6-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me6-symbol/symbol' },
   '30cc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   '30c': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
+  '30thc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   pbl: { logo: 'https://images.scrydex.com/pokemon/me5-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me5-symbol/symbol' },
   cri: { logo: 'https://www.serebii.net/card/logo/chaosrising.png', symbol: 'https://www.serebii.net/card/logo/chaosrising.png' },
   por: { logo: 'https://images.scrydex.com/pokemon/me3-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me3-symbol/symbol' },
@@ -131,6 +132,7 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
 /** Mapeamento direto e canônico de códigos MYP para set IDs com cartas confirmadas */
 export const POKEMON_CODE_TO_SET_ID: Record<string, string> = {
   '30c': 'local:ME: 30th Celebration',
+  '30thc': 'local:30th Celebration (Chinês)',
   pbl: 'me5',
   cri: 'me4',
   por: 'me3',
@@ -263,6 +265,19 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
   },
   {
+    id: 'local:30th Celebration (Chinês)',
+    name: '30th Celebration (Chinês)',
+    namePt: '30th Celebration (Chinês)',
+    nameEn: '30th Celebration (Chinês)',
+    code: '30THC',
+    totalCards: 174,
+    releaseDate: '2026-09-16',
+    editionId: 3123,
+    setRef: 'local:30th Celebration (Chinês)',
+    logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
+    symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
+  },
+  {
     id: 'ptcg:sv3pt5',
     name: 'Escarlate e Violeta: 151',
     namePt: 'Escarlate e Violeta: 151',
@@ -345,10 +360,12 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
           continue;
         }
 
+        const is30thChinese = code === '30thc' || ed.edition_id === 3123;
         const is30th =
-          ed.edition_id === 2560 ||
-          code === '30c' ||
-          (ed.edition_en || '').toLowerCase().includes('30th celebration');
+          !is30thChinese &&
+          (ed.edition_id === 2560 ||
+            code === '30c' ||
+            (ed.edition_en || '').toLowerCase().includes('30th celebration'));
 
         const mappedTarget = POKEMON_CODE_TO_SET_ID[code];
 
@@ -420,6 +437,22 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
           setRef: targetRef,
           logoUrl,
           symbolUrl,
+        });
+      }
+
+      if (!validEditions.some((e) => clean(e.code) === '30thc' || e.editionId === 3123)) {
+        validEditions.push({
+          id: 'local:30th Celebration (Chinês)',
+          name: '30th Celebration (Chinês)',
+          namePt: '30th Celebration (Chinês)',
+          nameEn: '30th Celebration (Chinês)',
+          code: '30THC',
+          totalCards: 174,
+          releaseDate: '2026-09-16',
+          editionId: 3123,
+          setRef: 'local:30th Celebration (Chinês)',
+          logoUrl: KNOWN_CODE_LOGOS['30thc'].logo,
+          symbolUrl: KNOWN_CODE_LOGOS['30thc'].symbol ?? null,
         });
       }
 
