@@ -1044,9 +1044,9 @@ export async function searchCardsBySet(
     // rawId aqui é o NOME do set (catálogo local não tem um id numérico separado).
     let targetSet = rawId;
     const lower = rawId.toLowerCase();
-    const isChinese30th = lower.includes('chin') || lower === '30thc';
+    const isChinese30th = lower.includes('chin') || lower.includes('(cn)') || lower === '30thc';
     if (isChinese30th) {
-      targetSet = '30th Celebration (Chinês)';
+      targetSet = '30th Celebration (CN)';
     } else if (lower.includes('30th') || lower.includes('30 anos') || lower.includes('celebration')) {
       targetSet = 'ME: 30th Celebration';
     }
@@ -1071,8 +1071,8 @@ export async function searchCardsBySet(
   }
 
   if (prefix === 'myp' || prefix === 'set') {
-    if (rawId === '3123' || rawId.toLowerCase() === '30thc' || (rawId.toLowerCase().includes('30th') && rawId.toLowerCase().includes('chin'))) {
-      return searchCardsBySet('local:30th Celebration (Chinês)', page, pageSize);
+    if (rawId === '3123' || rawId.toLowerCase() === '30thc' || (rawId.toLowerCase().includes('30th') && (rawId.toLowerCase().includes('chin') || rawId.toLowerCase().includes('(cn)')))) {
+      return searchCardsBySet('local:30th Celebration (CN)', page, pageSize);
     }
     if (rawId === '2560' || rawId === '2980' || rawId.toLowerCase() === '30c' || rawId.toLowerCase() === '30cc' || rawId.toLowerCase().includes('30th')) {
       return searchCardsBySet('local:ME: 30th Celebration', page, pageSize);
