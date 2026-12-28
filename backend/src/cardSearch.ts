@@ -1071,6 +1071,9 @@ export async function searchCardsBySet(
   }
 
   if (prefix === 'myp' || prefix === 'set') {
+    if (rawId === '3053' || rawId.toLowerCase() === 'csv95c' || rawId.toLowerCase().includes('terastal gathering')) {
+      return searchCardsBySet('local:Terastal Gathering (CN)', page, pageSize);
+    }
     if (rawId === '3123' || rawId.toLowerCase() === '30thc' || (rawId.toLowerCase().includes('30th') && (rawId.toLowerCase().includes('chin') || rawId.toLowerCase().includes('(cn)')))) {
       return searchCardsBySet('local:30th Celebration (CN)', page, pageSize);
     }

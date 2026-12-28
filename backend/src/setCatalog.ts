@@ -102,6 +102,7 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
   '30cc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   '30c': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   '30thc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
+  csv95c: { logo: 'https://www.serebii.net/card/logo/terastalfestivalex.png', symbol: 'https://images.pokemontcg.io/sv8pt5/symbol.png' },
   pbl: { logo: 'https://images.scrydex.com/pokemon/me5-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me5-symbol/symbol' },
   cri: { logo: 'https://www.serebii.net/card/logo/chaosrising.png', symbol: 'https://www.serebii.net/card/logo/chaosrising.png' },
   por: { logo: 'https://images.scrydex.com/pokemon/me3-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me3-symbol/symbol' },
@@ -133,6 +134,7 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
 export const POKEMON_CODE_TO_SET_ID: Record<string, string> = {
   '30c': 'local:ME: 30th Celebration',
   '30thc': 'local:30th Celebration (CN)',
+  csv95c: 'local:Terastal Gathering (CN)',
   pbl: 'me5',
   cri: 'me4',
   por: 'me3',
@@ -276,6 +278,19 @@ const FALLBACK_SETS: PokemonEditionSummary[] = [
     setRef: 'local:30th Celebration (CN)',
     logoUrl: 'https://images.scrydex.com/pokemon/me55-logo/logo',
     symbolUrl: 'https://images.scrydex.com/pokemon/me55-symbol/symbol',
+  },
+  {
+    id: 'local:Terastal Gathering (CN)',
+    name: 'Terastal Gathering (CN)',
+    namePt: 'Terastal Gathering (CN)',
+    nameEn: 'Terastal Gathering (CN)',
+    code: 'CSV95C',
+    totalCards: 259,
+    releaseDate: '2026-07-17',
+    editionId: 3053,
+    setRef: 'local:Terastal Gathering (CN)',
+    logoUrl: 'https://www.serebii.net/card/logo/terastalfestivalex.png',
+    symbolUrl: 'https://images.pokemontcg.io/sv8pt5/symbol.png',
   },
   {
     id: 'ptcg:sv3pt5',
@@ -453,6 +468,22 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
           setRef: 'local:30th Celebration (CN)',
           logoUrl: KNOWN_CODE_LOGOS['30thc'].logo,
           symbolUrl: KNOWN_CODE_LOGOS['30thc'].symbol ?? null,
+        });
+      }
+
+      if (!validEditions.some((e) => clean(e.code) === 'csv95c' || e.editionId === 3053)) {
+        validEditions.push({
+          id: 'local:Terastal Gathering (CN)',
+          name: 'Terastal Gathering (CN)',
+          namePt: 'Terastal Gathering (CN)',
+          nameEn: 'Terastal Gathering (CN)',
+          code: 'CSV95C',
+          totalCards: 259,
+          releaseDate: '2026-07-17',
+          editionId: 3053,
+          setRef: 'local:Terastal Gathering (CN)',
+          logoUrl: KNOWN_CODE_LOGOS.csv95c.logo,
+          symbolUrl: KNOWN_CODE_LOGOS.csv95c.symbol ?? null,
         });
       }
 
