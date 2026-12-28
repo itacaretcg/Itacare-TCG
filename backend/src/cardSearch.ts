@@ -1071,6 +1071,9 @@ export async function searchCardsBySet(
   }
 
   if (prefix === 'myp' || prefix === 'set') {
+    if (rawId === '2363' || rawId.toLowerCase() === 'sv9_jp' || rawId.toLowerCase().includes('battle partners')) {
+      return searchCardsBySet('local:Battle Partners (JP)', page, pageSize);
+    }
     if (rawId === '3053' || rawId.toLowerCase() === 'csv95c' || rawId.toLowerCase().includes('terastal gathering')) {
       return searchCardsBySet('local:Terastal Gathering (CN)', page, pageSize);
     }

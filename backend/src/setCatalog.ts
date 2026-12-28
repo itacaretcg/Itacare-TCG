@@ -103,6 +103,7 @@ const KNOWN_CODE_LOGOS: Record<string, { logo: string; symbol?: string }> = {
   '30c': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   '30thc': { logo: 'https://images.scrydex.com/pokemon/me55-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me55-symbol/symbol' },
   csv95c: { logo: 'https://www.serebii.net/card/logo/terastalfestivalex.png', symbol: 'https://images.pokemontcg.io/sv8pt5/symbol.png' },
+  sv9: { logo: 'https://www.serebii.net/card/logo/battlepartners.png', symbol: 'https://images.pokemontcg.io/sv9/symbol.png' },
   pbl: { logo: 'https://images.scrydex.com/pokemon/me5-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me5-symbol/symbol' },
   cri: { logo: 'https://www.serebii.net/card/logo/chaosrising.png', symbol: 'https://www.serebii.net/card/logo/chaosrising.png' },
   por: { logo: 'https://images.scrydex.com/pokemon/me3-logo/logo', symbol: 'https://images.scrydex.com/pokemon/me3-symbol/symbol' },
@@ -135,6 +136,8 @@ export const POKEMON_CODE_TO_SET_ID: Record<string, string> = {
   '30c': 'local:ME: 30th Celebration',
   '30thc': 'local:30th Celebration (CN)',
   csv95c: 'local:Terastal Gathering (CN)',
+  sv9: 'local:Battle Partners (JP)',
+  sv9_jp: 'local:Battle Partners (JP)',
   pbl: 'me5',
   cri: 'me4',
   por: 'me3',
@@ -484,6 +487,22 @@ async function loadPokemonEditions(): Promise<PokemonEditionSummary[]> {
           setRef: 'local:Terastal Gathering (CN)',
           logoUrl: KNOWN_CODE_LOGOS.csv95c.logo,
           symbolUrl: KNOWN_CODE_LOGOS.csv95c.symbol ?? null,
+        });
+      }
+
+      if (!validEditions.some((e) => clean(e.code) === 'sv9' || e.editionId === 2363)) {
+        validEditions.push({
+          id: 'local:Battle Partners (JP)',
+          name: 'Battle Partners (JP)',
+          namePt: 'Battle Partners (JP)',
+          nameEn: 'Battle Partners (JP)',
+          code: 'SV9',
+          totalCards: 132,
+          releaseDate: '2025-01-24',
+          editionId: 2363,
+          setRef: 'local:Battle Partners (JP)',
+          logoUrl: KNOWN_CODE_LOGOS.sv9.logo,
+          symbolUrl: KNOWN_CODE_LOGOS.sv9.symbol ?? null,
         });
       }
 
