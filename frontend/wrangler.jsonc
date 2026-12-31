@@ -1,0 +1,29 @@
+{
+  "name": "itacare-tcg-frontend",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-12-30",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/sitemap.xml",
+      "/vendedores",
+      "/produtos/*",
+      "/loja/*",
+      "/leiloes/*",
+      "/colecoes/*",
+      "/busca/colecao/*"
+    ]
+  },
+  "vars": {
+    "API_ORIGIN": "https://itacare-tcg.onrender.com"
+  }
+}
