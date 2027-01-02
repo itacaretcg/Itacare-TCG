@@ -62,6 +62,7 @@ export default function DeckBuilderEditor({
   onGenerateDescription,
 }: DeckBuilderEditorProps) {
   const [mode, setMode] = useState<ImportMode>('myp');
+  const [activeSectionTab, setActiveSectionTab] = useState<DeckSection>('pokemon');
   const [mypUrl, setMypUrl] = useState(sourceUrl || '');
   const [rawText, setRawText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -224,6 +225,19 @@ export default function DeckBuilderEditor({
   const pinAsCover = (index: number) => {
     const target = items[index];
     if (!target) return;
+    const isAlreadyCover = Boolean(target.isCover);
+
+    if (isAlreadyCover) {
+      const next = items.map((it) => ({ ...it, isCover: false }));
+      onChangeItems(next);
+      onPinCoverImage('');
+      setFeedback({
+        type: 'ok',
+        text: `Capa "${target.name}" removida. Clique na estrela de outra carta ou envie uma foto própria abaixo.`,
+      });
+      return;
+    }
+
     const next = items.map((it, i) => ({ ...it, isCover: i === index }));
     onChangeItems(next);
     if (target.imageUrl) {
@@ -232,10 +246,22 @@ export default function DeckBuilderEditor({
     setFeedback({
       type: 'ok',
       text: target.imageUrl
-        ? `"${target.name}" pinada como capa do deck.`
-        : `"${target.name}" marcada como destaque (envie uma foto do deck abaixo se quiser usar imagem própria).`,
+        ? `"${target.name}" definida como capa do deck.`
+        : `"${target.name}" marcada como destaque (sem imagem automática — envie uma foto abaixo se preferir).`,
     });
   };
+
+  const coverItem = useMemo(() => items.find((it) => it.isCover) ?? null, [items]);
+  const visibleSections: DeckSection[] = stats.counts.other > 0
+    ? ['pokemon', 'trainer', 'energy', 'other']
+    : ['pokemon', 'trainer', 'energy'];
+  const currentTabItems = useMemo(
+    () =>
+      items
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => it.section === activeSectionTab),
+    [items, activeSectionTab],
+  );
 
   return (
     <div className="deck-builder-shell">
@@ -403,11 +429,28 @@ export default function DeckBuilderEditor({
 
       {items.length > 0 && (
         <div className="deck-items-container">
-          <div className="deck-items-toolbar">
-            <span>Clique na estrela para pinar a carta destaque (capa do deck)</span>
+          <div className="deck-cover-stage">
+            {coverItem?.imageUrl ? (
+              <div className="deck-cover-holo-frame">
+                <img src={coverItem.imageUrl} alt={coverItem.name} className="deck-cover-stage-img" />
+              </div>
+            ) : (
+              <div className="deck-cover-stage-empty">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </div>
+            )}
+            <div className="deck-cover-stage-info">
+              <span className="deck-cover-stage-kicker">Carta destaque (capa)</span>
+              <strong>{coverItem ? coverItem.name : 'Nenhuma carta pinada'}</strong>
+              <span className="deck-cover-stage-hint">
+                Clique na estrela de qualquer carta para trocar ou desmarcar a capa
+              </span>
+            </div>
             <button
               type="button"
-              className="table-btn"
+              className="deck-auto-desc-btn"
               onClick={() => {
                 onGenerateDescription(buildDeckDescription(items, format));
                 setFeedback({ type: 'ok', text: 'Descrição gerada automaticamente com a decklist atual.' });
@@ -417,119 +460,130 @@ export default function DeckBuilderEditor({
             </button>
           </div>
 
-          {(['pokemon', 'trainer', 'energy', 'other'] as DeckSection[]).map((sec) => {
-            const indexed = items
-              .map((it, idx) => ({ it, idx }))
-              .filter(({ it }) => it.section === sec);
-            if (!indexed.length) return null;
-            const secCount = indexed.reduce((s, { it }) => s + it.qty, 0);
+          <div className="deck-section-tabs" role="tablist" aria-label="Categorias do deck">
+            {visibleSections.map((sec) => {
+              const count = stats.counts[sec] || 0;
+              const isActive = activeSectionTab === sec;
+              return (
+                <button
+                  key={sec}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`deck-section-tab${isActive ? ' active' : ''}`}
+                  onClick={() => setActiveSectionTab(sec)}
+                >
+                  <span>{SECTION_META[sec].label}</span>
+                  <em className="deck-section-tab-count">{count}</em>
+                </button>
+              );
+            })}
+          </div>
 
-            return (
-              <div key={sec} className="deck-group">
-                <div className="deck-group-head">
-                  <strong>{SECTION_META[sec].label}</strong>
-                  <span>{secCount}</span>
-                </div>
-                <div className="deck-group-list">
-                  {indexed.map(({ it, idx }) => (
-                    <div key={`${it.name}-${idx}`} className={`deck-item-row${it.isCover ? ' is-cover' : ''}`}>
-                      <div className="deck-item-main">
-                        {it.imageUrl ? (
-                          <img src={it.imageUrl} alt={it.name} className="deck-item-thumb" loading="lazy" />
-                        ) : (
-                          <div className="deck-item-thumb placeholder">{it.name.slice(0, 2).toUpperCase()}</div>
-                        )}
-                        <div className="deck-item-info">
-                          <div className="deck-item-name-line">
-                            <strong>{it.name}</strong>
-                            {it.isCover && <span className="deck-cover-badge">Capa</span>}
-                          </div>
-                          {(it.setCode || it.cardNumber) && (
-                            <small className="deck-item-meta">
-                              {[it.setCode, it.cardNumber].filter(Boolean).join(' · ')}
-                            </small>
-                          )}
-                          <div className="deck-finish-row">
-                            <input
-                              type="text"
-                              className="deck-finish-input"
-                              maxLength={60}
-                              value={it.finish || ''}
-                              onChange={(e) => updateItem(idx, { finish: e.target.value })}
-                              placeholder="Acabamento/nota (ex: Reverse Foil)"
-                            />
-                            <div className="deck-finish-presets">
-                              {FINISH_PRESETS.slice(0, 3).map((preset) => (
-                                <button
-                                  key={preset}
-                                  type="button"
-                                  className={`deck-finish-chip${it.finish === preset ? ' active' : ''}`}
-                                  onClick={() => updateItem(idx, { finish: it.finish === preset ? '' : preset })}
-                                >
-                                  {preset}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
+          <div key={activeSectionTab} className="deck-group-list deck-tab-panel">
+            {currentTabItems.length === 0 ? (
+              <div className="deck-tab-empty">
+                Nenhuma carta em <strong>{SECTION_META[activeSectionTab].label}</strong> ainda.
+              </div>
+            ) : (
+              currentTabItems.map(({ it, idx }) => (
+                <div key={`${it.name}-${idx}`} className={`deck-item-row${it.isCover ? ' is-cover' : ''}`}>
+                  <div className="deck-item-main">
+                    {it.imageUrl ? (
+                      <img src={it.imageUrl} alt={it.name} className="deck-item-thumb" loading="lazy" />
+                    ) : (
+                      <div className="deck-item-thumb placeholder">{it.name.slice(0, 2).toUpperCase()}</div>
+                    )}
+                    <div className="deck-item-info">
+                      <div className="deck-item-name-line">
+                        <strong>{it.name}</strong>
+                        {it.isCover && <span className="deck-cover-badge">Capa</span>}
                       </div>
-
-                      <div className="deck-item-controls">
-                        <div className="deck-qty-stepper">
-                          <button
-                            type="button"
-                            aria-label="Diminuir quantidade"
-                            onClick={() => updateItem(idx, { qty: Math.max(1, it.qty - 1) })}
-                          >
-                            −
-                          </button>
-                          <span>{it.qty}</span>
-                          <button
-                            type="button"
-                            aria-label="Aumentar quantidade"
-                            onClick={() => updateItem(idx, { qty: Math.min(60, it.qty + 1) })}
-                          >
-                            +
-                          </button>
+                      {(it.setCode || it.cardNumber) && (
+                        <small className="deck-item-meta">
+                          {[it.setCode, it.cardNumber].filter(Boolean).join(' · ')}
+                        </small>
+                      )}
+                      <div className="deck-finish-row">
+                        <input
+                          type="text"
+                          className="deck-finish-input"
+                          maxLength={60}
+                          value={it.finish || ''}
+                          onChange={(e) => updateItem(idx, { finish: e.target.value })}
+                          placeholder="Acabamento/nota (ex: Reverse Foil)"
+                        />
+                        <div className="deck-finish-presets">
+                          {FINISH_PRESETS.slice(0, 3).map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              className={`deck-finish-chip${it.finish === preset ? ' active' : ''}`}
+                              onClick={() => updateItem(idx, { finish: it.finish === preset ? '' : preset })}
+                            >
+                              {preset}
+                            </button>
+                          ))}
                         </div>
-
-                        <select
-                          className="deck-sec-select"
-                          aria-label="Categoria da carta"
-                          value={it.section}
-                          onChange={(e) => updateItem(idx, { section: e.target.value as DeckSection })}
-                        >
-                          <option value="pokemon">Pokémon</option>
-                          <option value="trainer">Treinador</option>
-                          <option value="energy">Energia</option>
-                        </select>
-
-                        <button
-                          type="button"
-                          className={`deck-pin-btn${it.isCover ? ' active' : ''}`}
-                          title={it.isCover ? 'Carta destaque atual' : 'Pinar como capa do deck'}
-                          onClick={() => pinAsCover(idx)}
-                        >
-                          <svg viewBox="0 0 24 24" width="16" height="16" fill={it.isCover ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                          </svg>
-                        </button>
-
-                        <button
-                          type="button"
-                          className="deck-remove-btn"
-                          title="Remover carta"
-                          onClick={() => removeItem(idx)}
-                        >
-                          ×
-                        </button>
                       </div>
                     </div>
-                  ))}
+                  </div>
+
+                  <div className="deck-item-controls">
+                    <div className="deck-qty-stepper">
+                      <button
+                        type="button"
+                        aria-label="Diminuir quantidade"
+                        onClick={() => updateItem(idx, { qty: Math.max(1, it.qty - 1) })}
+                      >
+                        −
+                      </button>
+                      <span>{it.qty}</span>
+                      <button
+                        type="button"
+                        aria-label="Aumentar quantidade"
+                        onClick={() => updateItem(idx, { qty: Math.min(60, it.qty + 1) })}
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <select
+                      className="deck-sec-select"
+                      aria-label="Categoria da carta"
+                      value={it.section}
+                      onChange={(e) => updateItem(idx, { section: e.target.value as DeckSection })}
+                    >
+                      <option value="pokemon">Pokémon</option>
+                      <option value="trainer">Treinador</option>
+                      <option value="energy">Energia</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      className={`deck-pin-btn${it.isCover ? ' active' : ''}`}
+                      title={it.isCover ? 'Remover como capa do deck' : 'Definir como capa do deck'}
+                      aria-pressed={Boolean(it.isCover)}
+                      onClick={() => pinAsCover(idx)}
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill={it.isCover ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="deck-remove-btn"
+                      title="Remover carta"
+                      onClick={() => removeItem(idx)}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              ))
+            )}
+          </div>
         </div>
       )}
     </div>

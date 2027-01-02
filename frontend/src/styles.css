@@ -14105,3 +14105,235 @@ tr.empty-row td,
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================
+   EDITORIAL STAGE, 3-TAB DECK SWITCHER & FULL CENTERING
+   ============================================================ */
+@keyframes deckTabSwap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Centralização total nos cards de mídia (Capa + Fotos Extras) */
+.seller-media-card {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+}
+
+.seller-media-card .product-image-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.seller-media-card .product-image-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.seller-media-gallery,
+.seller-media-gallery .admin-field,
+.seller-media-gallery .gallery-field,
+.seller-media-gallery .gallery-hint,
+.seller-media-gallery .gallery-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.seller-media-gallery .gallery-grid {
+  display: flex !important;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.seller-media-gallery p,
+.seller-media-gallery small,
+.seller-media-gallery span {
+  text-align: center;
+}
+
+/* Mini-palco editorial da carta destaque (capa) no Construtor de Deck */
+.deck-cover-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  padding: 1.1rem 1rem;
+  border-radius: 16px;
+  border: 1px solid rgba(11, 111, 214, 0.14);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 176, 32, 0.14), transparent 62%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 10px 26px -18px rgba(10, 74, 168, 0.35);
+}
+
+.deck-cover-holo-frame {
+  position: relative;
+  padding: 4px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fbbf24, #38bdf8, #a855f7, #fbbf24);
+  background-size: 220% 220%;
+  animation: deckShimmer 4s ease infinite;
+  box-shadow: 0 12px 24px -10px rgba(11, 111, 214, 0.45);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deck-cover-holo-frame:hover {
+  transform: translateY(-3px) rotate(-1.5deg) scale(1.04);
+}
+
+.deck-cover-stage-img {
+  display: block;
+  width: 76px;
+  height: 106px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.deck-cover-stage-empty {
+  width: 76px;
+  height: 106px;
+  border-radius: 12px;
+  border: 2px dashed rgba(11, 111, 214, 0.25);
+  background: #f0f9ff;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.deck-cover-stage-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.deck-cover-stage-kicker {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--blue);
+}
+
+.deck-cover-stage-info strong {
+  font-size: 0.98rem;
+  color: var(--ink);
+}
+
+.deck-cover-stage-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  max-width: 420px;
+}
+
+.deck-auto-desc-btn {
+  padding: 0.48rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid rgba(11, 111, 214, 0.25);
+  background: #ffffff;
+  color: var(--blue-dark);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -8px rgba(11, 111, 214, 0.4);
+  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.deck-auto-desc-btn:hover {
+  transform: translateY(-1px);
+  background: var(--grad-blue);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Barra segmentada de 3 abas lado a lado (Pokémon | Treinadores | Energias) */
+.deck-section-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: rgba(11, 111, 214, 0.08);
+  border: 1px solid rgba(11, 111, 214, 0.12);
+}
+
+.deck-section-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.58rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.deck-section-tab:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.deck-section-tab.active {
+  background: #ffffff;
+  color: var(--blue-dark);
+  border-color: rgba(11, 111, 214, 0.18);
+  box-shadow: 0 6px 16px -8px rgba(10, 74, 168, 0.35);
+}
+
+.deck-section-tab-count {
+  font-style: normal;
+  min-width: 24px;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(11, 111, 214, 0.12);
+  color: var(--blue-dark);
+}
+
+.deck-section-tab.active .deck-section-tab-count {
+  background: var(--grad-blue);
+  color: #ffffff;
+}
+
+.deck-tab-panel {
+  animation: deckTabSwap 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.deck-tab-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px dashed rgba(11, 111, 214, 0.22);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
