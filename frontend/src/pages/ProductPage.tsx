@@ -263,6 +263,27 @@ export default function ProductPage() {
             <li><BoltIcon /> Entrega rápida em Itacaré</li>
             <li><HandshakeIcon /> {product.sellerIsOfficial || product.category !== 'single' ? 'Pagamento protegido via Mercado Pago' : 'Pagamento combinado direto'}</li>
           </ul>
+          {product.category === 'deck' && (
+            <div className="product-shipping-specs" aria-label="Dimensões e peso para envio">
+              <div className="shipping-spec-item">
+                <span className="shipping-spec-label">Peso estimado</span>
+                <strong>250 g</strong>
+              </div>
+              <div className="shipping-spec-item">
+                <span className="shipping-spec-label">Dimensões (C × L × A)</span>
+                <strong>18 × 13 × 5 cm</strong>
+              </div>
+              <div className="shipping-spec-item">
+                <span className="shipping-spec-label">Conteúdo</span>
+                <strong>
+                  {product.deckItems?.length
+                    ? `${product.deckItems.reduce((s, it) => s + it.qty, 0)} cartas`
+                    : 'Deck completo'}
+                  {product.deckFormat ? ` · ${product.deckFormat}` : ''}
+                </strong>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
