@@ -14337,3 +14337,118 @@ tr.empty-row td,
   color: var(--muted);
   font-size: 0.86rem;
 }
+
+
+/* ============================================================
+   FULL MODAL CENTERING & COHESIVE EDITORIAL POLISH
+   ============================================================ */
+.seller-section-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.35rem 0 0.85rem;
+  text-align: center;
+}
+
+.seller-section-divider::before,
+.seller-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(11, 111, 214, 0.22), transparent);
+}
+
+.seller-section-divider span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--blue-dark);
+  padding: 0.22rem 0.75rem;
+  border-radius: 999px;
+  background: #eef6ff;
+  border: 1px solid rgba(11, 111, 214, 0.16);
+}
+
+.seller-product-form-grid .admin-field {
+  align-items: center;
+  text-align: center;
+}
+
+.seller-product-form-grid .admin-field > input,
+.seller-product-form-grid .admin-field > select,
+.seller-product-form-grid .admin-field > textarea {
+  width: 100%;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.seller-product-form-grid .admin-field > input:focus,
+.seller-product-form-grid .admin-field > select:focus,
+.seller-product-form-grid .admin-field > textarea:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(11, 111, 214, 0.13);
+}
+
+.seller-product-form-grid .price-label-row {
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.seller-compact-trio input,
+.seller-compact-trio select {
+  text-align: center;
+  text-align-last: center;
+}
+
+.seller-description-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45rem;
+}
+
+.seller-description-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.seller-description-head small {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.seller-modal-error {
+  text-align: center;
+}
+
+.seller-modal-actions {
+  justify-content: center !important;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(11, 111, 214, 0.1);
+}
+
+.seller-modal-actions .btn {
+  min-width: 150px;
+}
+
+.seller-product-modal-panel .modal-tabs {
+  justify-content: center;
+}
+
+.seller-product-modal-panel .card-finder-head-row {
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+}

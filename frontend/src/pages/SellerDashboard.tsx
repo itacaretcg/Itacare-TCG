@@ -1432,13 +1432,13 @@ function SellerProductModal({
   const heroTitle = product ? 'Editar anúncio' : 'Novo anúncio';
   const heroSub = {
     single: 'Carta avulsa: busque a carta oficial ou preencha à mão.',
-    deck: 'Busque o deck pelo nome ou preencha à mão.',
+    deck: 'Importe direto do MYP por link, cole sua decklist ou monte carta a carta.',
     set: 'Selecione a coleção oficial de Pokémon para vender o set completo.',
     produto: 'Busque o booster, box ou acessório pelo nome ou preencha à mão.',
   }[kind];
 
   return (
-    <Modal labelledBy="seller-product-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue">
+    <Modal labelledBy="seller-product-modal-title" onClose={onClose} wide panelClassName="modal-tone-blue seller-product-modal-panel">
       <form className="admin-form" onSubmit={submit}>
         <ModalHero titleId="seller-product-modal-title" tone="blue" title={heroTitle} subtitle={heroSub} icon={<TagIcon />} />
 
@@ -1584,6 +1584,12 @@ function SellerProductModal({
               />
             </div>
           )
+        )}
+
+        {kind === 'deck' && (
+          <div className="seller-section-divider">
+            <span>Detalhes & Publicação</span>
+          </div>
         )}
 
         <div className="admin-form-grid seller-product-form-grid">
@@ -1746,13 +1752,16 @@ function SellerProductModal({
             </div>
           </div>
 
-          <label className="admin-field wide">Descrição
-            <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} />
+          <label className="admin-field wide seller-description-field">
+            <span className="seller-description-head">
+              Descrição <small>{(form.description || '').length}/2000</small>
+            </span>
+            <textarea rows={4} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Descreva estado de conservação, sleeves/deck box inclusos, cartas foil ou observações do envio..." />
           </label>
         </div>
 
-        {error && <p className="error">{error}</p>}
-        <div className="modal-actions">
+        {error && <p className="error seller-modal-error">{error}</p>}
+        <div className="modal-actions seller-modal-actions">
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
           <button type="submit" className="btn btn-blue" disabled={busy}>{busy ? 'Salvando…' : product ? 'Salvar alterações' : 'Publicar anúncio'}</button>
         </div>
