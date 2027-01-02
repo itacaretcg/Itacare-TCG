@@ -243,8 +243,14 @@ export default function DeckBuilderEditor({
         <div className="deck-builder-title-row">
           <h4>Construtor de Deck</h4>
           <span className={`deck-count-pill${stats.total === 60 ? ' exact' : ''}`}>
-            {stats.total} {stats.total === 1 ? 'carta' : 'cartas'}
+            {stats.total} / 60 {stats.total === 1 ? 'carta' : 'cartas'}
           </span>
+        </div>
+        <div className="deck-progress-track" aria-hidden="true">
+          <div
+            className={`deck-progress-fill${stats.total === 60 ? ' complete' : ''}`}
+            style={{ width: `${Math.min(100, Math.round((stats.total / 60) * 100))}%` }}
+          />
         </div>
         <p className="deck-builder-sub">
           Importe direto do MYP por link, cole uma lista (PTCGL/Limitless/MYP) ou monte manualmente — com pin de capa e tags de foil.

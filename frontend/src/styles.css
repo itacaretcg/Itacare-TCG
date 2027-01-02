@@ -13944,3 +13944,164 @@ tr.empty-row td,
     padding: 1rem;
   }
 }
+
+
+/* ============================================================
+   PREMIUM MOTION & COMPACT GRID — SELLER PRODUCT MODAL & DECK
+   ============================================================ */
+@keyframes deckFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes deckShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes deckStarPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24) rotate(-8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.deck-builder-shell {
+  animation: deckFadeSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(11, 111, 214, 0.16);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(0, 183, 201, 0.11), transparent 48%),
+    radial-gradient(circle at 92% 0%, rgba(11, 111, 214, 0.1), transparent 46%),
+    linear-gradient(180deg, #f5faff 0%, #ffffff 100%);
+  box-shadow:
+    0 12px 30px -18px rgba(10, 74, 168, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.deck-progress-track {
+  width: min(320px, 100%);
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(11, 111, 214, 0.12);
+  overflow: hidden;
+  margin: 0.15rem auto 0.2rem;
+}
+
+.deck-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0b6fd6, #00b7c9);
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deck-progress-fill.complete {
+  background: linear-gradient(90deg, #10b981 0%, #34d399 45%, #a7f3d0 50%, #34d399 55%, #10b981 100%);
+  background-size: 200% 100%;
+  animation: deckShimmer 2.4s linear infinite;
+}
+
+.deck-import-panel {
+  animation: deckFadeSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.deck-item-row {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.deck-item-row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -14px rgba(11, 111, 214, 0.35);
+}
+
+.deck-pin-btn.active {
+  animation: deckStarPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.decklist-viewer {
+  animation: deckFadeSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(189, 238, 255, 0.28), transparent 45%),
+    #ffffff;
+}
+
+.decklist-zoom-modal {
+  animation: deckFadeSlide 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---- Trio compacto: Preço + Estoque + Idioma (siglas) na mesma linha ---- */
+.seller-compact-trio {
+  display: grid !important;
+  grid-template-columns: 1.35fr 0.9fr 0.85fr;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.seller-compact-trio .admin-field {
+  margin: 0;
+  min-width: 0;
+}
+
+.seller-compact-trio select,
+.seller-compact-trio input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- Par de mídia lado a lado: Capa + Fotos extras ---- */
+.seller-media-pair {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+  align-items: stretch;
+}
+
+.seller-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  border: 1px solid rgba(11, 111, 214, 0.14);
+  background: linear-gradient(180deg, #fafdff 0%, #f4f9ff 100%);
+  box-shadow: 0 6px 18px -14px rgba(10, 74, 168, 0.25);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.seller-media-card:hover {
+  border-color: rgba(11, 111, 214, 0.32);
+  box-shadow: 0 10px 24px -16px rgba(10, 74, 168, 0.35);
+}
+
+.seller-media-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.seller-media-gallery .admin-field {
+  margin: 0;
+  width: 100%;
+}
+
+.seller-media-gallery .wide {
+  grid-column: auto;
+}
+
+@media (max-width: 640px) {
+  .seller-compact-trio {
+    grid-template-columns: 1fr 1fr;
+  }
+  .seller-compact-trio > :first-child {
+    grid-column: 1 / -1;
+  }
+  .seller-media-pair {
+    grid-template-columns: 1fr;
+  }
+}

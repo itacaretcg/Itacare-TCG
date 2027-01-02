@@ -1586,49 +1586,58 @@ function SellerProductModal({
           )
         )}
 
-        <div className="admin-form-grid">
+        <div className="admin-form-grid seller-product-form-grid">
           {kind !== 'single' && (
-            <label className="admin-field">Card Game (TCG)
-              <select
-                value={form.game || 'pokemon'}
-                onChange={(e) => {
-                  const nextGame = e.target.value;
-                  set('game', nextGame);
-                  const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
-                  set('type', firstAttr);
-                }}
-              >
-                <optgroup label="Principais TCGs">
-                  {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
-                </optgroup>
-                <optgroup label="Outros TCGs">
-                  {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-                </optgroup>
-                <optgroup label="Acessórios e Geral">
-                  <option value="universal">🌐 Universal / Multijogos (Sleeves, Toploaders etc.)</option>
-                </optgroup>
-              </select>
-            </label>
+            <>
+              <label className="admin-field">Card Game (TCG)
+                <select
+                  value={form.game || 'pokemon'}
+                  onChange={(e) => {
+                    const nextGame = e.target.value;
+                    set('game', nextGame);
+                    const firstAttr = GAME_CARD_ATTRIBUTES[nextGame]?.values[0]?.id ?? 'colorless';
+                    set('type', firstAttr);
+                  }}
+                >
+                  <optgroup label="Principais TCGs">
+                    {TOP_GAMES.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.label}</option>)}
+                  </optgroup>
+                  <optgroup label="Outros TCGs">
+                    {EXTENDED_GAMES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+                  </optgroup>
+                  <optgroup label="Acessórios e Geral">
+                    <option value="universal">🌐 Universal / Multijogos (Sleeves, Toploaders etc.)</option>
+                  </optgroup>
+                </select>
+              </label>
+
+              {kind === 'produto' ? (
+                <label className="admin-field">Tipo de produto
+                  <select value={form.category} onChange={(e) => set('category', e.target.value as Category)}>
+                    {SEALED_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label className="admin-field">Vendedor
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={`${seller.name} (Sua loja)`}
+                    title="O vendedor do anúncio é a sua própria loja"
+                  />
+                </label>
+              )}
+            </>
           )}
 
-          {kind === 'produto' && (
-            <label className="admin-field">Tipo de produto
-              <select value={form.category} onChange={(e) => set('category', e.target.value as Category)}>
-                {SEALED_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-            </label>
-          )}
-          <label className={`admin-field${kind === 'produto' ? '' : ' wide'}`}>Nome
+          <label className="admin-field">Nome
             <input required minLength={2} maxLength={120} value={form.name} onChange={(e) => set('name', e.target.value)} />
           </label>
           <label className="admin-field">Coleção / set
             <input maxLength={80} value={form.setName} onChange={(e) => set('setName', e.target.value)} />
           </label>
-          <label className="admin-field">Idioma
-            <select value={form.cardLanguage ?? ''} onChange={(e) => set('cardLanguage', e.target.value)}>
-              {(['', ...LANGUAGES] as (Language | '')[]).map((l) => <option key={l} value={l}>{LANGUAGE_LABEL[l]}</option>)}
-            </select>
-          </label>
+
           {kind === 'single' && (
             <>
               <label className="admin-field">Número na coleção
@@ -1649,67 +1658,93 @@ function SellerProductModal({
                   {VARIANTS.map((v) => <option key={v} value={v}>{VARIANT_LABEL[v]}</option>)}
                 </select>
               </label>
+              <label className="admin-field">{GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.label ?? 'Tipo / Atributo'}
+                <select value={form.type} onChange={(e) => set('type', e.target.value)}>
+                  {(GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.values ?? GAME_CARD_ATTRIBUTES.pokemon.values).map((v) => (
+                    <option key={v.id} value={v.id}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="admin-field">Vendedor
+                <input
+                  type="text"
+                  readOnly
+                  disabled
+                  value={`${seller.name} (Sua loja)`}
+                  title="O vendedor do anúncio é a sua própria loja"
+                />
+              </label>
             </>
           )}
-          {kind === 'single' && (
-            <label className="admin-field">{GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.label ?? 'Tipo / Atributo'}
-              <select value={form.type} onChange={(e) => set('type', e.target.value)}>
-                {(GAME_CARD_ATTRIBUTES[form.game || 'pokemon']?.values ?? GAME_CARD_ATTRIBUTES.pokemon.values).map((v) => (
-                  <option key={v.id} value={v.id}>{v.label}</option>
+
+          {kind === 'produto' && (
+            <label className="admin-field wide">Vendedor
+              <input
+                type="text"
+                readOnly
+                disabled
+                value={`${seller.name} (Sua loja)`}
+                title="O vendedor do anúncio é a sua própria loja"
+              />
+            </label>
+          )}
+
+          <div className="admin-field wide seller-compact-trio">
+            <div className="admin-field">
+              <div className="price-label-row">
+                <label htmlFor="seller-price">Preço (R$)</label>
+                {kind === 'single' && marketPriceSuggestion && (
+                  <button
+                    type="button"
+                    className="apply-market-price-pill"
+                    title="Aplicar preço sugerido pelo mercado nacional (1 clique)"
+                    onClick={() => set('price', marketPriceSuggestion.avg)}
+                  >
+                    ✨ R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
+                  </button>
+                )}
+              </div>
+              <input id="seller-price" type="number" required min={0.01} step="0.01" value={form.price || ''} onChange={(e) => set('price', Number(e.target.value))} />
+            </div>
+            <label className="admin-field">Estoque
+              <input type="number" required min={1} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
+            </label>
+            <label className="admin-field">Idioma
+              <select value={form.cardLanguage ?? ''} onChange={(e) => set('cardLanguage', e.target.value)} aria-label="Idioma">
+                {(['', ...LANGUAGES] as (Language | '')[]).map((l) => (
+                  <option key={l} value={l} title={LANGUAGE_LABEL[l]}>
+                    {l ? l.toUpperCase() : '—'}
+                  </option>
                 ))}
               </select>
             </label>
-          )}
-          <div className="admin-field">
-            <div className="price-label-row">
-              <label htmlFor="seller-price">Preço (R$)</label>
-              {kind === 'single' && marketPriceSuggestion && (
-                <button
-                  type="button"
-                  className="apply-market-price-pill"
-                  title="Aplicar preço sugerido pelo mercado nacional (1 clique)"
-                  onClick={() => set('price', marketPriceSuggestion.avg)}
-                >
-                  ✨ Preço Sugerido: R$ {marketPriceSuggestion.avg.toFixed(2).replace('.', ',')}
-                </button>
-              )}
-            </div>
-            <input id="seller-price" type="number" required min={0.01} step="0.01" value={form.price || ''} onChange={(e) => set('price', Number(e.target.value))} />
           </div>
-          <label className="admin-field">Estoque
-            <input type="number" required min={1} max={9999} step={1} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
-          </label>
-          <label className="admin-field">Vendedor
-            <input
-              type="text"
-              readOnly
-              disabled
-              value={`${seller.name} (Sua loja)`}
-              title="O vendedor do anúncio é a sua própria loja"
-            />
-          </label>
 
-          <div className="admin-field wide product-image-field">
-            <span>Imagem {kind === 'single' ? 'da carta' : 'do anúncio'}</span>
-            <div className="product-image-row">
-              {form.imageUrl ? (
-                <ImageZoom src={form.imageUrl} zoomSrc={form.imageZoomUrl || undefined} alt={form.name || 'Produto'} className="product-image-preview" />
-              ) : (
-                <div className="product-image-empty">Sem imagem</div>
-              )}
-              <div className="product-image-actions">
-                <label className="table-btn">
-                  {uploading ? 'Enviando…' : 'Enviar foto'}
-                  <input type="file" accept="image/*" hidden disabled={uploading} onChange={uploadFile} />
-                </label>
-                {form.imageUrl && (
-                  <button type="button" className="table-btn danger" onClick={() => setForm((f) => ({ ...f, imageUrl: '', imageZoomUrl: '' }))}>Remover</button>
+          <div className="admin-field wide seller-media-pair">
+            <div className="seller-media-card product-image-field">
+              <span className="seller-media-label">Imagem {kind === 'single' ? 'da carta' : 'do anúncio'}</span>
+              <div className="product-image-row">
+                {form.imageUrl ? (
+                  <ImageZoom src={form.imageUrl} zoomSrc={form.imageZoomUrl || undefined} alt={form.name || 'Produto'} className="product-image-preview" />
+                ) : (
+                  <div className="product-image-empty">Sem imagem</div>
                 )}
+                <div className="product-image-actions">
+                  <label className="table-btn">
+                    {uploading ? 'Enviando…' : 'Enviar foto'}
+                    <input type="file" accept="image/*" hidden disabled={uploading} onChange={uploadFile} />
+                  </label>
+                  {form.imageUrl && (
+                    <button type="button" className="table-btn danger" onClick={() => setForm((f) => ({ ...f, imageUrl: '', imageZoomUrl: '' }))}>Remover</button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <ProductGalleryField gallery={form.gallery ?? []} onChange={(update) => setForm((f) => ({ ...f, gallery: update(f.gallery ?? []) }))} />
+            <div className="seller-media-card seller-media-gallery">
+              <ProductGalleryField gallery={form.gallery ?? []} onChange={(update) => setForm((f) => ({ ...f, gallery: update(f.gallery ?? []) }))} />
+            </div>
+          </div>
 
           <label className="admin-field wide">Descrição
             <textarea rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} />
