@@ -140,6 +140,33 @@ export const GAME_CARD_ATTRIBUTES: Record<string, { label: string; values: GameC
 
 export type Category = 'booster' | 'single' | 'box' | 'acessorio' | 'deck' | 'set';
 export type CardType = string;
+export type DeckSection = 'pokemon' | 'trainer' | 'energy' | 'other';
+
+export interface DeckItem {
+  name: string;
+  qty: number;
+  section: DeckSection;
+  setCode?: string;
+  cardNumber?: string;
+  imageUrl?: string;
+  catalogRef?: string;
+  finish?: string;
+  isCover?: boolean;
+  refPrice?: number;
+}
+
+export interface ParsedDeckResult {
+  name: string;
+  description: string;
+  format: string;
+  coverImageUrl: string;
+  suggestedPrice: number;
+  totalCards: number;
+  sourceUrl: string;
+  items: DeckItem[];
+  warnings: string[];
+}
+
 export type ProductStatus = 'ativo' | 'pendente' | 'inativo';
 export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'ultra' | 'secret';
@@ -176,6 +203,9 @@ export interface Product {
   status: ProductStatus;
   createdAt: string;
   missingCards?: string;
+  deckFormat?: string;
+  deckSourceUrl?: string;
+  deckItems?: DeckItem[];
   // Preenchidos sempre que veio do buscador (CardPicker/CatalogPicker) — "mesma carta/produto,
   // vários vendedores". catalogRef vazio (preenchido à mão) = offersCount sempre 1.
   catalogRef: string;
@@ -954,6 +984,9 @@ export interface AdminProductInput {
   seller?: string;
   status: ProductStatus;
   missingCards?: string;
+  deckFormat?: string;
+  deckSourceUrl?: string;
+  deckItems?: DeckItem[];
 }
 
 export interface SellerProductInput {
@@ -977,6 +1010,9 @@ export interface SellerProductInput {
   catalogRef: string;
   stock: number;
   missingCards?: string;
+  deckFormat?: string;
+  deckSourceUrl?: string;
+  deckItems?: DeckItem[];
 }
 
 export interface BulkCreateResult {
@@ -1575,6 +1611,18 @@ export const api = {
 
   mypImportUnlink: () =>
     request<{ ok: true }>('/seller/myp-import/unlink', { method: 'DELETE' }),
+
+  // Deck Builder & Importação de Deck MYP
+  parseDeckText: (text: string) =>
+    request<ParsedDeckResult>('/decks/parse-text', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  importDeckFromMyp: (url: string) =>
+    request<ParsedDeckResult>('/decks/import-myp', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
 
   // Favoritos
   wishlist: () => request<Product[]>('/wishlist'),

@@ -127,6 +127,27 @@ const productSchema = new Schema(
     cardLanguage: { type: String, enum: ['', ...LANGUAGES], default: '' },
     variant: { type: String, enum: CARD_VARIANTS, default: 'normal' },
     missingCards: { type: String, default: '', trim: true },
+    // Lista estruturada de cartas para anúncios da categoria "deck" (estilo MYP Cards melhorado:
+    // agrupamento real Pokémon/Treinador/Energia, carta pinada como capa e tags de acabamento).
+    deckFormat: { type: String, default: '', trim: true },
+    deckSourceUrl: { type: String, default: '', trim: true },
+    deckItems: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true },
+          qty: { type: Number, required: true, min: 1, max: 60 },
+          section: { type: String, enum: ['pokemon', 'trainer', 'energy', 'other'], default: 'pokemon' },
+          setCode: { type: String, default: '', trim: true },
+          cardNumber: { type: String, default: '', trim: true },
+          imageUrl: { type: String, default: '', trim: true },
+          catalogRef: { type: String, default: '', trim: true },
+          finish: { type: String, default: '', trim: true },
+          isCover: { type: Boolean, default: false },
+          refPrice: { type: Number, default: 0, min: 0 },
+        },
+      ],
+      default: [],
+    },
     // Chave única do anúncio no MYP (data-key) — evita duplicata na publicação manual e liga o
     // anúncio publicado ao registro arquivado para re-sync futuro.
     mypStockKey: { type: String, default: undefined, trim: true },

@@ -87,6 +87,7 @@ import { backfillProductDefaults, seedIfEmpty } from './seed.js';
 import { recordHit, getAnalyticsSummary, seedDemoAnalytics, clearDemoAnalytics } from './analyticsController.js';
 import { auctionRouter, adminAuctionRouter, sellerAuctionRouter } from './auctionRoutes.js';
 import { mypImportRouter } from './mypImportRoutes.js';
+import { deckRouter } from './deckRoutes.js';
 import { abortSellerSync } from './mypStoreImporter.js';
 import { startAuctionWorker } from './auctionWorker.js';
 
@@ -202,6 +203,7 @@ app.use('/api/auctions', auctionRouter);
 app.use('/api/admin/auctions', adminAuctionRouter);
 app.use('/api/seller/auctions', sellerAuctionRouter);
 app.use('/api/seller/myp-import', mypImportRouter);
+app.use('/api/decks', deckRouter);
 
 app.post('/api/internal/security/quarantine', async (req, res) => {
   const authHeader = req.headers.authorization;
@@ -553,7 +555,7 @@ app.get(
 
     const [items, total, categoryFacet, conditionFacet, accCount] = await Promise.all([
       Product.find(filter)
-        .select('-setItems -description')
+        .select('-setItems -deckItems -description')
         .sort(sort)
         .skip((page - 1) * pageSize)
         .limit(pageSize)
@@ -591,7 +593,7 @@ app.get(
 
 app.get('/api/products/featured', wrap(async (_req, res) => {
   const docs = await Product.find({ status: 'ativo' })
-    .select('-setItems -description')
+    .select('-setItems -deckItems -description')
     .sort({ createdAt: 1 })
     .limit(4)
     .populate('seller', 'name isOfficial')
@@ -602,7 +604,7 @@ app.get('/api/products/featured', wrap(async (_req, res) => {
 
 app.get('/api/products/latest', wrap(async (_req, res) => {
   const docs = await Product.find({ status: 'ativo' })
-    .select('-setItems -description')
+    .select('-setItems -deckItems -description')
     .sort({ createdAt: -1 })
     .limit(3)
     .populate('seller', 'name isOfficial')
@@ -1250,6 +1252,35 @@ const productSchema = z.object({
   cardLanguage: z.enum(['', ...LANGUAGES]).default(''),
   variant: z.enum(CARD_VARIANTS).default('normal'),
   missingCards: z.string().trim().max(500).default(''),
+  deckFormat: z.string().trim().max(40).default(''),
+  deckSourceUrl: z
+    .string()
+    .trim()
+    .max(400)
+    .refine((u) => !u || u.startsWith('https://'), 'Link do deck precisa ser https')
+    .default(''),
+  deckItems: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        qty: z.number().int().min(1).max(60),
+        section: z.enum(['pokemon', 'trainer', 'energy', 'other']).default('pokemon'),
+        setCode: z.string().trim().max(20).default(''),
+        cardNumber: z.string().trim().max(20).default(''),
+        imageUrl: z
+          .string()
+          .trim()
+          .max(500)
+          .refine((u) => !u || u.startsWith('https://'), 'Imagem da carta precisa ser https')
+          .default(''),
+        catalogRef: z.string().trim().max(120).default(''),
+        finish: z.string().trim().max(60).default(''),
+        isCover: z.boolean().default(false),
+        refPrice: z.number().min(0).max(100_000).default(0),
+      }),
+    )
+    .max(120)
+    .default([]),
 });
 
 // Carta avulsa sem foto nenhuma cai no placeholder genérico da vitrine — isso já aconteceu
@@ -2752,7 +2783,7 @@ app.get(
 
 app.get('/api/admin/products', wrap(async (_req, res) => {
   const docs = await Product.find()
-    .select('-setItems -description')
+    .select('-setItems -deckItems -description')
     .sort({ createdAt: -1 })
     .populate('seller', 'name isOfficial')
     .lean();

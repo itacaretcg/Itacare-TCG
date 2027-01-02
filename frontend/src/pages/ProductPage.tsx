@@ -4,6 +4,7 @@ import { api, brl, CONDITION_LABEL, EXTENDED_GAMES, hasCondition, RARITY_LABEL, 
 import { OffersBadge, Thumb, WishlistButton, langVariantLabel } from '../components/ProductCard';
 import ProductCard from '../components/ProductCard';
 import ImageZoom from '../components/ImageZoom';
+import DecklistViewer from '../components/DecklistViewer';
 import { ArrowLeftIcon, BoltIcon, EnergyIcon, HandshakeIcon, ShieldIcon, TagIcon, TYPE_META } from '../components/Icons';
 import { useCart } from '../lib/cart';
 import { serializeJsonLd } from '../lib/seo';
@@ -264,6 +265,10 @@ export default function ProductPage() {
           </ul>
         </div>
       </div>
+
+      {product.category === 'deck' && product.deckItems && product.deckItems.length > 0 && (
+        <DecklistViewer items={product.deckItems} format={product.deckFormat} />
+      )}
 
       {product.category === 'set' && product.missingCards && (
         <div className="product-missing-cards-banner">

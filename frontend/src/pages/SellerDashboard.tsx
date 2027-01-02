@@ -41,6 +41,7 @@ import ProductArt from '../components/Art';
 import CardPicker from '../components/CardPicker';
 import CatalogPicker from '../components/CatalogPicker';
 import SetFullPageEditor from '../components/SetFullPageEditor';
+import DeckBuilderEditor from '../components/DeckBuilderEditor';
 import ImageZoom from '../components/ImageZoom';
 import ProductGalleryField from '../components/ProductGalleryField';
 import Modal from '../components/Modal';
@@ -1340,11 +1341,15 @@ function SellerProductModal({
           gallery: product.gallery ?? [],
           catalogRef: product.catalogRef, stock: product.stock,
           cardLanguage: product.cardLanguage, variant: product.variant || 'normal', game: product.game || 'pokemon',
+          deckFormat: product.deckFormat || 'Standard',
+          deckSourceUrl: product.deckSourceUrl || '',
+          deckItems: product.deckItems ?? [],
         }
       : {
           name: '', description: '', price: 0, category: 'single', type: 'colorless', condition: 'NM', rarity: 'common',
           setName: '', cardNumber: '', imageUrl: '', imageZoomUrl: '', gallery: [], catalogRef: '', stock: 1,
           cardLanguage: '', variant: 'normal', game: 'pokemon',
+          deckFormat: 'Standard', deckSourceUrl: '', deckItems: [],
         },
   );
   const [busy, setBusy] = useState(false);
@@ -1502,7 +1507,38 @@ function SellerProductModal({
           )
         )}
 
-        {(kind === 'deck' || kind === 'produto') && (
+        {kind === 'deck' && (
+          <DeckBuilderEditor
+            game={form.game || 'pokemon'}
+            items={form.deckItems ?? []}
+            format={form.deckFormat || 'Standard'}
+            sourceUrl={form.deckSourceUrl || ''}
+            onChangeItems={(next) => setForm((f) => ({ ...f, deckItems: next }))}
+            onChangeFormat={(next) => setForm((f) => ({ ...f, deckFormat: next }))}
+            onChangeSourceUrl={(next) => setForm((f) => ({ ...f, deckSourceUrl: next }))}
+            onApplyImportedDeck={(parsed) => {
+              setForm((f) => ({
+                ...f,
+                name: parsed.name || f.name,
+                description: parsed.description || f.description,
+                price: parsed.suggestedPrice > 0 && !f.price ? parsed.suggestedPrice : f.price,
+                imageUrl: parsed.coverImageUrl || f.imageUrl,
+                imageZoomUrl: parsed.coverImageUrl || f.imageZoomUrl,
+                deckFormat: parsed.format || f.deckFormat || 'Standard',
+                deckSourceUrl: parsed.sourceUrl || f.deckSourceUrl || '',
+                deckItems: parsed.items,
+              }));
+            }}
+            onPinCoverImage={(url) => {
+              setForm((f) => ({ ...f, imageUrl: url, imageZoomUrl: url }));
+            }}
+            onGenerateDescription={(text) => {
+              setForm((f) => ({ ...f, description: text }));
+            }}
+          />
+        )}
+
+        {kind === 'produto' && (
           hasSelectedCard && !isPickingCard ? (
             <div className="selected-card-banner">
               <div className="selected-card-content">
