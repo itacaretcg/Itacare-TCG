@@ -23,7 +23,6 @@ const SECTION_META: Record<DeckSection, { label: string; short: string }> = {
   other: { label: 'Outros', short: 'Outro' },
 };
 
-const FINISH_PRESETS = ['Reverse Foil', 'Reverse "R"', 'Foil', 'Promo', 'ACE SPEC'];
 const FORMAT_OPTIONS = ['Standard', 'Expanded', 'GLC', 'Livre'];
 
 export function buildDeckDescription(items: DeckItem[], format: string): string {
@@ -504,28 +503,6 @@ export default function DeckBuilderEditor({
                           {[it.setCode, it.cardNumber].filter(Boolean).join(' · ')}
                         </small>
                       )}
-                      <div className="deck-finish-row">
-                        <input
-                          type="text"
-                          className="deck-finish-input"
-                          maxLength={60}
-                          value={it.finish || ''}
-                          onChange={(e) => updateItem(idx, { finish: e.target.value })}
-                          placeholder="Acabamento/nota (ex: Reverse Foil)"
-                        />
-                        <div className="deck-finish-presets">
-                          {FINISH_PRESETS.slice(0, 3).map((preset) => (
-                            <button
-                              key={preset}
-                              type="button"
-                              className={`deck-finish-chip${it.finish === preset ? ' active' : ''}`}
-                              onClick={() => updateItem(idx, { finish: it.finish === preset ? '' : preset })}
-                            >
-                              {preset}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
                     </div>
                   </div>
 

@@ -14452,3 +14452,55 @@ tr.empty-row td,
   gap: 0.75rem;
   text-align: center;
 }
+
+
+/* Alinhamento uniforme (32px) nos controles de cada carta do DeckBuilder */
+.deck-item-row {
+  min-height: 64px;
+  align-items: center;
+}
+
+.deck-item-controls {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.deck-qty-stepper {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.deck-qty-stepper button {
+  width: 28px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+
+.deck-qty-stepper span {
+  min-width: 26px;
+  line-height: 32px;
+}
+
+.deck-sec-select {
+  height: 32px;
+  padding: 0 0.55rem;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.deck-pin-btn,
+.deck-remove-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
