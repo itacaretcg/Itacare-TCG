@@ -3646,6 +3646,17 @@ app.post(
   }),
 );
 
+app.get(
+  '/api/admin/products/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: 'Produto não encontrado' });
+    const doc = await Product.findById(id).populate('seller', 'name isOfficial').lean();
+    if (!doc) return res.status(404).json({ message: 'Produto não encontrado' });
+    res.json(presentProduct(doc));
+  }),
+);
+
 app.patch(
   '/api/admin/products/:id',
   wrap(async (req, res) => {

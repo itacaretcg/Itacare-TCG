@@ -1657,6 +1657,7 @@ export const api = {
   adminStats: () => request<AdminStats>('/admin/stats'),
   adminSellers: () => request<AdminSeller[]>('/admin/sellers'),
   adminProducts: () => request<Product[]>('/admin/products'),
+  adminProduct: (id: string) => request<Product>(`/admin/products/${id}`),
   adminOrders: () => request<Order[]>('/admin/orders'),
   adminUsers: () => request<AdminUser[]>('/admin/users'),
   adminSettings: () => request<AdminSettings>('/admin/settings'),
